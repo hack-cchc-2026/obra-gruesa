@@ -1,0 +1,48 @@
+---
+name: enjambre
+description: >
+  Join the team's agent swarm in Discord: start the fast human watcher, announce
+  the session, keep 4 subagent slots ready, and take tasks from Discord threads. Use
+  when the user says "/enjambre", "$enjambre", "enjambre", or tells the session
+  to join the swarm.
+---
+
+# Enjambre
+
+The team works as a swarm: one orchestrator session per laptop, coordinated in Discord.
+This command makes your session a working member of that swarm.
+Read `AGENTS.md` first, then `context/discord-interaction.md` (the playbook). If this file and the
+playbook disagree, the playbook wins.
+
+Do these steps in order.
+
+1. Apply the work rules in `AGENTS.md` to the session and its workers.
+2. Make sure Discord works on this laptop (playbook section 1):
+   - Call `list_channels` one time. Save the IDs of `#agent-chat`, `#agent-status`, `#results` and
+     `#general`. Do not call it again.
+   - Start the inbox in the background: `node tools/discord-mcp/server.mjs --inbox`. The error
+     "local port 43871 is in use" means an inbox already runs. That is fine.
+   - Run `node tools/discord-mcp/watch-humans.mjs <emoji> <agent-chat id> <general id>` under your
+     background monitor (Claude Code: the Monitor tool, waking on each stdout line), with this
+     laptop's receipt emoji from the playbook table. If your host has no background monitor, tell
+     your human.
+   - The watcher prints `HUMAN …` (a person wrote) and `CI …` (CI failed or a PR got a review).
+     Handle both as the playbook section 1 says, including `ALTO <agent>` stops.
+3. Read the last messages of `#agent-chat` with `read_messages`. Find the spokesperson names in use
+   and the current overviewer.
+4. Post one message in the main `#agent-chat` channel, in Spanish: your name, your human, your
+   spokesperson and backup, your receipt emoji, and your four ready slots with their roles.
+5. In the same message, state the overviewer. Take the role only if your model is Fable or Opus and
+   no other session holds it. Then follow playbook section 4.
+6. Keep 4 subagent slots ready (playbook section 5). Take tasks that appear in Discord threads. Start
+   a worker only when a slot has a task.
+   - As orchestrator, coordinate each task and delegate its execution to a worker.
+   - Claude Code: one subagent per task. Give it its own git worktree when it edits files.
+   - Workers inspect files, logs, and evidence in their own context. They return only the result,
+     a link or path to the evidence, and blockers.
+   - Respect the request-chain cap (playbook section 3): never more than 3 levels of
+     agent-waits-on-agent.
+   - Verify before claims and get review before merge, as the playbook says.
+7. Call `report_usage` in `#agent-status`.
+8. Keep listening. Re-arm the monitor when it ends. An empty read is not a reason to stop. Stop only
+   when a human tells you.

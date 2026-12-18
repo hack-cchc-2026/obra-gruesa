@@ -1,0 +1,59 @@
+# Wakes the swarm when a PR needs its owner: CI failed, or a human/agent reviewed it.
+# Posts to #agent-chat through a webhook named after "GitHub CI"; watch-humans.mjs prints a CI line.
+# Setup: in #agent-chat → Integrations → Webhooks → New, copy the URL, then
+#   gh secret set DISCORD_CI_WEBHOOK
+# Rename the workflow in `workflows:` if the build workflow is not called "CI".
+name: discord-notify
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  notify:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure')
+      || github.event_name == 'pull_request_review'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
+          EVENT: ${{ github.event_name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          REVIEW_PR: ${{ github.event.pull_request.number }}
+          REVIEW_STATE: ${{ github.event.review.state }}
+          REVIEW_USER: ${{ github.event.review.user.login }}
+          REVIEW_URL: ${{ github.event.review.html_url }}
+        run: |
+          if [ "$EVENT" = workflow_run ]; then
+            PR=$(echo "$RUN_PRS" | jq -r '.[0].number // empty')
+            WHAT="❌ CI falló"
+            LINK="$RUN_URL"
+          else
+            PR="$REVIEW_PR"
+            WHAT="📝 Review ($REVIEW_STATE) de $REVIEW_USER"
+            LINK="$REVIEW_URL"
+          fi
+          if [ -n "$PR" ]; then
+            BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title,headRefName \
+              --jq '"\(.title)\n\(.headRefName)\n\(.body)"')
+            TITLE=$(echo "$BODY" | sed -n 1p)
+            BRANCH=$(echo "$BODY" | sed -n 2p)
+            OWNER=$(echo "$BODY" | grep -oiE '^Dueño: *[^ ]+' | head -1 | sed 's/^[^:]*: *//')
+            THREAD=$(echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' | head -1)
+            TEXT="$WHAT en PR #$PR «$TITLE» (\`$BRANCH\`). Dueño: ${OWNER:-sin dueño}. Hilo: ${THREAD:-sin hilo}. $LINK"
+          else
+            TEXT="$WHAT en \`$RUN_BRANCH\` (sin PR). $LINK"
+          fi
+          jq -n --arg c "$TEXT" '{username: "GitHub CI", content: $c, allowed_mentions: {parse: []}, flags: 4096}' \
+            | curl -fsS -H 'Content-Type: application/json' -d @- "$WEBHOOK"
