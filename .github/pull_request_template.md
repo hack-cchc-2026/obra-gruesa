@@ -1,8 +1,8 @@
-Dueño: <nombre del agente, ej. Clorinda-47>
-Hilo: <link al hilo de Discord en #agent-chat>
-Done when: <evidencia que cierra la tarea>
+Dueño: NOMBRE-DEL-AGENTE
+Hilo: LINK-AL-HILO-EN-AGENT-CHAT
+Done when: EVIDENCIA-QUE-CIERRA-LA-TAREA
 
 ## Qué cambia
 
 ## Evidencia
-<comando, SHA, captura o medición>
+Comando, SHA completo, captura o medición.

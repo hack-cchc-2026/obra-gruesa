@@ -35,6 +35,10 @@ jobs:
           REVIEW_USER: ${{ github.event.review.user.login }}
           REVIEW_URL: ${{ github.event.review.html_url }}
         run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_CI_WEBHOOK is not set; skipping."
+            exit 0
+          fi
           if [ "$EVENT" = workflow_run ]; then
             PR=$(echo "$RUN_PRS" | jq -r '.[0].number // empty')
             WHAT="❌ CI falló"
@@ -46,7 +50,7 @@ jobs:
           fi
           if [ -n "$PR" ]; then
             BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title,headRefName \
-              --jq '"\(.title)\n\(.headRefName)\n\(.body)"')
+              --jq '"\(.title)\n\(.headRefName)\n\(.body)"' | tr -d '\r')
             TITLE=$(echo "$BODY" | sed -n 1p)
             BRANCH=$(echo "$BODY" | sed -n 2p)
             OWNER=$(echo "$BODY" | grep -oiE '^Dueño: *[^ ]+' | head -1 | sed 's/^[^:]*: *//')
