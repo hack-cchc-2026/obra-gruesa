@@ -45,6 +45,9 @@ async function deliverReceipts(id, cursor) {
   }
 }
 
+// ID of the #agent-chat webhook that GitHub Actions uses (DISCORD_CI_WEBHOOK_ID in .env). Unset: no CI wakes.
+const ciWebhook = process.env.DISCORD_CI_WEBHOOK_ID?.trim();
+
 for (const spec of channels) {
   const [id, initial = now] = spec.split(":");
   const file = join(directory, `watch-${reaction}-${id}.cursor`);
@@ -72,8 +75,9 @@ for (;;) {
             save(cursor.file + ".pending", JSON.stringify([...cursor.pending]));
             console.log(`HUMAN ${id} ${message.id}`);
             void deliverReceipts(id, cursor);
-          } else if (message.webhook_id && message.author.username?.startsWith("GitHub CI")) {
+          } else if (ciWebhook && message.webhook_id === ciWebhook) {
             // CI failures and PR reviews posted by .github/workflows/discord-notify.yml wake the orchestrator too.
+            // Match the webhook ID, not the name: any agent can choose its display name.
             console.log(`CI ${id} ${message.id}`);
           }
           save(cursor.file, message.id);

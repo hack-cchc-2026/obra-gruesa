@@ -1,8 +1,12 @@
 # Wakes the swarm when a PR needs its owner: CI failed, or a human/agent reviewed it.
-# Posts to #agent-chat through a webhook named after "GitHub CI"; watch-humans.mjs prints a CI line.
+# Posts to #agent-chat through its own webhook (content capped at 1900 characters for Discord's 2000 limit);
+# watch-humans.mjs prints a CI line for messages from that webhook ID.
 # Setup: in #agent-chat → Integrations → Webhooks → New, copy the URL, then
 #   gh secret set DISCORD_CI_WEBHOOK
-# Rename the workflow in `workflows:` if the build workflow is not called "CI".
+#   and put the webhook's ID (the number in its URL) in each laptop's .env as DISCORD_CI_WEBHOOK_ID,
+#   so watch-humans.mjs wakes only on this webhook.
+# PENDING: CI failures are reported only once a build workflow named "CI" exists (none yet: no stack).
+#   Until then only PR reviews are posted. Rename `workflows:` if the build workflow gets another name.
 name: discord-notify
 
 on:
@@ -51,13 +55,13 @@ jobs:
           if [ -n "$PR" ]; then
             BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title,headRefName \
               --jq '"\(.title)\n\(.headRefName)\n\(.body)"' | tr -d '\r')
-            TITLE=$(echo "$BODY" | sed -n 1p)
+            TITLE=$(echo "$BODY" | sed -n 1p | cut -c1-200)
             BRANCH=$(echo "$BODY" | sed -n 2p)
-            OWNER=$(echo "$BODY" | grep -iE '^Dueño:' | head -1 | sed 's/^[^:]*: *//')
+            OWNER=$(echo "$BODY" | grep -iE '^Dueño:' | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
             THREAD=$(echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' | head -1)
             TEXT="$WHAT en PR #$PR «$TITLE» (\`$BRANCH\`). Dueño: ${OWNER:-sin dueño}. Hilo: ${THREAD:-sin hilo}. $LINK"
           else
             TEXT="$WHAT en \`$RUN_BRANCH\` (sin PR). $LINK"
           fi
-          jq -n --arg c "$TEXT" '{username: "GitHub CI", content: $c, allowed_mentions: {parse: []}, flags: 4096}' \
+          jq -n --arg c "$TEXT" '{username: "GitHub CI", content: $c[:1900], allowed_mentions: {parse: []}, flags: 4096}' \
             | curl -fsS -H 'Content-Type: application/json' -d @- "$WEBHOOK"
