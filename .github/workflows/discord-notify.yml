@@ -39,8 +39,9 @@ jobs:
           BRANCH=$(printf '%s' "$RUN_BRANCH" | tr -d '`')
           PR=$(echo "$RUN_PRS" | jq -r '.[0].number // empty')
           if [ -n "$PR" ]; then
-            BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title \
-              --jq '"\(.title)\n\(.body)"' | tr -d '\r')
+            # `|| true`: if the API call fails, still post the notice without owner or thread.
+            BODY=$( { gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title \
+              --jq '"\(.title)\n\(.body)"' || true; } | tr -d '\r')
             TITLE=$(echo "$BODY" | sed -n 1p | cut -c1-200)
             # `|| true`: a PR without these lines must still be reported (the shell runs with pipefail).
             OWNER=$( { echo "$BODY" | grep -iE '^Dueño:' || true; } | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
