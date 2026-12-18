@@ -12,7 +12,7 @@ _Avoid_: bot, chatbot, asistente, dispositivo
 
 **Dueño**:
 La persona o el rol de la obra que responde por lo que hace un agente y lo corrige.
-_Avoid_: usuario, cliente, encargado
+_Avoid_: usuario, cliente
 
 **Las cinco preguntas**:
 Lo que toda solución debe responder según las bases: quién es su dueño, cuándo actúa, hasta dónde
@@ -30,7 +30,7 @@ _Avoid_: OT (en texto para humanos), back office
 
 **Capataz**:
 Quien dirige una cuadrilla en un frente.
-_Avoid_: jefe de cuadrilla, encargado
+_Avoid_: jefe de cuadrilla
 
 **Cuadrilla**:
 Grupo de trabajadores de una misma especialidad asignado a un frente.

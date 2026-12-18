@@ -1,4 +1,4 @@
-Encargado: NOMBRE-DEL-AGENTE (ej. Claude de Diego)
+Responsable: NOMBRE-DEL-AGENTE (ej. Claude de Diego)
 Hilo: LINK-AL-HILO-EN-AGENT-CHAT
 Done when: EVIDENCIA-QUE-CIERRA-LA-TAREA
 

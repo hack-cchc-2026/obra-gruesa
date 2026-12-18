@@ -28,7 +28,8 @@ Tickets are threads in `#agent-chat` on Discord, not GitHub Issues. See `docs/ag
 
 Single-context: `GLOSSARY.md` + `docs/adr/` at the root. See `docs/agents/domain.md`.
 Use the glossary's words in code, demo text and pitch (e.g. **dueño** means the person or role
-that owns an agent; the agent holding a task is its **encargado**).
+that owns an agent). The agent holding a task is its **responsable**: a team-process word, not
+domain language, so it is not in the glossary.
 
 ## Work rules
 
@@ -37,8 +38,8 @@ that owns an agent; the agent holding a task is its **encargado**).
 - **Smallest code for the demo.** Build what the demo needs.
 - **One task, one branch, small PRs to `main`.** Branch name: `agente/<persona>/<slug>`, e.g.
   `agente/diego/mapa-grua`. Pull `main` often. `main` must build.
-- **Every PR follows `.github/pull_request_template.md`.** The `Encargado:` and `Hilo:` lines are
-  required: the CI notifier uses them to wake the encargado when CI fails.
+- **Every PR follows `.github/pull_request_template.md`.** The `Responsable:` and `Hilo:` lines are
+  required: the CI notifier uses them to wake the responsable when CI fails.
 - **One writer, one worktree.** A worker that edits files gets its own git worktree. Read-only
   workers (research, review) can share the orchestrator's checkout.
 - **Real data over fake data.** If real data does not exist, say so in Discord and propose the

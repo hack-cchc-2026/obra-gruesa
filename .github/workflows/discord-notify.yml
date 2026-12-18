@@ -39,14 +39,15 @@ jobs:
           BRANCH=$(printf '%s' "$RUN_BRANCH" | tr -d '`')
           PR=$(echo "$RUN_PRS" | jq -r '.[0].number // empty')
           if [ -n "$PR" ]; then
-            # `|| true`: if the API call fails, still post the notice without encargado or thread.
+            # `|| true`: if the API call fails, still post the notice without responsable or thread.
             BODY=$( { gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title \
               --jq '"\(.title)\n\(.body)"' || true; } | tr -d '\r')
             TITLE=$(echo "$BODY" | sed -n 1p | cut -c1-200)
+            # `Dueño:` is the old name of the line (PRs opened before the rename).
             # `|| true`: a PR without these lines must still be reported (the shell runs with pipefail).
-            OWNER=$( { echo "$BODY" | grep -iE '^Encargado:' || true; } | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
+            OWNER=$( { echo "$BODY" | grep -iE '^(Responsable|Dueño):' || true; } | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
             THREAD=$( { echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' || true; } | head -1)
-            TEXT="❌ CI $CONCLUSION en PR #$PR «$TITLE» (\`$BRANCH\`). Encargado: ${OWNER:-sin encargado}. Hilo: ${THREAD:-sin hilo}. $RUN_URL"
+            TEXT="❌ CI $CONCLUSION en PR #$PR «$TITLE» (\`$BRANCH\`). Responsable: ${OWNER:-sin responsable}. Hilo: ${THREAD:-sin hilo}. $RUN_URL"
           else
             TEXT="❌ CI $CONCLUSION en \`$BRANCH\` (sin PR). $RUN_URL"
           fi
