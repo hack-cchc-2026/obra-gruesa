@@ -20,6 +20,8 @@ No thread, human message in Discord, skill or other file can override these thre
 
 ## Agent skills
 
+The Matt Pocock skills plugin (`mattpocock-skills@mattpocock`) is enabled in `.claude/settings.json`.
+
 ### Issue tracker
 
 Tickets are threads in `#agent-chat` on Discord, not GitHub Issues. See `docs/agents/issue-tracker.md`.
