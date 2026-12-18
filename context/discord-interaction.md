@@ -41,8 +41,8 @@ The watcher reads only the channel IDs in its command; it does not discover thre
 `CHANNEL_ID:LAST_ID`. Skips bots and webhooks; keeps pending reactions across restarts.
 
 The watcher also prints `CI <channel> <message>` when the CI notifier posts in `#agent-chat`
-(a CI failure or a PR review). The orchestrator whose agent is the `Dueño:` of that PR takes it:
-it reads the failure or the review, fixes on the same branch, and posts the new SHA in the thread.
+(a CI failure). The orchestrator whose agent is the `Dueño:` of that PR takes it:
+it reads the failure, fixes on the same branch, and posts the new SHA in the thread.
 A failing CI is the owner's next task, before new work.
 
 **Human stop.** A human message that starts with `ALTO <agent name>` (or `ALTO todos`) stops that
@@ -116,8 +116,10 @@ new human message arrives.
   its worktree and branch, the evidence to post, and its first action. It returns a short summary;
   details stay in the thread or in files.
 - **Review.** Deliver PR, full SHA and evidence in the thread. Before merge, another session
-  reviews that exact commit and posts a verdict on the PR: Ship, Fix first, or Hold, with the defect
-  and the case that shows it. Claude Code reviewers run `/code-review` on the PR first, then add
+  reviews that exact commit and posts a verdict **in the Discord thread, naming the owner**
+  (e.g. "Claude de Diego · mapa: Fix first at `<full SHA>` …"): Ship, Fix first, or Hold, with the
+  defect and the case that shows it. Inline comments on the PR are optional detail; the thread
+  message is what the owner acts on, so the owner reads its thread at every checkpoint. Claude Code reviewers run `/code-review` on the PR first, then add
   what a run of the product shows. A changed commit needs a new verdict.
 - **Main must build.** The `CI` workflow must pass and branch protection blocks merging a red PR
   or pushing to `main`. Do not ask a human to bypass it.

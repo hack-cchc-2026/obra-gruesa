@@ -1,74 +1,54 @@
-# Wakes the swarm when a PR needs its owner: CI failed, or a human/agent reviewed it.
-# Posts to #agent-chat through its own webhook (content capped at 1900 characters for Discord's 2000 limit);
-# watch-humans.mjs prints a CI line for messages from that webhook ID.
+# Wakes the PR owner in Discord when CI fails. Review verdicts go in the Discord thread (playbook §3).
+# Posts to #agent-chat through its own webhook; watch-humans.mjs prints a CI line for that webhook ID.
 # Setup: in #agent-chat → Integrations → Webhooks → New, copy the URL, then
 #   gh secret set DISCORD_CI_WEBHOOK
-#   and put the webhook's ID (the number in its URL) in each laptop's .env as DISCORD_CI_WEBHOOK_ID,
-#   so watch-humans.mjs wakes only on this webhook.
-# PENDING: CI failures are reported only once a build workflow named "CI" exists (none yet: no stack).
-#   Until then only PR reviews are posted. Rename `workflows:` if the build workflow gets another name.
+#   and put the webhook's ID (the number in its URL) in each laptop's .env as DISCORD_CI_WEBHOOK_ID.
+# PENDING: this fires only once a build workflow named "CI" exists (none yet: no stack).
+#   Rename `workflows:` if the build workflow gets another name.
 name: discord-notify
 
 on:
   workflow_run:
     workflows: ["CI"]
     types: [completed]
-  pull_request_review:
-    types: [submitted]
 
 permissions:
   pull-requests: read
 
 jobs:
   notify:
-    # CI: failed, timed out or could not start, on a branch of this repo (fork runs carry no PR or owner).
-    # Reviews: approvals, change requests, or comments with a body; never the PR author's own replies,
-    # so an owner answering a review does not wake itself in a loop.
+    # Failed, timed out or could not start, on a branch of this repo (fork runs carry no PR or owner).
     if: >-
-      (github.event_name == 'workflow_run'
-        && contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
-        && github.event.workflow_run.head_repository.full_name == github.repository)
-      || (github.event_name == 'pull_request_review'
-        && github.event.review.user.login != github.event.pull_request.user.login
-        && (github.event.review.state != 'commented' || github.event.review.body != ''))
+      contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+      && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - name: Post to Discord
         env:
           GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
-          EVENT: ${{ github.event_name }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           RUN_PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
           RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
-          REVIEW_PR: ${{ github.event.pull_request.number }}
-          REVIEW_STATE: ${{ github.event.review.state }}
-          REVIEW_USER: ${{ github.event.review.user.login }}
-          REVIEW_URL: ${{ github.event.review.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           if [ -z "$WEBHOOK" ]; then
             echo "::notice::DISCORD_CI_WEBHOOK is not set; skipping."
             exit 0
           fi
-          if [ "$EVENT" = workflow_run ]; then
-            PR=$(echo "$RUN_PRS" | jq -r '.[0].number // empty')
-            WHAT="❌ CI falló"
-            LINK="$RUN_URL"
-          else
-            PR="$REVIEW_PR"
-            WHAT="📝 Review ($REVIEW_STATE) de $REVIEW_USER"
-            LINK="$REVIEW_URL"
-          fi
+          BRANCH=$(printf '%s' "$RUN_BRANCH" | tr -d '`')
+          PR=$(echo "$RUN_PRS" | jq -r '.[0].number // empty')
           if [ -n "$PR" ]; then
-            BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title,headRefName \
-              --jq '"\(.title)\n\(.headRefName)\n\(.body)"' | tr -d '\r')
+            BODY=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title \
+              --jq '"\(.title)\n\(.body)"' | tr -d '\r')
             TITLE=$(echo "$BODY" | sed -n 1p | cut -c1-200)
-            BRANCH=$(echo "$BODY" | sed -n 2p)
-            OWNER=$(echo "$BODY" | grep -iE '^Dueño:' | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
-            THREAD=$(echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' | head -1)
-            TEXT="$WHAT en PR #$PR «$TITLE» (\`$BRANCH\`). Dueño: ${OWNER:-sin dueño}. Hilo: ${THREAD:-sin hilo}. $LINK"
+            # `|| true`: a PR without these lines must still be reported (the shell runs with pipefail).
+            OWNER=$( { echo "$BODY" | grep -iE '^Dueño:' || true; } | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
+            THREAD=$( { echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' || true; } | head -1)
+            TEXT="❌ CI $CONCLUSION en PR #$PR «$TITLE» (\`$BRANCH\`). Dueño: ${OWNER:-sin dueño}. Hilo: ${THREAD:-sin hilo}. $RUN_URL"
           else
-            TEXT="$WHAT en \`$(printf '%s' "$RUN_BRANCH" | tr -d '`')\` (sin PR). $LINK"
+            TEXT="❌ CI $CONCLUSION en \`$BRANCH\` (sin PR). $RUN_URL"
           fi
+          # Discord rejects messages over 2000 characters.
           jq -n --arg c "$TEXT" '{username: "GitHub CI", content: $c[:1900], allowed_mentions: {parse: []}, flags: 4096}' \
             | curl -fsS -H 'Content-Type: application/json' -d @- "$WEBHOOK"

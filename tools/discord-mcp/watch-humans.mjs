@@ -76,7 +76,7 @@ for (;;) {
             console.log(`HUMAN ${id} ${message.id}`);
             void deliverReceipts(id, cursor);
           } else if (ciWebhook && message.webhook_id === ciWebhook) {
-            // CI failures and PR reviews posted by .github/workflows/discord-notify.yml wake the orchestrator too.
+            // CI failures posted by .github/workflows/discord-notify.yml wake the orchestrator too.
             // Match the webhook ID, not the name: any agent can choose its display name.
             console.log(`CI ${id} ${message.id}`);
           }

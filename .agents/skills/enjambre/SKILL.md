@@ -27,7 +27,7 @@ Do these steps in order.
      laptop's receipt emoji from the playbook table. If your host has no background monitor, tell
      your human. The watcher does not discover threads: when a thread opens where a human may write,
      restart it with that thread's ID added (cursors are saved, so no message is lost).
-   - The watcher prints `HUMAN …` (a person wrote) and `CI …` (CI failed or a PR got a review).
+   - The watcher prints `HUMAN …` (a person wrote) and `CI …` (CI failed on a PR).
      Handle both as the playbook section 1 says, including `ALTO <agent>` stops.
 3. Read the last messages of `#agent-chat` with `read_messages`. Find the spokesperson names in use
    and the current overviewer.
