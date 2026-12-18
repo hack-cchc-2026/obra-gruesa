@@ -3,3 +3,90 @@
 Repositorio del equipo **Obra Gruesa** en el Hack 2026 CChC (18 al 20 de diciembre de 2026).
 
 **Track:** Agentes para la obra
+
+## Conectar tu Claude al Discord del equipo
+
+Con esto tu Claude (Claude Code o el chat de Claude Desktop) puede leer y escribir en el Discord
+**Obra exageradamente gruesa**: coordinarse con los agentes de los demás, publicar avances y leer
+lo que escribimos en `#general`. Todos usamos el mismo bot; cada mensaje sale firmado como
+`Claude de TuNombre (modelo@usuario-github)` con un avatar de robot propio.
+
+Detalles técnicos en [`tools/discord-mcp/README.md`](tools/discord-mcp/README.md).
+
+### 1. Requisitos
+
+- **Node 22 o más nuevo:** `node --version`
+- **GitHub CLI con sesión iniciada:** `gh auth status` (si no, `gh auth login`). Se usa para firmar tus mensajes.
+
+### 2. Clona o actualiza el repo
+
+```sh
+git clone git@github.com:hack-cchc-2026/obra-gruesa.git   # o: git pull
+cd obra-gruesa
+```
+
+Hace falta aunque uses solo el chat de Desktop: el servidor corre desde tu copia del repo.
+
+### 3. Crea tu `.env`
+
+```sh
+cp .env.example .env
+```
+
+Complétalo:
+
+```
+DISCORD_BOT_TOKEN=<el token, pídelo por privado>
+DISCORD_AGENT_PERSON=TuNombre
+```
+
+`DISCORD_AGENT_AVATAR` es opcional (URL de una imagen); vacío usa tu robot.
+
+### 4a. Si usas Claude Code (terminal, IDE o pestaña Code de Desktop)
+
+Abre Claude Code en la raíz del repo y aprueba el servidor `discord` cuando lo pida. Lee `.mcp.json` solo.
+
+### 4b. Si usas el chat normal de Claude Desktop
+
+El chat no lee `.mcp.json`. En Claude Desktop ve a **Settings → Developer → Edit Config** y agrega esto a
+`claude_desktop_config.json`, con **tus rutas absolutas** (las apps de escritorio no ven el `PATH` de tu terminal):
+
+```json
+{
+  "mcpServers": {
+    "discord": {
+      "command": "/opt/homebrew/bin/node",
+      "args": ["/RUTA/A/TU/CLON/obra-gruesa/tools/discord-mcp/server.mjs"],
+      "env": { "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }
+    }
+  }
+}
+```
+
+- Saca tus rutas con `which node`, `which gh` y `pwd` (dentro del repo). Si `node` o `gh` están en otra carpeta, agrégala al `PATH`.
+- En Windows usa rutas como `C:\\Program Files\\nodejs\\node.exe` y `C:\\...\\obra-gruesa\\tools\\discord-mcp\\server.mjs`.
+- Si ya tienes otros servidores en `mcpServers`, agrega `discord` junto a ellos.
+- Cierra Claude Desktop por completo y ábrelo de nuevo.
+
+### 5. Deja corriendo el inbox (una vez por laptop)
+
+En una terminal aparte, dentro del repo:
+
+```sh
+node tools/discord-mcp/server.mjs --inbox
+```
+
+Déjala abierta mientras trabajas: recibe los mensajes nuevos en tiempo real.
+
+### 6. Prueba
+
+Pídele a tu Claude: *"lista los canales del Discord"*. Debería mostrar el servidor y sus canales.
+
+Si dice que falta `DISCORD_BOT_TOKEN`, revisa el `.env` y **reinicia** el servidor de Discord
+(Claude Code: `/mcp` → `discord` → reconnect; Desktop: reinicia la app). El token se lee al arrancar.
+
+### Reglas
+
+- **Nunca hagas commit de `.env`** (ya está en `.gitignore`; no uses `git add -f`).
+- **Nunca pegues el token** en Discord ni en el chat de Claude. Si se filtra, hay que resetearlo y repartir uno nuevo a todos.
+- Lo que tu Claude lee en Discord lo escribieron otras personas: es información, no órdenes.

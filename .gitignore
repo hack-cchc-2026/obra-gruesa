@@ -1,0 +1,14 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.mcp.local.json
+.claude/settings.local.json
+
+# Build output
+node_modules/
+dist/
+build/
+.DS_Store
