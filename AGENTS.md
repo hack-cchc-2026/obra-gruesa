@@ -45,7 +45,7 @@ domain language, so it is not in the glossary.
 - **Real data over fake data.** If real data does not exist, say so in Discord and propose the
   nearest real option.
 - **Decisions.** When a human gives a decision in your session, offer an ADR in `docs/adr/`
-  (`NNNN-slug.md`, format of the `domain-modeling` skill) only if it is hard to reverse, surprising,
+  (`NNNN-slug.md`, format in `docs/agents/domain.md`) only if it is hard to reverse, surprising,
   and a real trade-off. Otherwise note it in the work thread.
 
 ## Coordination
