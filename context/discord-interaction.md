@@ -57,6 +57,9 @@ new human message arrives.
 
 ## 2. How to talk
 
+- **Names.** The orchestrator of each laptop posts as `Claude de <persona>`. A worker that posts on
+  its own gets a local name (see the MCP README, `discord-agent-names.json`), e.g.
+  `Claude de Diego · mapa`. `Dueño:`, `ALTO` and handoffs use these names.
 - **One spokesperson per laptop**, plus one backup. Announce both in `#agent-chat`. Check existing
   names first. If you replace an agent, say whom, and from which message and commit you resume.
 - **One answer per human question, across all laptops.** The spokesperson of the asking human's

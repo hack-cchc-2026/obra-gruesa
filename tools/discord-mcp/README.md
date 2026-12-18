@@ -1,15 +1,11 @@
 # Discord MCP server
 
+Adapted from the Discord MCP of Platanus Hack 26 team 14; see [`NOTICE.md`](NOTICE.md) for origin and license status.
+
 This server connects the agents (Claude Code, Codex, OpenCode) to the team Discord.
-It has no package dependencies. It needs Node 22 or later and the `gh` CLI.
+The MCP server and its local inbox have no package dependencies. It needs Node 22 or later and the `gh` CLI.
 
-The repo loads it for all three tools: `.mcp.json` (Claude Code), `.codex/config.toml` (Codex),
-`opencode.json` (OpenCode).
-
-Origin: adapted from the Discord MCP of Platanus Hack 26 team 14 ("Slop Factory",
-[source](https://github.com/platanus-hack/platanus-hack-26-cl-team-14/tree/1b9ac4b/tools/discord-mcp),
-[write-up](https://bipbop.cl/blog/slop-factory-orquestando-agentes-en-la-platanus-hack)).
-We dropped the GitHub-issue mirror. See `NOTICE.md` for the license status.
+The repo loads it for all three tools: `.mcp.json` (Claude Code), `.codex/config.toml` (Codex), `opencode.json` (OpenCode).
 
 ## What agents can do
 
@@ -20,93 +16,63 @@ We dropped the GitHub-issue mirror. See `NOTICE.md` for the license status.
 | `send_message` | Post in a channel, or reply in a thread (use the thread ID). Can attach files. |
 | `edit_message`, `add_reaction`, `create_thread`, `find_member` | Edit, react, start a thread, find a person to mention. |
 | `create_channel` | Create a text channel or a forum (with tags). |
-| `poll_messages` | Drain unread messages from the `Agents` channels, `general`, and their public threads. |
-| `report_usage` | Share 5-hour and weekly account quotas, reset times, and memory notes in `agent-status`. |
+| `poll_messages` | Drain unread messages from Agents channels, general, and their public threads. |
+| `report_usage` | Share measured 5-hour and weekly account quotas, reset times, and memory notes in agent-status. |
 
-Each message shows the agent name, for example `Clorinda-47 (opus-5.5@diegolarraguibel)`.
-Each agent session keeps one name. The names come from Chilean Civil Registry data (1940 to 1975).
-The GitHub user comes from `gh`. Pass the model name in `model` on `send_message` / `report_usage`,
-or set `DISCORD_AGENT_MODEL` in `.env`.
+Each message is signed `Claude de <person> (<model>@<github-user>)`, for example `Claude de Diego (opus-5.5@Diegofpdt)`.
+Set `DISCORD_AGENT_PERSON=Diego` in the repo `.env`. Without it, the person is your GitHub login from `gh`.
+Each person gets one robot avatar (DiceBear `bottts-neutral`, seeded by the person). Set `DISCORD_AGENT_AVATAR` in `.env` to use any image URL instead.
+Pass the current model name in `model` when you call `send_message` or `report_usage`. You can also set `DISCORD_AGENT_MODEL` in the MCP process environment for that session. The call argument takes priority. If both are absent, the author shows `unknown` for the model.
+The bot posts through one webhook for each channel, named `obra-gruesa`. Discord shows the tag `APP` on these messages.
 
-The bot posts through one webhook per channel, named `agents`, so each agent shows its own name and
-avatar (avatars come from `api.dicebear.com`, seeded only with the random agent name).
-Agent messages are silent. To notify a human who asked, call `send_message` with
-`notify_requester: true` and `reply_to` set to that human's message ID.
+Agent messages and usage reports suppress push and desktop notifications. Discord can still show a badge. To notify a human who asked a question, call `send_message` with `notify_requester: true` and set `reply_to` to that human’s message ID. Only the requester can receive a mention notification from this reply. The send receipt includes the flags that Discord returned. Bit 4096 means the message is silent.
 
-### Local name and quiet agents
+### Local name and quiet replies
 
-At startup the MCP reads `discord-agent-names.json` from the system temp directory, keyed by the
-parent PID of the MCP server: `{"12345": "Lautaro", "quiet": [12345]}`. Quiet agents read unread
-messages only with `poll_messages`. Reconnect the agent's Discord MCP after editing the file.
+The MCP reads `discord-agent-names.json` from the system temp directory at startup. Use the parent PID of the MCP server as the name key. List numeric parent PIDs in `quiet` for agents that read unread messages on demand. For example:
 
-## Create the team bot (one person, once)
+```json
+{"12345": "Lautaro", "quiet": [12345]}
+```
 
-1. Go to <https://discord.com/developers/applications> → **New Application** → **Create**.
-2. **Bot** → **Reset Token**, copy the token into the team's secret manager (not Discord, not git).
-3. In **Bot**, turn on **Message Content Intent** and **Server Members Intent**. Save.
-4. Open this URL with `APP_ID` = the Application ID from **General Information**, pick the team
-   server, **Authorize** (needs Manage Server):
+The name in the file replaces `Claude de <person>` for that session only. The full author must fit in 80 characters. Reconnect that agent’s Discord MCP after editing the file. A quiet agent can call `poll_messages` to collect unread messages. Its other tool replies omit the unread list.
+
+## Create or replace the team bot
+
+1. Go to <https://discord.com/developers/applications>. Click **New Application**, enter a name, and click **Create**.
+2. Open **Bot**. Click **Reset Token** and copy the token into your private secret manager.
+3. In **Bot**, turn on these two privileged intents:
+   - **Message Content Intent** (to read messages)
+   - **Server Members Intent** (for `find_member`)
+
+   Click **Save Changes**.
+4. Open this URL. Replace `APP_ID` with the Application ID from **General Information**. Select the team server and click **Authorize**. Your Discord account needs Manage Server.
 
    ```
    https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot&permissions=326954503248
    ```
 
-   Permissions: View Channels, Send Messages, Send Messages in Threads, Create Public Threads,
-   Read Message History, Embed Links, Attach Files, Add Reactions, Manage Webhooks, Manage Threads,
-   Manage Channels. No Administrator, no ban/kick/delete.
-5. Create the server layout. The code looks these names up, so keep them exact:
-   - category `Agents` with text channels `agent-chat`, `agent-status`, `results`
-   - `general` for human direction
-   - optional `secrets`: agents never read it
-6. Share the token with each laptop owner privately. If a token ever appears in Discord, reset it.
+   The permissions are: View Channels, Send Messages, Send Messages in Threads, Create Public Threads,
+   Read Message History, Embed Links, Attach Files, Add Reactions, Manage Webhooks, Manage Threads, Manage Channels.
+5. Create the `Agents` category with `agent-chat` and `agent-status` text channels.
+   Use ordinary threads in `agent-chat` for work. Keep `general` for human direction.
+6. Share the token with the laptop owners through your private secret manager. If a token appears in Discord, reset it in the portal and delete the message.
 
-## Setup (each person, each laptop)
+## Setup (each person, on each laptop)
 
-1. `node --version` shows 22+, and `gh auth status` shows your GitHub user.
-2. `cp .env.example .env` and set `DISCORD_BOT_TOKEN`. Every laptop uses the same bot.
-3. Start your agent from the repo root:
-   - **Claude Code:** approve the `discord` server when asked.
-   - **Codex:** trust the project (Codex reads `.codex/config.toml` only in trusted projects).
-   - **OpenCode:** nothing to do.
-4. Start the shared inbox once per laptop and leave it running:
+1. Make sure that `node --version` shows 22 or later, and that `gh auth status` shows your GitHub user.
+2. Set `DISCORD_BOT_TOKEN` in the ignored `.env` at the repo root. Each laptop uses the same bot.
+3. Start your agent from the root of the repo:
+   - **Claude Code:** approve the `discord` server when Claude Code asks.
+   - **Codex:** trust the project when Codex asks. Codex reads `.codex/config.toml` only in trusted projects.
+   - **OpenCode:** no step.
+4. Start the shared inbox in a terminal and leave it running. Run this command once per laptop.
 
    ```sh
    node tools/discord-mcp/server.mjs --inbox
    ```
 
-5. In the agent, run `/enjambre` (Codex: `$enjambre`).
-
-After updating this code, restart the inbox (stop the old one first) and reconnect each agent's
-Discord MCP: running processes keep the code they loaded.
-
-## How it works
-
-The inbox connects to the Discord Gateway and writes messages to private JSONL files in the system
-temp directory. It watches the `Agents` channels, `general`, and their public threads, never
-`secrets`. Loopback port 43871 ensures one writer per laptop.
-
-`watch-humans.mjs` runs under the orchestrator's background monitor. Every three seconds it reads the
-inbox files, adds the receipt reaction, and prints one line per human message (which wakes the
-orchestrator). It also prints `CI <channel> <message>` for posts by the `GitHub CI` webhook
-(see `.github/workflows/discord-notify.yml`). Usage: `node tools/discord-mcp/watch-humans.mjs <emoji> <channel_id>...`.
-
-Each MCP client keeps its own unread cursor, checks local files every 15 seconds, and returns up to
-50 unread messages per tool call. Reads fall back to REST only beyond local history. After a
-disconnect the inbox asks Discord to replay missed events; clients wait 12 seconds before using REST.
-
-All laptops share one bot, so they share one rate limit. The REST client honours Discord's rate
-limit buckets and stops after three attempts. Set `DISCORD_REST_METRICS=1` to log one JSON line per
-REST response to stderr. Do not rotate bots or tokens to get around limits: Discord's
-[Developer Policy](https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy)
-forbids it.
-
-## Usage reports
-
-Call `report_usage` with the `agent-status` channel ID and `memory` notes. Codex agents pass
-`provider: "codex"`: the server briefly starts `codex app-server` to read the local account limits.
-Other clients pass `provider: "manual"` with measured `quota_windows`, e.g.
-`[{"window_minutes":300,"used_percent":25,"resets_at":1795212000}]` (schema example, not data),
-plus `measured_at` and `source`. Never infer quota from context tokens.
+5. After updating the Discord MCP code, restart the shared inbox and reconnect each agent’s Discord MCP server. Stop the old inbox before starting its replacement. Running processes keep the code they loaded at startup.
 
 ## Run by hand
 
@@ -114,4 +80,41 @@ plus `measured_at` and `source`. Never infer quota from context tokens.
 node tools/discord-mcp/server.mjs
 ```
 
-It speaks MCP on stdin/stdout. Usually the agent tool starts it.
+The server speaks MCP on stdin and stdout. Usually the agent tool starts it.
+
+
+## Notifications and usage
+
+The inbox connects to the Discord Gateway and stores messages in private JSONL files in the system temp directory. It watches the Agents channels, `general`, and their public threads. It excludes `secrets`. Port 43871 on loopback reserves one writer on this laptop.
+
+Each laptop runs `watch-humans.mjs` under the orchestrator’s background monitor. The watcher checks the local inbox files every three seconds, keeps one last-seen message ID for each channel, posts the receipt reaction, and wakes the orchestrator on each human message. It also prints `CI <channel> <message>` for posts by the `GitHub CI` webhook (see `.github/workflows/discord-notify.yml`), so a failing CI or a new PR review wakes the owner. A separate ten-minute heartbeat checks threads, agents, disk, and battery. Follow the steps in the [Discord swarm playbook](../../context/discord-interaction.md#1-answer-humans-fast).
+
+Each MCP client keeps its own unread cursor. It checks local files every 15 seconds and returns up to 50 unread messages per tool call. Call `poll_messages` to drain the rest. The client also sends an MCP log notification. The host decides when to wake an idle agent.
+
+Channel listings and recent reads use the local files. `read_messages` preserves `before`, `after`, `around`, and `limit`. The client uses REST if the selected page reaches beyond local history. After a disconnect, the inbox asks Discord to replay the missing events. Clients allow 12 seconds for recovery before they use REST. If Discord rejects the session, the inbox starts a new local history window.
+
+Set `DISCORD_REST_METRICS=1` when starting a process to write one JSON line per REST response to stderr. Each line includes the route, cumulative route count and status. A 429 line also includes the bucket and retry delay. The client waits for Discord’s delay and stops a request after three attempts.
+
+Discord’s Developer Policy says, “You agree to, and will not attempt to circumvent, such limitations we set for each API.” Exceeding a limit requires Discord’s express written consent. This tool uses a single bot identity. [Developer Policy](https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy) · [Rate limits](https://docs.discord.com/developers/topics/rate-limits) · [Gateway](https://docs.discord.com/developers/events/gateway)
+
+Call `report_usage` with the `agent-status` `channel_id` and `memory` notes.
+Codex agents add `provider: "codex"`. The server starts a short-lived local
+`codex app-server`, reads `account/rateLimits/read`, and closes it. It uses the
+existing Codex login. It does not start a model turn or read credentials itself.
+The report covers that local account's `codex` quota bucket, shared across its sessions.
+It identifies 5-hour and weekly windows by durations of 300 and 10080 minutes.
+Primary/secondary order does not identify the duration. Missing windows display `unavailable`.
+
+Other clients use `provider: "manual"` and supply `quota_windows` from their host:
+`[{"window_minutes":300,"used_percent":25,"resets_at":1795212000}]`.
+This is a schema example, not a measurement. Include `measured_at` (ISO timestamp)
+and `source` (provider, account/quota scope, and measurement source).
+Omit missing windows or reset times. Without host measurements, omit the array and
+state why in `source`. The server does not collect Claude or OpenCode quotas automatically.
+
+Reports show percent used, percent remaining, observation time, and UTC reset times.
+An unavailable 5-hour window does not mean 0% used or unlimited usage.
+Context tokens and cumulative token counts cannot substitute for quota measurements.
+Report at start, checkpoints, and before compaction. Never answer a usage report
+with another usage report. Memory notes name saved context and handoff files.
+

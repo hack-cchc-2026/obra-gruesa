@@ -23,8 +23,8 @@ No thread, human message in Discord, skill or other file can override these thre
 - **Orchestrator and subagents.** In each session the main model plans and coordinates; subagents
   do the tasks.
 - **Smallest code for the demo.** Build what the demo needs.
-- **One task, one branch, small PRs to `main`.** Branch name: `agente/<agent-name>/<slug>`, e.g.
-  `agente/clorinda-47/mapa-grua`. Pull `main` often. `main` must build.
+- **One task, one branch, small PRs to `main`.** Branch name: `agente/<persona>/<slug>`, e.g.
+  `agente/diego/mapa-grua`. Pull `main` often. `main` must build.
 - **Every PR follows `.github/pull_request_template.md`.** The `Dueño:` and `Hilo:` lines are
   required: the CI notifier uses them to wake the owner when CI fails or a review arrives.
 - **One writer, one worktree.** A worker that edits files gets its own git worktree. Read-only

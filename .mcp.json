@@ -2,7 +2,9 @@
   "mcpServers": {
     "discord": {
       "command": "node",
-      "args": ["tools/discord-mcp/server.mjs"]
+      "args": [
+        "tools/discord-mcp/server.mjs"
+      ]
     }
   }
 }

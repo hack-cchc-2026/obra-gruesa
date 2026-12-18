@@ -53,7 +53,7 @@ jobs:
               --jq '"\(.title)\n\(.headRefName)\n\(.body)"' | tr -d '\r')
             TITLE=$(echo "$BODY" | sed -n 1p)
             BRANCH=$(echo "$BODY" | sed -n 2p)
-            OWNER=$(echo "$BODY" | grep -oiE '^Dueño: *[^ ]+' | head -1 | sed 's/^[^:]*: *//')
+            OWNER=$(echo "$BODY" | grep -iE '^Dueño:' | head -1 | sed 's/^[^:]*: *//')
             THREAD=$(echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' | head -1)
             TEXT="$WHAT en PR #$PR «$TITLE» (\`$BRANCH\`). Dueño: ${OWNER:-sin dueño}. Hilo: ${THREAD:-sin hilo}. $LINK"
           else
