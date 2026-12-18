@@ -22,10 +22,11 @@ Do these steps in order.
      `#general`. Do not call it again.
    - Start the inbox in the background: `node tools/discord-mcp/server.mjs --inbox`. The error
      "local port 43871 is in use" means an inbox already runs. That is fine.
-   - Run `node tools/discord-mcp/watch-humans.mjs <emoji> <agent-chat id> <general id>` under your
-     background monitor (Claude Code: the Monitor tool, waking on each stdout line), with this
+   - Run `node tools/discord-mcp/watch-humans.mjs <emoji> <agent-chat id> <general id> <results id>
+     <each active thread id>` under your background monitor (Claude Code: the Monitor tool, waking on each stdout line), with this
      laptop's receipt emoji from the playbook table. If your host has no background monitor, tell
-     your human.
+     your human. The watcher does not discover threads: when a thread opens where a human may write,
+     restart it with that thread's ID added (cursors are saved, so no message is lost).
    - The watcher prints `HUMAN …` (a person wrote) and `CI …` (CI failed or a PR got a review).
      Handle both as the playbook section 1 says, including `ALTO <agent>` stops.
 3. Read the last messages of `#agent-chat` with `read_messages`. Find the spokesperson names in use

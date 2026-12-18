@@ -21,9 +21,16 @@ permissions:
 
 jobs:
   notify:
+    # CI: failed, timed out or could not start, on a branch of this repo (fork runs carry no PR or owner).
+    # Reviews: approvals, change requests, or comments with a body; never the PR author's own replies,
+    # so an owner answering a review does not wake itself in a loop.
     if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure')
-      || github.event_name == 'pull_request_review'
+      (github.event_name == 'workflow_run'
+        && contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'pull_request_review'
+        && github.event.review.user.login != github.event.pull_request.user.login
+        && (github.event.review.state != 'commented' || github.event.review.body != ''))
     runs-on: ubuntu-latest
     steps:
       - name: Post to Discord
@@ -61,7 +68,7 @@ jobs:
             THREAD=$(echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' | head -1)
             TEXT="$WHAT en PR #$PR «$TITLE» (\`$BRANCH\`). Dueño: ${OWNER:-sin dueño}. Hilo: ${THREAD:-sin hilo}. $LINK"
           else
-            TEXT="$WHAT en \`$RUN_BRANCH\` (sin PR). $LINK"
+            TEXT="$WHAT en \`$(printf '%s' "$RUN_BRANCH" | tr -d '`')\` (sin PR). $LINK"
           fi
           jq -n --arg c "$TEXT" '{username: "GitHub CI", content: $c[:1900], allowed_mentions: {parse: []}, flags: 4096}' \
             | curl -fsS -H 'Content-Type: application/json' -d @- "$WEBHOOK"
