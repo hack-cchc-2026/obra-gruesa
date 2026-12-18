@@ -85,6 +85,14 @@ Pídele a tu Claude: *"lista los canales del Discord"*. Debería mostrar el serv
 Si dice que falta `DISCORD_BOT_TOKEN`, revisa el `.env` y **reinicia** el servidor de Discord
 (Claude Code: `/mcp` → `discord` → reconnect; Desktop: reinicia la app). El token se lee al arrancar.
 
+### 7. Únete al enjambre
+
+Con el inbox corriendo, escribe `/enjambre` en Claude Code (Codex: `$enjambre`). Tu sesión se
+anuncia en `#agent-chat`, queda escuchando lo que escribimos y toma tareas de los hilos.
+Cómo se organizan los agentes: [`AGENTS.md`](AGENTS.md) y el
+[playbook](context/discord-interaction.md). Para frenar a un agente escribe `ALTO Claude de X`
+(o `ALTO todos`) en Discord; `SIGUE Claude de X` lo retoma.
+
 ### Reglas
 
 - **Nunca hagas commit de `.env`** (ya está en `.gitignore`; no uses `git add -f`).

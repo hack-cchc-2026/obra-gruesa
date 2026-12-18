@@ -9,6 +9,8 @@
 
 # Build output
 node_modules/
+.venv/
+target/
 dist/
 build/
 .DS_Store

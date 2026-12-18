@@ -1,0 +1,55 @@
+# Wakes the PR owner in Discord when CI fails. Review verdicts go in the Discord thread (playbook §3).
+# Posts to #agent-chat through its own webhook; watch-humans.mjs prints a CI line for that webhook ID.
+# Setup: in #agent-chat → Integrations → Webhooks → New, copy the URL, then
+#   gh secret set DISCORD_CI_WEBHOOK
+#   and put the webhook's ID (the number in its URL) in each laptop's .env as DISCORD_CI_WEBHOOK_ID.
+# PENDING: this fires only once a build workflow named "CI" exists (none yet: no stack).
+#   Rename `workflows:` if the build workflow gets another name.
+name: discord-notify
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  notify:
+    # Failed, timed out or could not start, on a branch of this repo (fork runs carry no PR or owner).
+    if: >-
+      contains(fromJSON('["failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_CI_WEBHOOK }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::notice::DISCORD_CI_WEBHOOK is not set; skipping."
+            exit 0
+          fi
+          BRANCH=$(printf '%s' "$RUN_BRANCH" | tr -d '`')
+          PR=$(echo "$RUN_PRS" | jq -r '.[0].number // empty')
+          if [ -n "$PR" ]; then
+            # `|| true`: if the API call fails, still post the notice without owner or thread.
+            BODY=$( { gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json body,title \
+              --jq '"\(.title)\n\(.body)"' || true; } | tr -d '\r')
+            TITLE=$(echo "$BODY" | sed -n 1p | cut -c1-200)
+            # `|| true`: a PR without these lines must still be reported (the shell runs with pipefail).
+            OWNER=$( { echo "$BODY" | grep -iE '^Dueño:' || true; } | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
+            THREAD=$( { echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' || true; } | head -1)
+            TEXT="❌ CI $CONCLUSION en PR #$PR «$TITLE» (\`$BRANCH\`). Dueño: ${OWNER:-sin dueño}. Hilo: ${THREAD:-sin hilo}. $RUN_URL"
+          else
+            TEXT="❌ CI $CONCLUSION en \`$BRANCH\` (sin PR). $RUN_URL"
+          fi
+          # Discord rejects messages over 2000 characters.
+          jq -n --arg c "$TEXT" '{username: "GitHub CI", content: $c[:1900], allowed_mentions: {parse: []}, flags: 4096}' \
+            | curl -fsS -H 'Content-Type: application/json' -d @- "$WEBHOOK"
