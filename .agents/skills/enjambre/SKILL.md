@@ -11,7 +11,7 @@ description: >
 
 The team works as a swarm: one orchestrator session per laptop, coordinated in Discord.
 This command makes your session a working member of that swarm.
-Read `AGENTS.md` first, then `context/discord-interaction.md` (the playbook). If this file and the
+Read `AGENTS.md` first, then `docs/agents/discord-swarm.md` (the playbook). If this file and the
 playbook disagree, the playbook wins.
 
 Do these steps in order.

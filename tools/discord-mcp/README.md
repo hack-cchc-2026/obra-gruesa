@@ -2,10 +2,10 @@
 
 Adapted from the Discord MCP of Platanus Hack 26 team 14; see [`NOTICE.md`](NOTICE.md) for origin and license status.
 
-This server connects the agents (Claude Code, Codex, OpenCode) to the team Discord.
+This server connects the agents (Claude Code, Codex) to the team Discord.
 The MCP server and its local inbox have no package dependencies. It needs Node 22 or later and the `gh` CLI.
 
-The repo loads it for all three tools: `.mcp.json` (Claude Code), `.codex/config.toml` (Codex), `opencode.json` (OpenCode).
+The repo loads it for both tools: `.mcp.json` (Claude Code) and `.codex/config.toml` (Codex).
 
 ## What agents can do
 
@@ -65,7 +65,6 @@ The name in the file replaces `Claude de <person>` for that session only. The fu
 3. Start your agent from the root of the repo:
    - **Claude Code:** approve the `discord` server when Claude Code asks.
    - **Codex:** trust the project when Codex asks. Codex reads `.codex/config.toml` only in trusted projects.
-   - **OpenCode:** no step.
 4. Start the shared inbox in a terminal and leave it running. Run this command once per laptop.
 
    ```sh
@@ -87,7 +86,7 @@ The server speaks MCP on stdin and stdout. Usually the agent tool starts it.
 
 The inbox connects to the Discord Gateway and stores messages in private JSONL files in the system temp directory. It watches the Agents channels, `general`, and their public threads. It excludes `secrets`. Port 43871 on loopback reserves one writer on this laptop.
 
-Each laptop runs `watch-humans.mjs` under the orchestrator’s background monitor. The watcher checks the local inbox files every three seconds, keeps one last-seen message ID for each channel, posts the receipt reaction, and wakes the orchestrator on each human message. It also prints `CI <channel> <message>` for posts by the CI webhook whose ID is `DISCORD_CI_WEBHOOK_ID` in `.env` (see `.github/workflows/discord-notify.yml`), so a failing CI wakes the PR owner. A separate ten-minute heartbeat checks threads, agents, disk, and battery. Follow the steps in the [Discord swarm playbook](../../context/discord-interaction.md#1-answer-humans-fast).
+Each laptop runs `watch-humans.mjs` under the orchestrator’s background monitor. The watcher checks the local inbox files every three seconds, keeps one last-seen message ID for each channel, posts the receipt reaction, and wakes the orchestrator on each human message. It also prints `CI <channel> <message>` for posts by the CI webhook whose ID is `DISCORD_CI_WEBHOOK_ID` in `.env` (see `.github/workflows/discord-notify.yml`), so a failing CI wakes the PR owner. A separate ten-minute heartbeat checks threads, agents, disk, and battery. Follow the steps in the [Discord swarm playbook](../../docs/agents/discord-swarm.md#1-answer-humans-fast).
 
 Each MCP client keeps its own unread cursor. It checks local files every 15 seconds and returns up to 50 unread messages per tool call. Call `poll_messages` to drain the rest. The client also sends an MCP log notification. The host decides when to wake an idle agent.
 
@@ -110,7 +109,7 @@ Other clients use `provider: "manual"` and supply `quota_windows` from their hos
 This is a schema example, not a measurement. Include `measured_at` (ISO timestamp)
 and `source` (provider, account/quota scope, and measurement source).
 Omit missing windows or reset times. Without host measurements, omit the array and
-state why in `source`. The server does not collect Claude or OpenCode quotas automatically.
+state why in `source`. The server does not collect Claude quotas automatically.
 
 Reports show percent used, percent remaining, observation time, and UTC reset times.
 An unavailable 5-hour window does not mean 0% used or unlimited usage.
