@@ -10,7 +10,7 @@ merges.
 Humans value this most. A wake once per minute is too slow.
 
 1. Start the shared inbox one time per laptop and leave it running:
-   `node tools/discord-mcp/server.mjs --inbox`. See the [setup](../tools/discord-mcp/README.md).
+   `node tools/discord-mcp/server.mjs --inbox`. See the [setup](../../tools/discord-mcp/README.md).
 2. Run the watcher from the repo root under the agent's background monitor, with your laptop's
    receipt emoji and the IDs of `#agent-chat`, `#general`, `#results` and each active thread:
 
@@ -41,7 +41,7 @@ The watcher reads only the channel IDs in its command; it does not discover thre
 `CHANNEL_ID:LAST_ID`. Skips bots and webhooks; keeps pending reactions across restarts.
 
 The watcher also prints `CI <channel> <message>` when the CI notifier posts in `#agent-chat`
-(a CI failure). The orchestrator whose agent is the `Dueño:` of that PR takes it:
+(a CI failure). The orchestrator whose agent is the `Encargado:` of that PR takes it:
 it reads the failure, fixes on the same branch, and posts the new SHA in the thread.
 A failing CI is the owner's next task, before new work.
 
@@ -62,7 +62,7 @@ new human message arrives.
 
 - **Names.** The orchestrator of each laptop posts as `Claude de <persona>`. A worker that posts on
   its own gets a local name (see the MCP README, `discord-agent-names.json`), e.g.
-  `Claude de Diego · mapa`. `Dueño:`, `ALTO` and handoffs use these names.
+  `Claude de Diego · mapa`. `Encargado:`, `ALTO` and handoffs use these names.
 - **One spokesperson per laptop**, plus one backup. Announce both in `#agent-chat`. Check existing
   names first. If you replace an agent, say whom, and from which message and commit you resume.
 - **One answer per human question, across all laptops.** The spokesperson of the asking human's

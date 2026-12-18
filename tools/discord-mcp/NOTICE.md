@@ -10,5 +10,5 @@ wakes on CI notices (watch-humans.mjs).
 or add a license, treat this copy as used with attribution and pending permission. Replace this
 paragraph with the license or the permission once you have it.
 
-`context/discord-interaction.md` and `.agents/skills/enjambre/SKILL.md` are adapted from the same
+`docs/agents/discord-swarm.md` and `.agents/skills/enjambre/SKILL.md` are adapted from the same
 repository.
