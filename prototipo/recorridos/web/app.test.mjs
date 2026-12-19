@@ -6,7 +6,19 @@ import { createContext, runInContext } from "node:vm";
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
 test("future readings without a mark render without a stamp", () => {
-  const elements = new Map();
+  const unstampedTail = { offsetWidth: 84, style: {} };
+  const ganttElement = {
+    clientWidth: 1200,
+    clientHeight: 600,
+    style: { setProperty() {} },
+    querySelectorAll(selector) {
+      const anchor = this.innerHTML.match(/class="stamp-tail unstamped[^"]*" style="left:([\d.]+)px/);
+      if (selector !== ".stamp-tail.unstamped" || !anchor) return [];
+      unstampedTail.offsetLeft = Number(anchor[1]);
+      return [unstampedTail];
+    },
+  };
+  const elements = new Map([["#gantt", ganttElement]]);
   const context = createContext({
     URLSearchParams,
     location: { search: "" },
@@ -23,8 +35,8 @@ test("future readings without a mark render without a stamp", () => {
   });
   runInContext(app, context);
   runInContext(`
-    const future = { id: "I1", name: "Pintura", front_id: "F1", responsible_id: "A1", start: "2026-12-22", end: "2026-12-23" };
-    const stamped = { ...future, id: "I2", name: "Moldaje" };
+    const future = { id: "I1", name: "Pintura", front_id: "F1", responsible_id: "A1", start: "2026-12-22", end: "2026-12-30" };
+    const stamped = { ...future, id: "I2", name: "Moldaje", end: "2026-12-23" };
     S.obra = { items: [future, stamped], today: "2026-12-19", tomorrow: "2026-12-20" };
     S.prev = { date: "2026-12-18" };
     byId = { items: { I1: future, I2: stamped }, fronts: { F1: { name: "Hall" } }, actors: { A1: { name: "OT" } } };
@@ -44,6 +56,7 @@ test("future readings without a mark render without a stamp", () => {
   assert.match(gantt, /\(sin sello\)/);
   assert.doesNotMatch(gantt, /data-ref="item:I1"/);
   assert.match(gantt, /data-ref="item:I2"/);
+  assert.equal(unstampedTail.style.left, "1108px");
   const accept = elements.get("#accept").innerHTML;
   assert.match(accept, /<span aria-hidden="true"><\/span><span>Pintura<\/span><em>\(sin sello\)<\/em>/);
   assert.match(accept, /<i class="adelantado"/);

@@ -556,7 +556,7 @@ function renderGantt(animate) {
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
-      h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
+      h += `<div class="stamp-tail${m ? "" : " unstamped"} ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
     }
     if (libs.length) {
       const lx = pi ? after + 260 : x1 + 10;
@@ -575,6 +575,10 @@ function renderGantt(animate) {
   });
   h += `</div>`;
   el.innerHTML = h;
+  for (const tail of $$(".stamp-tail.unstamped", el)) {
+    const rightmost = Math.max(0, W - tail.offsetWidth - 8);
+    if (tail.offsetLeft > rightmost) tail.style.left = `${rightmost}px`;
+  }
   if (animate) {
     $$(".stamp-tail.fall", el).forEach((t, i) => (t.style.animationDelay = `${500 + i * 140}ms`));
     requestAnimationFrame(() => requestAnimationFrame(() => $$(".g-seen[data-w]", el).forEach((s, i) => { s.style.transitionDelay = `${200 + i * 140}ms`; s.style.width = `${s.dataset.w}px`; })));
