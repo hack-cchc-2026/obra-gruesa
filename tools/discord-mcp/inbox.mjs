@@ -56,6 +56,12 @@ export function watched(guild) {
   return [...roots, ...guild.threads.filter(c => c.type !== 12 && c.name !== "secrets" && ids.has(c.parent_id))];
 }
 
+// Work threads of #agent-chat that the watcher follows without a restart.
+export function agentChatThreads(guild) {
+  const parents = new Set(watchedRoots(guild.channels).filter(c => c.name === "agent-chat").map(c => c.id));
+  return guild.threads.filter(c => c.type !== 12 && !c.archived && parents.has(c.parent_id));
+}
+
 const snowflakeAt = (ms) => BigInt(ms - 1420070400000) << 22n;
 const pages = new Map();
 let pageSession;
@@ -120,7 +126,7 @@ function channelInfo(c) {
     applied_tags: c.applied_tags, available_tags: c.available_tags?.map(({ id, name }) => ({ id, name })) };
 }
 
-function scrub(text) {
+export function scrub(text) {
   return text.replace(/[\w-]{18,}\.[\w-]{4,}\.[\w-]{15,}/g, "[redacted]")
     .replace(/https?:\/\/(?:[\w-]+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[^\s"'<>]+/gi, "[redacted webhook]");
 }

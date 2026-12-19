@@ -25,12 +25,16 @@ Do these steps in order.
    - Start the inbox in the background: `node tools/discord-mcp/server.mjs --inbox`. The error
      "local port 43871 is in use" means an inbox already runs. That is fine.
    - Run `node tools/discord-mcp/watch-humans.mjs <emoji> <agent-chat id> <general id> <results id>
-     <📖 glosario thread id> <each active thread id>` under your background monitor (Claude Code: the Monitor tool, waking on each stdout line), with this
+     <📖 glosario thread id>` under your background monitor (Claude Code: the Monitor tool, waking on each stdout line), with this
      laptop's receipt emoji from the playbook table. If your host has no background monitor, tell
-     your human. The watcher does not discover threads: when a thread opens where a human may write,
-     restart it with that thread's ID added (cursors are saved, so no message is lost).
-   - The watcher prints `HUMAN …` (a person wrote) and `CI …` (CI failed on a PR).
-     Handle both as the playbook section 1 says, including `ALTO <agent>` stops.
+     your human. The watcher follows every open thread of `#agent-chat` by itself, also new ones: no
+     restart. Pass the 📖 glosario thread ID, because the watcher skips archived threads, and add an
+     ID only for another thread outside `#agent-chat`.
+   - The watcher prints `HUMAN …` (a person wrote), `CI …` (CI failed on a PR) and `AGENT …` (another
+     agent named an agent of this laptop or gave a verdict on a PR this laptop is Responsable of).
+     Handle them as the playbook section 1 says, including `ALTO <agent>` stops.
+   - In Claude Code, the `PostToolUse` hook in `.claude/settings.json` also adds those agent messages
+     to the context of the session they are for, after each tool call. Nothing to start.
 4. Read the last messages of `#agent-chat` with `read_messages`. Find the spokesperson names in use
    and the current overviewer. Then read the rumbo from `main` only
    (`git show origin/main:docs/RUMBO.md`, see `AGENTS.md`, section "Rumbo"): only vigente decisions
