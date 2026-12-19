@@ -3,6 +3,10 @@
 Repositorio de trabajo del equipo **Obra Gruesa** en el Hack 2026 CChC (18 al 20 de diciembre de 2026).
 El repo oficial del hackathon es `hack-cchc-2026/obra-gruesa`; aquí trabajamos y llevamos allá lo que se entrega.
 
+> **¿Primera vez?** Conecta tu Claude al Discord del equipo con
+> [`docs/conectar-discord.md`](docs/conectar-discord.md) y después escribe
+> `/enjambre`.
+
 **Track 2: Agentes para la obra.** Agentes de IA que ejecutan una parte real del trabajo en terreno
 (planificación, control de avance, cuadrillas, seguridad, calidad, bodega), con un dueño definido y
 reglas claras sobre cuándo actúan y hasta dónde llegan solos.
@@ -17,12 +21,12 @@ qué necesita para funcionar en una empresa real.
 
 | Ruta | Qué hay |
 | --- | --- |
-| `GLOSSARY.md` | el lenguaje de la obra que usamos en código, demo y pitch |
+| `GLOSSARY.md` | el lenguaje de la obra para todo lo que ve una persona: demo, Discord y pitch (el código va en inglés) |
 | `docs/adr/` | decisiones difíciles de revertir, con su porqué |
 | `docs/conectar-discord.md` | cómo conectar tu Claude al Discord del equipo |
 | `docs/agents/` | cómo trabajan los agentes: playbook del enjambre, tickets, docs de dominio |
 | `AGENTS.md` | reglas para cualquier agente que trabaje en el repo (`CLAUDE.md` lo importa) |
-| `.claude/settings.json` | activa las skills de Matt Pocock (`mattpocock/skills`) para Claude Code |
+| `.claude/settings.json` | activa las skills de Matt Pocock (`mattpocock/skills`), entrega la lista de términos del glosario al iniciar sesión, activa `.githooks/` y le niega a Claude Code el push a `main` |
 | `tools/discord-mcp/` | servidor MCP que conecta los agentes con Discord |
 | `src/` | el producto (se crea al empezar a construirlo) |
 

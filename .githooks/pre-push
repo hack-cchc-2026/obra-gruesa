@@ -1,0 +1,14 @@
+#!/bin/sh
+# Blocks pushes to main on every remote: changes reach main only through a reviewed PR
+# (AGENTS.md, rule 1). For the delivery to the official repo, a human runs
+#   ALLOW_MAIN_PUSH=1 git push hackathon main
+# GitHub branch protection needs a paid plan on this private repo.
+# Enable once per clone: git config core.hooksPath .githooks
+[ "$ALLOW_MAIN_PUSH" = 1 ] && exit 0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: no se pushea a main. Abre un PR desde tu rama (AGENTS.md, regla 1)." >&2
+    exit 1
+  fi
+done
+exit 0
