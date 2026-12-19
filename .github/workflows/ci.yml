@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test 'tools/**/*.test.{mjs,js,cjs}'
+      - run: node --test 'tools/**/*.test.{mjs,js,cjs}' '.agents/skills/**/*.test.{mjs,js,cjs}'
 
   # Fails when an older open PR (lower number, drafts included) changes or reserves a file of this
   # PR: the older PR holds the reservation, so a newer PR never turns it red.

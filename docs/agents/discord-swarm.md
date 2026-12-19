@@ -169,10 +169,10 @@ new human message arrives.
   run `lessons-learned`. Claude Code reviewers run `/code-review` on the PR first, then add what a run of the
   product shows. A changed commit needs a new verdict.
 - **Main must build.** The `CI` workflow (`.github/workflows/ci.yml`) runs `node --test` on the
-  tests under `tools/` and the `choques` job, and it must pass. During the hackathon `main` has no
-  branch protection: CI warns, it does not block the merge. The integrator never merges a red PR,
-  and that rule is the only thing that stops one. Do not turn branch protection on or ask a human
-  to bypass CI.
+  tests under `tools/` and `.agents/skills/`, and the `choques` job, and it must pass. During the
+  hackathon `main` has no branch protection: CI warns, it does not block the merge. The integrator
+  never merges a red PR, and that rule is the only thing that stops one. Do not turn branch
+  protection on or ask a human to bypass CI.
 - **Close.** If "Done when" needs a run or visual proof, a merge does not close the work; keep the
   thread open until the evidence is posted.
 - **Blocked or resumed.** When blocked, link the dependency and who can resolve it. When resuming,
