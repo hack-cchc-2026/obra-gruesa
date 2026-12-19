@@ -1,8 +1,12 @@
 // One receipt owner per computer. The agent's background monitor consumes stdout.
+import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
-import { inboxDirectory, localPage, snapshot, watched } from "./inbox.mjs";
+import { promisify } from "node:util";
+import { agentRouter, ownPullRequests } from "./agent-inbox.mjs";
+import { agentChatThreads, inboxDirectory, localPage, scrub, snapshot, watched } from "./inbox.mjs";
 import { ASK_FOR_TOKEN, discord, savedToken } from "./rest.mjs";
 
 const [emoji, ...channels] = process.argv.slice(2);
@@ -48,22 +52,55 @@ async function deliverReceipts(id, cursor) {
 // ID of the #agent-chat webhook that GitHub Actions uses (DISCORD_CI_WEBHOOK_ID in .env). Unset: no CI wakes.
 const ciWebhook = process.env.DISCORD_CI_WEBHOOK_ID?.trim();
 
-for (const spec of channels) {
-  const [id, initial = now] = spec.split(":");
+// Agent messages for this laptop: they name one of its agents or give a verdict on a PR it is
+// Responsable of. The persona is the one the MCP server signs with.
+const run = promisify(execFile);
+const repo = fileURLToPath(new URL("../..", import.meta.url));
+const agents = agentRouter();
+let persona = process.env.DISCORD_AGENT_PERSON?.trim() || process.env.DISCORD_AGENT_GITHUB?.trim();
+let own = [];
+agents.update({ persona });
+async function refreshOwnPullRequests() {
+  try {
+    persona ||= (await run("gh", ["api", "user", "--jq", ".login"], { cwd: repo, timeout: 30000 })).stdout.trim();
+    const { stdout } = await run("gh", ["pr", "list", "--state", "open", "--limit", "100",
+      "--json", "number,headRefName,headRefOid,body"], { cwd: repo, timeout: 30000 });
+    own = ownPullRequests(JSON.parse(stdout), persona);
+  } catch (error) {
+    console.error(`No AGENT lines for verdicts until gh answers: ${error.message}`);
+  }
+  agents.update({ persona, own });
+}
+void refreshOwnPullRequests();
+setInterval(refreshOwnPullRequests, 60000);
+
+function follow(id, initial, discovered = false) {
   const file = join(directory, `watch-${reaction}-${id}.cursor`);
   const after = existsSync(file) ? readFileSync(file, "utf8").trim() : initial;
   if (!existsSync(file)) writeFileSync(file, after, { mode: 0o600 });
   const pending = existsSync(file + ".pending") ? JSON.parse(readFileSync(file + ".pending", "utf8")) : [];
-  const cursor = { after, file, pending: new Set(pending), delivering: false };
+  const cursor = { after, file, pending: new Set(pending), delivering: false, discovered };
   cursors.set(id, cursor);
   void deliverReceipts(id, cursor);
+}
+
+for (const spec of channels) {
+  const [id, initial = now] = spec.split(":");
+  follow(id, initial);
 }
 
 for (;;) {
   const state = await snapshot();
   const localChannels = state?.guilds.flatMap(watched) ?? [];
+  for (const thread of state?.guilds.flatMap(agentChatThreads) ?? []) {
+    if (cursors.has(thread.id)) continue;
+    // A thread opened while the watcher runs is read from its start; an older one from startup.
+    follow(thread.id, BigInt(thread.id) > BigInt(now) ? thread.id : now, true);
+    console.error(`Following thread ${thread.id} of #agent-chat.`);
+  }
   await Promise.all([...cursors].map(async ([id, cursor]) => {
     const local = localChannels.find(c => c.id === id);
+    if (cursor.discovered && !local) return;
     try {
       let page;
       do {
@@ -79,6 +116,8 @@ for (;;) {
             // CI failures posted by .github/workflows/discord-notify.yml wake the orchestrator too.
             // Match the webhook ID, not the name: any agent can choose its display name.
             console.log(`CI ${id} ${message.id}`);
+          } else if (message.webhook_id) {
+            agents.handle({ ...message, content: scrub(message.content ?? "") }, id);
           }
           save(cursor.file, message.id);
           cursor.after = message.id;
