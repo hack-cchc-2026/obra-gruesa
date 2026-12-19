@@ -33,8 +33,8 @@ Each bot has one Devin automation with two triggers. Both run the same preflight
    Software factory OG at :02 and :32, Code Reviewer OG at :03 and :33).
 
 The bots never read Discord in a loop: every laptop shares one Discord bot and its rate limit
-(playbook §6). The relay holds one Gateway connection and reads `#agent-chat` by REST only when it
-connects (at most 5 pages). The preflight check is a plain Node.js script with no model. It
+(playbook §6). The relay holds one Gateway connection and reads by REST only when it connects: at
+most 5 pages of `#agent-chat` and the last 31 minutes of at most 3 active threads. The preflight check is a plain Node.js script with no model. It
 returns `{"run": false}`, and nothing is spent, unless it finds an order for its bot. It does the
 same work whichever trigger called it.
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createRelay, createWaker, parseHooks, postWake, usableHooks } from "./relay.mjs";
+import { connectGateway, createRelay, createWaker, identifyWaitMs, parseHooks, postWake, reconnectDelay, usableHooks } from "./relay.mjs";
 import { AGENT_CHAT_ID, BOTS, TEAM_WEBHOOK_ID, agentNamePattern, snowflakeAt, timeOf } from "./rules.mjs";
 
 const NOW = Date.parse("2026-12-19T15:00:00Z");
@@ -261,4 +261,69 @@ test("a wake rejected by Devin is logged with its HTTP status only", async () =>
   }
   assert.equal(lines.length, 3);
   assert.ok(lines.every((line) => line.endsWith("HTTP 403") && !line.includes("FAKEID")), lines.join("\n"));
+});
+
+test("two wakes in flight at once both count toward the hourly cap", async () => {
+  const sent = [];
+  const waker = createWaker({
+    send: async (bot, orders) => { await sleep(100); sent.push(orders[0].message_id); }, debounceMs: 5, maxPerHour: 2, log: () => {},
+  });
+  const [analyst] = BOTS;
+  waker.wake(analyst, { kind: "pedido", message_id: "1" });
+  await sleep(40);
+  waker.wake(analyst, { kind: "pedido", message_id: "2" });
+  await sleep(250);
+  waker.wake(analyst, { kind: "pedido", message_id: "3" });
+  await sleep(250);
+  assert.deepEqual(sent, ["1", "2"], "message 3 is over the cap of 2");
+});
+
+test("after reconnecting, ALTO and SIGUE missed in #agent-chat and in active threads wake their bot", () => {
+  const { relay, wakes } = setup();
+  const request = { ...human("Product Engineer OG: arma el mapa. " + HILO, { reactions: [reaction("🛠️")] }), id: at(60) };
+  const stop = { ...human("ALTO todos"), id: at(5) };
+  const old = { ...human("ALTO Code Reviewer OG"), id: at(45) };
+  relay.seed([stop, request, old]);
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), BOTS.map((b) => [b.name, "alto"]));
+  assert.deepEqual(relay.activeThreads(), [THREAD]);
+
+  wakes.length = 0;
+  relay.seedThread(THREAD, [
+    { ...human("SIGUE Product Engineer OG"), id: at(2) },
+    { ...human("ALTO Product Engineer OG"), id: at(3) },
+    { ...human("ALTO Product Engineer OG"), id: at(40) },
+  ]);
+  assert.deepEqual(wakes.map((w) => w.kind), ["alto", "sigue"], "oldest first, only the last 31 minutes");
+});
+
+test("reconnects back off up to 5 minutes and wait when the shared token has few IDENTIFY left", () => {
+  assert.equal(reconnectDelay(0, () => 1), 5000);
+  assert.equal(reconnectDelay(3, () => 1), 40_000);
+  assert.equal(reconnectDelay(20, () => 1), 300_000);
+  assert.equal(reconnectDelay(0, () => 0), 2500);
+  assert.equal(identifyWaitMs({ remaining: 999, reset_after: 5 }), 0);
+  assert.equal(identifyWaitMs({ remaining: 12, reset_after: 3_600_000 }), 3_600_000);
+});
+
+test("a half-open Gateway that never confirms the close is replaced", async () => {
+  const sockets = [];
+  class HalfOpen {
+    constructor(url) { this.url = url; this.sent = []; this.listeners = {}; sockets.push(this); }
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+    send(data) { this.sent.push(JSON.parse(data).op); }
+    close(code) { this.closedWith = code; }
+    emit(op, d) { this.listeners.message({ data: JSON.stringify({ op, d }) }); }
+  }
+  const first = { url: "wss://gateway.test", session_start_limit: { remaining: 900, reset_after: 0 } };
+  const waits = [];
+  connectGateway({
+    token: "t", first, gateway: async () => first, onDispatch: () => {}, WebSocketImpl: HalfOpen, closeTimeoutMs: 20,
+    delay: () => 0, wait: async (ms) => { waits.push(ms); },
+  });
+  await sleep(5);
+  sockets[0].emit(10, { heartbeat_interval: 10 });
+  await sleep(200);
+  assert.equal(sockets[0].closedWith, 4000, "no heartbeat ACK closes the socket");
+  assert.ok(sockets.length >= 2, "a new connection opens even though the old one never fired close");
+  assert.deepEqual(sockets[0].sent.slice(0, 2), [2, 1], "IDENTIFY, then one heartbeat");
 });
