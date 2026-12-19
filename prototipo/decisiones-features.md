@@ -18,7 +18,7 @@ Respondió Daniel en el hilo, sáb 19 dic, 18:22.
 | e | Consigue reemplazo con el vecino | aceptada |
 | f | Efecto dominó | aceptada |
 | g | Confiabilidad por subcontrato (solo por empresa) | aceptada |
-| h | Restricciones sin dueño | sin respuesta |
+| h | Restricciones sin dueño | aceptada (18:26) |
 | i | Pantalla dividida, sin torre y con torre | aceptada |
 | j | Hormigón contra frente | rechazada |
 
