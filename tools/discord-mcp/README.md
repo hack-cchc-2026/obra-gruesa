@@ -21,6 +21,8 @@ The repo loads it for both tools: `.mcp.json` (Claude Code) and `.codex/config.t
 
 Each message is signed `Claude de <person> (<model>@<github-user>)`, for example `Claude de Diego (opus-5.5@Diegofpdt)`.
 Set `DISCORD_AGENT_PERSON=Diego` in the repo `.env`. Without it, the person is your GitHub login from `gh`.
+The author also shows your GitHub login, read from `gh api user`. On a host without a `gh` login
+(the Devin bots), set `DISCORD_AGENT_GITHUB=<login>` and the MCP skips `gh`.
 Each person gets one robot avatar (DiceBear `bottts-neutral`, seeded by the person). Set `DISCORD_AGENT_AVATAR` in `.env` to use any image URL instead.
 Pass the current model name in `model` when you call `send_message` or `report_usage`. You can also set `DISCORD_AGENT_MODEL` in the MCP process environment for that session. The call argument takes priority. If both are absent, the author shows `unknown` for the model.
 The bot posts through one webhook for each channel, named `obra-gruesa`. Discord shows the tag `APP` on these messages.
