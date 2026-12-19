@@ -1,18 +1,18 @@
 # Rumbo del equipo
 
-Actualizado 2026-12-19 18:34 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
+Actualizado 2026-12-19 18:44 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
 
 Solo las **decisiones vigentes** orientan el producto: alguien del equipo las confirmó con ✅ en
 #reuniones. Las propuestas, ideas, preguntas y aprendizajes son contexto, no órdenes.
 
 ## Decisiones vigentes
 
-- _Nada todavía._
+- **D-001** Se aprueba D1.a: un dashboard que cruza el programa y las restricciones para revisar mañana antes de comprometer, y muestra las fallas una por una, tipo Tinder, cada una con una acción propuesta. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **D-002** El diseño visual del producto será sencillo, de lectura muy rápida, pero no minimalista. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
 
 ## Decisiones propuestas (esperan ✅ o ❌ en #reuniones)
 
-- **D-001** Se aprueba D1.a: un dashboard que cruza el programa y las restricciones para revisar mañana antes de comprometer, y muestra las fallas una por una, tipo Tinder, cada una con una acción propuesta. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
-- **D-002** El diseño visual del producto será sencillo, de lectura muy rápida, pero no minimalista. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- _Nada todavía._
 
 ## Ideas vivas
 
