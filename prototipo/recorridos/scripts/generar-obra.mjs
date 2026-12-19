@@ -26,8 +26,9 @@ const VARIANT = {
   // recorrido de hoy. El prototipo lo contrasta con lo visto (Diego F., 19 dic: "el avance debería
   // medirse a partir de la Gantt o el gestor de avances del proyecto").
   reported_progress: { P01: 100, P03: 30, P04: 30, P06: 90, P11: 0, P14: 100, P02: 0, P05: 0, P07: 0 },
-  // Floor-2 fronts are reached only through the stair (F03 in frentes.csv: "único acceso al 2º piso").
-  access_via: { F04: "F03", F05: "F03", F06: "F03", F07: "F03", F08: "F03", F09: "F03" },
+  // Floor-2 fronts of the house are reached only through the stair (F03: "único acceso al 2º piso").
+  // Oficina 7 (F09) is in the office lot, a separate building on the plan, so it does not depend on F03.
+  access_via: { F04: "F03", F05: "F03", F06: "F03", F07: "F03", F08: "F03" },
 };
 
 const fronts = csv("frentes.csv").map((f) => ({

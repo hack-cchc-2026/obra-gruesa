@@ -8,12 +8,11 @@
     "reasons": [
       {
         "type": "acceso_bloqueado",
-        "text": "La escalera es el único acceso al 2º piso y mañana se reviste: pintura (P03), electricidad (P04), aseo (P05) y tabiquería (P07) trabajan arriba",
+        "text": "La escalera es el único acceso al 2º piso y mañana se reviste: pintura (P03), electricidad (P04) y aseo (P05) trabajan arriba",
         "refs": [
           "P03",
           "P04",
-          "P05",
-          "P07"
+          "P05"
         ]
       }
     ],

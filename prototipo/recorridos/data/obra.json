@@ -69,7 +69,7 @@
       "name": "Oficina 7",
       "floor": "2",
       "description": "Oficina del lote de oficinas; modificación marcada en amarillo en el plano",
-      "access_via": "F03"
+      "access_via": null
     }
   ],
   "actors": [
