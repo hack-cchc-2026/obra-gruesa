@@ -1,6 +1,6 @@
 ---
 name: lessons-learned
-description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review or mark its draft pull request as ready, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session, under the same limits. Never commit a card once the head SHA is posted for review, until a `Fix first` round; after a `Ship` or `Hold`, or while a verdict is pending, report the card text instead. Do not use in review sessions, on `main`, on a draft pull request that is still in progress, in the middle of a task, after a session that only explored or researched without changing files, or on a pull request opened by `lessons-to-config`.
+description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review or mark its draft pull request as ready, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session, under the same limits. The overviewer and the Devin bots also use it outside a review, each on its own branch `agente/<persona>/lecciones-<author>`, for what they saw in the swarm. Never commit a card once the head SHA is posted for review, until a `Fix first` round; after a `Ship` or `Hold`, or while a verdict is pending, report the card text instead. Do not use in review sessions, on `main`, on a draft pull request that is still in progress, in the middle of a task, after a session that only explored or researched without changing files, or on a pull request opened by `lessons-to-config`.
 ---
 
 # Lessons learned
@@ -25,6 +25,29 @@ threads or other sessions.
 - Never in a review session (you would change the SHA under review), on `main`, or with no branch of
   your own. Then report the signals to your orchestrator instead.
 
+### The overviewer and the Devin bots
+
+The overviewer and the Devin bots see errors no task branch owns: a human waiting in a thread, a
+handoff that lost work, a PR that waited for review, a chain deeper than 3. They write those cards
+on a branch of their own, one per author so two of them never push to the same branch:
+`agente/<persona>/lecciones-overview` for the overviewer, and `agente/daniel/lecciones-<bot>` for
+each Devin bot (`lecciones-data-analyst`, `lecciones-product-engineer`,
+`lecciones-software-factory`, `lecciones-code-reviewer`). Each works in its own worktree, from
+`origin/main`:
+
+- The branch carries only files in `docs/lessons/`: cards, `Ocurrencias` lines and `Atajadas`
+  lines. Nothing else.
+- In the frontmatter, `branch` and `pr` name the task where the error happened, when there is one,
+  and `hilo` the thread where you saw it. Evidence is the message link.
+- Do not write a card for an error a task's own agent will capture on its branch. Check the task's
+  PR first.
+- Open the PR with the template and post its head SHA in the thread `Lecciones` for review. The
+  integrator merges it. The "When" rules above hold: while that SHA waits for a verdict, keep new
+  cards in the thread as text and commit them after the merge, on the branch restarted from
+  `origin/main`.
+- A bot in a review session still never runs this skill. The overviewer reads what the review missed
+  in the thread and writes the card.
+
 Most sessions leave no card. Two or more cards from one session is rare, so if you have that many,
 run the filter again.
 
@@ -41,6 +64,9 @@ Scan the whole session, not only the last turns. A signal is any of these:
 - Work had to be redone because of a wrong assumption about the code, the domain, the rumbo or the
   tooling (Discord MCP, watcher, CI, worktrees).
 - A surprising fact about the repo or the swarm that cost time to find.
+- A rule of `docs/lessons/registro.md` caught something: its check went red on your change (locally
+  or in CI) and you changed your code, not the check; or a verdict cited its id `R<n>`. This is not
+  a lesson. Record it as section 4b says.
 
 In the swarm, also read the work thread in `#agent-chat` (`read_messages` on the thread ID) and the
 corrections your orchestrator passed you: a human's correction or a review verdict there is a
@@ -117,6 +143,10 @@ included. Frontmatter fields:
 - `area`: a YAML list of the affected directories, or `[transversal]`.
 - `priority: urgente`: only when a human asks for it to be reviewed first.
 - `source`: who surfaced it, one of `humano`, `revision`, `error`, `razonamiento`, `ci`.
+- `gravedad`: your estimate on the scale of `lessons-to-config` step 4: 10 (a secret, an invented
+  figure, the integrator skipped, `main` broken, product without a vigente decision), 4 (a bug in a
+  PR, rework after review, a human waiting), 2 (time, tokens or quota), 1 (style). The overviewer's
+  trigger adds these up; `lessons-to-config` recomputes it.
 - `suggested_layer`: your guess, one of `check`, `test`, `inline`, `GLOSSARY.md`,
   `docs/rules/<topic>.md`, `REVIEW.md`, `CODING_STANDARDS.md`, `docs/agents/<file>.md`,
   `AGENTS.md`, `skill:<name>`. `lessons-to-config` makes the real decision.
@@ -140,6 +170,7 @@ pr: 12
 hilo: https://discord.com/channels/<server>/<thread>
 area: [tools/discord-mcp]
 source: humano
+gravedad: 4
 suggested_layer: docs/agents/discord-swarm.md
 ---
 
@@ -168,6 +199,15 @@ Al crear o tomar un hilo de trabajo en `#agent-chat`.
 - 2026-12-19, `agente/diego/mapa-grua`, PR #12: no vi un mensaje de Diego en el hilo nuevo.
 ```
 
+## 4b. Record what a rule caught
+
+For each catch of section 1, add one line under `Atajadas` of that rule's entry in
+`docs/lessons/registro.md`, in the format of `Ocurrencias`:
+`- YYYY-MM-DD, \`<branch>\`, PR #<n>: <what it caught, in one line> (<message link, CI run or SHA>)`.
+One line per event; skip it if a line already cites the same link or SHA. This count is what keeps
+the rule alive: a rule with no line is proposed for retirement. Never add a line for a check you
+only ran with no failure.
+
 ## 5. Propose a ticket for each bug
 
 For each bug, draft a ticket in Spanish for the report: title, problem, evidence quoted from the
@@ -183,11 +223,12 @@ it now, fix it in its own commit with a check that fails without the fix, instea
 
 ## 6. Commit
 
-Stage only the cards you wrote or edited, by path (`git add -- <paths>`). Never stage other
+Stage only the cards you wrote or edited and `docs/lessons/registro.md` when you added an
+`Atajadas` line, by path (`git add -- <paths>`). Never stage other
 changes. Commit on the current task branch with `docs(lessons): <short summary>`, before you post
 the head SHA for review (section "When"). Push if the branch tracks a remote. Cards travel in the task's own PR; they never justify a push to `main`.
 
-If nothing survived the filter, write nothing and commit nothing.
+If nothing survived the filter and no rule caught anything, write nothing and commit nothing.
 
 ## 7. Report
 
@@ -195,6 +236,7 @@ Reply in Spanish:
 
 - **Tarjetas.** One line per card with its path and the lesson in a few words. Say which existing
   cards got a new occurrence and their new count.
+- **Atajadas.** One line per rule `R<n>` that caught something, with its new count.
 - **Bugs.** The draft ticket for each bug, with the proposed responsable, and the question for a
   human of whether to create it. Your orchestrator relays it to the task thread.
 - **Descartadas.** One line per dropped signal with its reason (cubierta por `<file>`, protegida
