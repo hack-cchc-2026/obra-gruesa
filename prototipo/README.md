@@ -1,5 +1,9 @@
 # Prototipo: agente de Last Planner
 
+Esta es la v1. La v2, con el feedback del equipo del 19 de diciembre, está en
+[`spec-v2.md`](spec-v2.md): Last Planner pasa a ser una vista opcional y el agente es la torre de
+control de la oficina técnica. Los datos, el contrato y los casos de evaluación de aquí se reusan.
+
 Prueba desechable, no es la demo. El rumbo en `main` todavía no tiene una decisión vigente, así que
 esto valida si la propuesta se puede construir y si se entiende. Si el equipo confirma la propuesta
 con ✅ en #reuniones, lo que funcione pasa a la demo.
