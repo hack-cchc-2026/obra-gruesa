@@ -6,14 +6,17 @@ entorno.
 
 Los audios y las transcripciones no están en el repo: quedan en el computador de quien hizo la
 entrevista (ver las reglas de [`docs/descubrimiento/`](../../docs/descubrimiento/README.md)). En el
-ejemplo, `audios/` y `transcripciones/` son carpetas locales fuera de git.
+ejemplo viven en `~/og-entrevistas/`, fuera del repo. Por si alguien las crea dentro, `audios/` y
+`transcripciones/` están en `.gitignore`.
 
 ```sh
-A=audios/2026-12-19-reunion-equipo-1.m4a
-O=transcripciones/2026-12-19-reunion-equipo-1
+A=~/og-entrevistas/audios/2026-12-19-reunion-equipo-1.m4a
+O=~/og-entrevistas/transcripciones/2026-12-19-reunion-equipo-1
 
 # 1. Texto con marcas de tiempo por palabra (Whisper large-v3-turbo, MLX)
 uv run tools/transcripcion/transcribe.py $A $O-whisper --prompt "Obra Gruesa, Clorinda, jefe de obra, restricciones"
+
+# --prompt guía la ortografía de nombres y jerga, pero Whisper solo lo usa en la primera ventana (~30 s).
 
 # 2. Quién habla cuándo (pyannote 3.1). Necesita HF_TOKEN con los términos del modelo aceptados.
 ffmpeg -i $A -ac 1 -ar 16000 /tmp/r.wav
@@ -23,7 +26,7 @@ uv run tools/transcripcion/diarize.py /tmp/r.wav $O-diarizacion
 uv run tools/transcripcion/align.py $O-whisper.json $O-diarizacion.json $O-hablantes.txt
 
 # 4. (opcional) Reconocer la misma voz en otra grabación
-uv run tools/transcripcion/match_speakers.py reun=/tmp/r.wav:$O-diarizacion.json mentor=/tmp/m.wav:transcripciones/2026-12-19-mentor-proveedor-hormigon-2-diarizacion.json
+uv run tools/transcripcion/match_speakers.py reun=/tmp/r.wav:$O-diarizacion.json mentor=/tmp/m.wav:~/og-entrevistas/transcripciones/2026-12-19-mentor-proveedor-hormigon-2-diarizacion.json
 ```
 
 Las etiquetas S00, S01… son de cada grabación. Para nombrar a alguien hay que escucharlo:

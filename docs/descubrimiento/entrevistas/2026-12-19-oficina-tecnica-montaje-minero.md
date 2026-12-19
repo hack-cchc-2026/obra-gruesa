@@ -84,7 +84,8 @@
   el tiempo".
 
 **BIM** [38:13-40:10]
-- Hay un modelo en Revit, pero "no se usa mucho".
+- Hay un modelo en Navisworks, pero "no se usa mucho". Según él, mucha gente dice que tiene BIM y
+  es solo un modelo en Revit.
 - Solo lo ve la oficina técnica. Que un capataz use un computador en terreno es "imposible".
 - Las interferencias entre especialidades se producen porque cada uno mira solo su especialidad.
 

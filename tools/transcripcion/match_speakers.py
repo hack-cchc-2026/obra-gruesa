@@ -15,7 +15,7 @@ from collections import defaultdict
 
 import numpy as np
 import torch
-from pyannote.audio import Inference, Model
+from pyannote.audio import Audio, Inference, Model
 from pyannote.core import Segment
 
 MODEL = "pyannote/wespeaker-voxceleb-resnet34-LM"
@@ -30,6 +30,7 @@ def load_turns(path: str) -> list:
 
 
 def centroids(inf: Inference, wav: str, turns: list, tag: str) -> dict:
+    dur = Audio().get_duration(wav)  # diarization can end a hair after the WAV does
     by = defaultdict(list)
     for s, e, k in turns:
         if e - s >= 2.0:
@@ -39,7 +40,7 @@ def centroids(inf: Inference, wav: str, turns: list, tag: str) -> dict:
         segs = sorted(segs, key=lambda x: x[0] - x[1])[:25]  # longest first
         if sum(e - s for s, e in segs) < 15:
             continue
-        vs = [inf.crop(wav, Segment(s, min(e, s + 10))) for s, e in segs]
+        vs = [inf.crop(wav, Segment(s, min(e, s + 10, dur))) for s, e in segs]
         v = np.mean([x / np.linalg.norm(x) for x in vs], axis=0)
         out[f"{tag}:S{k[-2:]}"] = v / np.linalg.norm(v)
     return out
@@ -59,6 +60,8 @@ def main() -> None:
         C.update(centroids(inf, wav, load_turns(diar), tag))
 
     keys = list(C)
+    if not keys:
+        raise SystemExit("no speaker has 15 s of turns of 2 s or more; nothing to compare")
     M = np.array([C[k] for k in keys])
     S = M @ M.T
     w = max(len(k) for k in keys)

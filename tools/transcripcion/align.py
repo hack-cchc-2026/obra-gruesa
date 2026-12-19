@@ -53,6 +53,8 @@ def main() -> None:
         d = {"speaker_diarization": d}
     full = d["speaker_diarization"]
     exclusive = d.get("exclusive_speaker_diarization") or full
+    if not full or not exclusive:
+        raise SystemExit(f"{a.diar_json} has no speaker turns")
 
     turns, cur = [], None
     for sg in segs:

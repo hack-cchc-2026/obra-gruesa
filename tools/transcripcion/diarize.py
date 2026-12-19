@@ -11,6 +11,7 @@ Writes OUT_PREFIX.json with both annotations as [start, end, speaker] lists.
 """
 import argparse
 import json
+import os
 from collections import Counter
 
 import torch
@@ -24,6 +25,9 @@ def main() -> None:
     ap.add_argument("wav")
     ap.add_argument("out_prefix")
     a = ap.parse_args()
+    if not os.environ.get("HF_TOKEN") and not os.path.exists(os.path.expanduser("~/.cache/huggingface/token")):
+        raise SystemExit("Set HF_TOKEN (or run `hf auth login`) with the terms of "
+                         "pyannote/speaker-diarization-3.1 accepted on Hugging Face.")
 
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     out = Pipeline.from_pretrained(PIPELINE).to(device)(a.wav)
