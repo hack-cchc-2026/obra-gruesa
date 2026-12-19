@@ -26,7 +26,8 @@ jobs:
           node-version: 24
       - run: node --test 'tools/**/*.test.{mjs,js,cjs}'
 
-  # Fails when another open PR (drafts included) changes or reserves a file of this PR.
+  # Fails when an older open PR (lower number, drafts included) changes or reserves a file of this
+  # PR: the older PR holds the reservation, so a newer PR never turns it red.
   # A PR stacked on the other (one's base branch is the other's head branch) is not a clash.
   # A PR reserves files with its `Archivos:` line; a path ending in `/` covers the whole folder.
   choques:
@@ -50,7 +51,7 @@ jobs:
               or (($a | endswith("/")) and ($b | startswith($a)))
               or (($b | endswith("/")) and ($a | startswith($b)));
             $self[0] as $s | ($s | paths) as $mine
-            | .[] | select(.number != $s.number)
+            | .[] | select(.number < $s.number)
             | select(.headRefName != $s.baseRefName and .baseRefName != $s.headRefName)
             | . as $o
             | [($o | paths)[] as $b | $mine[] as $a | select(hit($a; $b)) | if $a == $b then $a else "\($a) ~ \($b)" end]
@@ -59,15 +60,15 @@ jobs:
           ' open.json)
           echo "Archivos de este PR: $(jq -r '[.files[].path] | join(", ")' self.json)"
           if [ -z "$CLASHES" ]; then
-            echo "Sin choques con otros PRs abiertos."
+            echo "Sin choques con PRs abiertos anteriores."
             exit 0
           fi
           echo "$CLASHES" | while IFS= read -r line; do
-            echo "::error title=Choque de archivos::Este PR #$PR toca archivos de otro PR abierto. $line"
+            echo "::error title=Choque de archivos::Este PR #$PR toca archivos que reservó un PR abierto anterior. $line"
           done
           {
             echo "### Choque de archivos"
-            echo "Otro PR abierto ya toca o reservó estos archivos. El PR más nuevo se retira: quita esos archivos, espera el merge del otro o se apila sobre él (playbook §3)."
+            echo "Un PR abierto anterior ya toca o reservó estos archivos. Este PR se retira: quita esos archivos, espera el merge del otro o se apila sobre él (playbook §3)."
             echo
             echo "$CLASHES" | sed 's/^/- /'
           } >> "$GITHUB_STEP_SUMMARY"

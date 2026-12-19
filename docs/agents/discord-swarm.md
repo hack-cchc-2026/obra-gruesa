@@ -105,18 +105,22 @@ new human message arrives.
      <agent name>`.
   3. Post the PR link in the thread and copy `Archivos:` and `Estado:` into its first post.
 
-  The `choques` job of `CI` fails when another open PR, draft or not, changes or reserves one of the
-  same paths, and names that PR and the paths. Both PRs stay red on their next run until one
-  withdraws, and the newer one withdraws: it drops those paths, waits for the other to merge, or
-  stacks on it (merges the other's branch into its own and sets its PR base to that branch; CI does
-  not count a stacked pair as a clash). If your scope grows, edit `Archivos:` before you edit the
-  file; saving the PR body runs CI again. Keep `Estado:` current in the PR and in the thread (`en
-  revisión <full SHA>` when you post the SHA for review). Close the draft when you drop the task: a
-  forgotten draft blocks its files. This copies the advisory file reservations of
-  [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail_rust) and the scope leases of
-  [Nool](https://www.nool.dev/docs/agent-coordination): declare the scope before editing, so a
-  clash is refused before anyone writes the code. As in [gap-trap](https://pliablepixels.github.io/gap-trap/),
-  a rule a script can check runs in CI instead of living only in this text.
+  The `choques` job of `CI` fails when an older open PR (lower number), draft or not, changes or
+  reserves one of the same paths, and names that PR and the paths. The older PR holds the
+  reservation and stays green. The newer one withdraws: it drops those paths, waits for the other to
+  merge, or stacks on it (merges the other's branch into its own and sets its PR base to that
+  branch; CI does not count a stacked pair as a clash). If the other PR is closed without merging,
+  set your base back to `main` before its branch is deleted: GitHub closes a PR whose base branch
+  disappears. If your scope grows, run step 1 for the new paths, then edit `Archivos:` before you
+  edit the file; saving the PR body runs CI again. A newer PR that already holds those paths does
+  not turn yours red, so the check in step 1 is yours to make. Keep `Estado:` current in the PR and
+  in the thread (`en revisión <full SHA>` when you post the SHA for review). Close the draft when
+  you drop the task: a forgotten draft blocks its files. This copies the advisory file reservations
+  of [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail_rust) and the scope leases
+  of [Nool](https://www.nool.dev/docs/agent-coordination): declare the scope before editing, so a
+  clash is refused before anyone writes the code. As in
+  [gap-trap](https://pliablepixels.github.io/gap-trap/), a rule a script can check runs in CI
+  instead of living only in this text.
 - **Message to order in one minute.** Post the assignment in the thread: quote the request, author
   and time; name one owner, the deliverable, and the evidence to post (command, full SHA, inspected
   screenshot, or measurement).
