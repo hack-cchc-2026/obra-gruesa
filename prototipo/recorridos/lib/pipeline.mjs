@@ -1,6 +1,8 @@
 // Runs one walkthrough through frames → leer → comparar → aplicar → mañana and emits the SSE events
 // of SPEC.md in order. Each stage uses its real module from lib/ when the file exists; otherwise a
 // stand-in that returns the hand-made expected output in data/fixtures/.
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,6 +15,13 @@ const BATCH_SIZE = 8;
 const readJson = async (file) => JSON.parse(await fs.readFile(file, "utf8"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fixture = (name) => readJson(path.join(DATA, "fixtures", name));
+
+export async function findCachedWalkthrough(video, walkthroughs) {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(video)) hash.update(chunk);
+  const digest = hash.digest("hex");
+  return walkthroughs.find(({ sha256 }) => sha256 === digest);
+}
 
 // Stand-ins: they return the fixtures, re-pointed at the walkthrough being read, so the server and
 // the page run before the real modules land.
@@ -66,11 +75,12 @@ async function previousStates({ modules, sources, obra }) {
 }
 
 /**
- * Runs the pipeline. Give `video` (an uploaded file to cut) or `framesDir` (frames already cut).
+ * Runs the pipeline. Uploaded `video` is always cut into `outDir`. When `cachedWalkthrough` is
+ * set, the reader uses that walkthrough's metadata and its existing frames in `framesDir`.
  * `emit(event, data)` receives every SSE event. `paceMs` spaces events out so a cached reading still
  * looks alive: a frame waits at least paceMs/5 and a reading batch at least 4 × paceMs.
  */
-export async function runPipeline({ walkthrough, video, framesDir, outDir, obra, emit, paceMs, modules, sources }) {
+export async function runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit, paceMs, modules, sources }) {
   const framePace = paceMs / 5;
   const batchPace = paceMs * 4;
   const simulation = (file) => sources[file] === "fixtures" ? { simulado: true } : {};
@@ -99,15 +109,21 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, obra,
     walkthrough.frames = frames;
 
     const before = await previousStates({ modules, sources, obra });
+    const reading = {
+      ...walkthrough,
+      dir: framesDir ?? outDir,
+      date: cachedWalkthrough?.date ?? walkthrough.date,
+      frames: cachedWalkthrough?.frames ?? frames,
+    };
     let batchStart = Date.now();
     const after = await modules.readWalkthrough({
-      walkthrough,
+      walkthrough: reading,
       obra,
-      previous_states: before,
+      previous_states: cachedWalkthrough?.id === "r1" ? [] : before,
       onFrame: async ({ frames: batch, observaciones }) => {
         const wait = batchPace - (Date.now() - batchStart);
         if (wait > 0) await sleep(wait);
-        emit("lectura.lote", { frames: batch, observaciones });
+        emit("lectura.lote", { frames: batch, observaciones, ...(cachedWalkthrough ? { desde_cache: true } : {}) });
         batchStart = Date.now();
       },
     });

@@ -892,7 +892,7 @@ function onEnter(n) {
 /* ---------- Events ---------- */
 function resetRun() {
   clearInterval(scanTimer);
-  for (const id of ["mode-comparar", "mode-aplicar", "mode-manana"]) {
+  for (const id of ["mode-cache", "mode-comparar", "mode-aplicar", "mode-manana"]) {
     document.getElementById(id).hidden = true;
   }
   Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, cmpSel: null, cardIdx: 0, phone: null, entered: {} });
@@ -939,6 +939,7 @@ const HANDLERS = {
     renderRail();
   },
   "lectura.lote": (d, live) => {
+    $("#mode-cache").hidden = d.desde_cache !== true;
     if (!S.extracted) { S.extracted = true; renderMosaic(); }
     if (AUTO_ADVANCE && live && S.batches === 0 && S.here < 2) goto(2);
     onLote(d, live);

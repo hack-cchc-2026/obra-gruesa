@@ -6,7 +6,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { pipeline as streamPipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
-import { loadModules, runPipeline } from "./lib/pipeline.mjs";
+import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -21,6 +21,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
 const readJson = async (file) => JSON.parse(await fsp.readFile(file, "utf8"));
 const obra = await readJson(path.join(DATA, "obra.json"));
 const r1 = await readJson(path.join(DATA, "recorridos", "r1", "meta.json"));
+const r2 = await readJson(path.join(DATA, "recorridos", "r2", "meta.json"));
 const { modules, sources } = await loadModules();
 for (const [file, source] of Object.entries(sources)) {
   console.log(`[pipeline] lib/${file}: ${source === "real" ? "módulo real" : "stand-in con data/fixtures"}`);
@@ -51,12 +52,12 @@ function emit(event, data) {
   for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-async function startRun({ walkthrough, video, framesDir, outDir }) {
+async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrough }) {
   walkthrough.frames_dir = framesDir || outDir;
   state = { ...freshState(), run: walkthrough, running: true };
   state.recorridos.push(walkthrough);
   for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
-  runPipeline({ walkthrough, video, framesDir, outDir, obra, emit, paceMs: PACE_MS, modules, sources })
+  runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit, paceMs: PACE_MS, modules, sources })
     .catch((e) => console.error("[pipeline]", e))
     .finally(() => (state.running = false));
 }
@@ -115,7 +116,7 @@ const routes = [
 
   ["POST", /^\/api\/recorridos\/ejemplo$/, async (req, res) => {
     if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
-    const walkthrough = await readJson(path.join(DATA, "recorridos", "r2", "meta.json"));
+    const walkthrough = { ...r2 };
     startRun({ walkthrough, framesDir: framesDirFor("r2") });
     send(res, 202, { id: walkthrough.id });
   }],
@@ -130,8 +131,10 @@ const routes = [
     await streamPipeline(req, fs.createWriteStream(video));
     const { size } = await fsp.stat(video);
     if (!size) return send(res, 400, { mensaje: "El video llegó vacío." });
+    const cachedWalkthrough = await findCachedWalkthrough(video, [r1, r2]);
+    const framesDir = cachedWalkthrough && framesDirFor(cachedWalkthrough.id);
     const walkthrough = { id, label: "Recorrido de hoy", date: obra.today, date_label: "Fecha de la demo: el video no trae fecha de grabación", source: "video", file: nombre, author_id: "A02", frames: [] };
-    startRun({ walkthrough, video, outDir: path.join(dir, "frames") });
+    startRun({ walkthrough, video, framesDir, outDir: path.join(dir, "frames"), cachedWalkthrough });
     send(res, 202, { id });
   }],
 

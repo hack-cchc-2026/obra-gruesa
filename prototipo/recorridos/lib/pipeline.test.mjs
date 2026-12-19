@@ -1,12 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFile, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadModules, runPipeline } from "./pipeline.mjs";
+import { promisify } from "node:util";
+import { findCachedWalkthrough, loadModules, runPipeline } from "./pipeline.mjs";
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 const readJson = async (f) => JSON.parse(await fs.readFile(path.join(DATA, f), "utf8"));
+const exec = promisify(execFile);
 
 test("the pipeline emits the SSE events of the spec in order, one frames.extraido per frame", async () => {
   const walkthrough = await readJson("recorridos/r2/meta.json");
@@ -42,3 +47,55 @@ test("a missing frame stops the run with an error event instead of a silent gap"
   await assert.rejects(runPipeline({ walkthrough, framesDir: path.join(DATA, "recorridos/r2/frames"), obra: {}, emit: (e, d) => events.push([e, d]), paceMs: 0, modules, sources }));
   assert.equal(events.at(-1)[0], "error");
 });
+
+test("a video is recognized by file bytes rather than by its name", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recorridos-sha-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const video = path.join(dir, "another-name.mp4");
+  const known = { sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" };
+
+  await fs.writeFile(video, "abc");
+  assert.equal(await findCachedWalkthrough(video, [known]), known);
+  await fs.writeFile(video, "abd");
+  assert.equal(await findCachedWalkthrough(video, [known]), undefined);
+});
+
+const skipWithoutFfmpeg = ["ffmpeg", "ffprobe"].some((cmd) => spawnSync(cmd, ["-version"], { stdio: "ignore" }).status !== 0)
+  ? "ffmpeg and ffprobe are not installed"
+  : false;
+
+for (const matches of [true, false]) {
+  test(`upload ${matches ? "uses known frames after cutting the video" : "reads the newly cut frames when the hash is unknown"}`, { skip: skipWithoutFfmpeg }, async (t) => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recorridos-video-"));
+    t.after(() => fs.rm(dir, { recursive: true, force: true }));
+    const video = path.join(dir, "upload.mp4");
+    await exec("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=black:s=32x32:r=2:d=3", "-c:v", "mpeg4", video]);
+    const outDir = path.join(dir, "frames");
+    const sha256 = createHash("sha256").update(await fs.readFile(video)).digest("hex");
+    const framesDir = path.join(DATA, "recorridos/r2/frames");
+    const known = { ...(await readJson("recorridos/r2/meta.json")), frames: [{ t: 0, file: "t001.jpg" }] };
+    if (matches) known.sha256 = sha256;
+    const cachedWalkthrough = await findCachedWalkthrough(video, [known]);
+    assert.equal(cachedWalkthrough, matches ? known : undefined);
+    const { modules, sources } = await loadModules({ forceFixtures: true });
+    const read = modules.readWalkthrough;
+    modules.readWalkthrough = async (args) => {
+      assert.equal(args.walkthrough.dir, matches ? framesDir : outDir);
+      assert.deepEqual(args.walkthrough.frames.map((f) => f.t), matches ? [0] : [0, 2]);
+      await fs.access(path.join(args.walkthrough.dir, args.walkthrough.frames[0].file));
+      return read(args);
+    };
+    const events = [];
+    await runPipeline({
+      walkthrough: { id: "sub-test", frames: [] }, video, outDir, cachedWalkthrough,
+      framesDir: matches ? framesDir : undefined, obra: await readJson("obra.json"),
+      emit: (e, d) => events.push([e, d]), paceMs: 0, modules, sources,
+    });
+
+    const extracted = events.filter(([e]) => e === "frames.extraido").map(([, d]) => d.t);
+    const batches = events.filter(([e]) => e === "lectura.lote").map(([, d]) => d);
+    assert.deepEqual(extracted, [0, 2]);
+    assert.deepEqual(batches.map((d) => d.desde_cache), [matches ? true : undefined]);
+    assert.ok(events.findIndex(([e]) => e === "lectura.lote") > events.findLastIndex(([e]) => e === "frames.extraido"));
+  });
+}
