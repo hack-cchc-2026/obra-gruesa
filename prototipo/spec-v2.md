@@ -168,6 +168,26 @@ respaldo" queda en 0. Se apoya en las ~500 HH que el entrevistado no pudo cobrar
 jefe de obra que pidió Daniel. Cabe en la escena como cuarta falla (la fila "Trabajo no programado"
 de la tabla deja de ser opcional) y suma unas 6 horas a la pieza C.
 
+## Lo que agregó la investigación de vanguardia (19 dic, 17:00)
+
+Detalle y 42 fuentes en [`investigacion-v3.md`](investigacion-v3.md). Cambios al MVP:
+
+- La vanguardia (ALICE Agent, Trunk Tools, Datagrid, Shackleton) converge en "el agente redacta, la
+  persona aprueba y cada dato trae su cita". Cada tarjeta del panel muestra la evidencia citada y
+  clicable (la foto, la fila de la tarja, el audio) y se lee como acción, objetivo y razón.
+- El adicional se trata como un evento de cambio: HH, pesos y un reloj del plazo de aviso. Nadie lo
+  hace partiendo del audio del capataz.
+- Nadie infiere el programa desde fotos de WhatsApp ni llama hacia arriba con evidencia: ahí
+  seguimos solos.
+- La llamada: ElevenLabs no vende números y sus "simulaciones" no hacen sonar un teléfono. El camino
+  sin costo es una llamada dentro del chat del celular, por WebRTC con el SDK de ElevenLabs: suena en
+  la app, funciona por Wi-Fi en el piso -1 y muestra subtítulos. Hay que decir en pantalla que es
+  por la app. La llamada telefónica real (Twilio pagado) queda como mejora.
+- Hardware: el "tótem de frente". Es un ESP32-S3 con el radar LD2450, que cuenta personas sin
+  identificar a nadie (hasta 3, justo para "1 de 3"), un anillo LED y el botón arcade. El anillo de
+  la oficina 7 pasa de rojo a ámbar cuando el capataz responde en la llamada. El RFID por trabajador
+  se descarta: sería un registro de asistencia, que pide certificación de la Dirección del Trabajo.
+
 ## Preguntas abiertas para el equipo
 
 1. ¿La llamada va al capataz o al jefe de obra? Propongo al capataz para completar información y al
