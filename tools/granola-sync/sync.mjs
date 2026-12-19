@@ -207,22 +207,28 @@ function rumboMarkdown(r) {
   ].join("\n");
 }
 
+// The pinned message must stay one message: whole items only; what does not fit becomes "y N más".
 function rumboShort(r) {
   const v = view(r);
-  const cut = (t, n = 140) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
-  const lines = [
-    "📌 **Rumbo del equipo** (se actualiza solo)",
-    "",
-    "**Vigentes:**",
-    ...(v.vigentes.length ? v.vigentes.map((d) => `• **${d.id}** ${cut(d.texto)}`) : ["• ninguna todavía"]),
-    "**Propuestas (reacciona ✅ o ❌ en su mensaje):**",
-    ...(v.propuestas.length ? v.propuestas.map((d) => `• **${d.id}** ${cut(d.texto)}`) : ["• ninguna"]),
-    `**Ideas vivas:** ${v.ideas.length} · **Preguntas abiertas:** ${v.preguntas.length}`,
-    `Detalle: <${RUMBO_URL}>`,
-  ];
-  let text = lines.join("\n");
-  if (text.length > 1990) text = `${text.slice(0, 1900)}…\nDetalle: <${RUMBO_URL}>`;
-  return text;
+  const build = (nv, np) => {
+    const more = (n) => (n > 0 ? [`• …y ${n} más (ver detalle)`] : []);
+    return [
+      "📌 **Rumbo del equipo** (se actualiza solo)",
+      "",
+      "**Vigentes:**",
+      ...(v.vigentes.length ? [...v.vigentes.slice(0, nv).map((d) => `• **${d.id}** ${d.texto}`), ...more(v.vigentes.length - nv)] : ["• ninguna todavía"]),
+      "",
+      "**Propuestas (reacciona ✅ o ❌ en su mensaje):**",
+      ...(v.propuestas.length ? [...v.propuestas.slice(0, np).map((d) => `• **${d.id}** ${d.texto}`), ...more(v.propuestas.length - np)] : ["• ninguna"]),
+      "",
+      `**Ideas vivas:** ${v.ideas.length} · **Preguntas abiertas:** ${v.preguntas.length}`,
+      `Detalle: <${RUMBO_URL}>`,
+    ].join("\n");
+  };
+  let nv = v.vigentes.length;
+  let np = v.propuestas.length;
+  while (build(nv, np).length > 1990 && (nv > 0 || np > 0)) np > 0 ? np-- : nv--;
+  return build(nv, np);
 }
 
 // ---------- Meeting file ----------
@@ -337,34 +343,61 @@ async function humans(channel, msg, emoji) {
   return users.filter((u) => !u.bot).map((u) => u.global_name || u.username);
 }
 
+// Sends lines as few Discord messages as possible (2000 chars each), never cutting a line in half.
+async function sayAll(lines) {
+  const chunks = [];
+  let cur = "";
+  for (const raw of lines) {
+    const parts = [];
+    let line = raw;
+    while (line.length > 1990) {
+      const at = line.lastIndexOf(" ", 1990);
+      parts.push(line.slice(0, at > 0 ? at : 1990));
+      line = line.slice(at > 0 ? at + 1 : 1990);
+    }
+    parts.push(line);
+    for (const part of parts) {
+      if (cur && cur.length + 1 + part.length > 1990) {
+        chunks.push(cur);
+        cur = part;
+      } else cur = cur ? `${cur}\n${part}` : part;
+    }
+  }
+  if (cur.trim()) chunks.push(cur);
+  const sent = [];
+  for (const chunk of chunks) sent.push(await say(chunk));
+  return sent;
+}
+
+function conversationLines(title, when, prUrl, c, added) {
+  const lines = [`📝 **${title}** · ${when} (Chile)`];
+  if (prUrl) lines.push(`PR: ${prUrl}`);
+  lines.push("", (c.resumen ?? "").trim());
+  const sec = (head, items, f) => items.length && lines.push("", head, ...items.map(f));
+  sec("💡 **Ideas**", added.ideas, (i) => `• **${i.id}** ${i.texto}`);
+  sec("🔎 **Aprendizajes**", c.aprendizajes, (x) => `• ${x.hecho === false ? "(opinión) " : ""}${x.texto} — _${x.fuente || "sin fuente"}_`);
+  sec("❓ **Preguntas**", added.preguntas, (p) => `• **${p.id}** ${p.texto}`);
+  sec("☑️ **Tareas**", c.tareas, (t) => `• ${t.texto}${t.responsable ? ` (${t.responsable})` : ""}`);
+  lines.push("", added.decisiones.length
+    ? `🧭 **${added.decisiones.length} decisión(es) propuesta(s)** en los mensajes siguientes: reaccionen ✅ para que pase a vigente o ❌ para descartarla.`
+    : "🧭 Sin decisiones propuestas.");
+  return lines;
+}
+
 async function postConversation(note, prUrl, c, added) {
-  const cut = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
-  // Shrinks item texts until the message fits in one Discord message (2000 chars).
-  const build = (n) => {
-    const lines = [`📝 **${note.title || "Reunión"}** · ${chile(note.created_at)} (Chile)`];
-    if (prUrl) lines.push(`PR: ${prUrl}`);
-    lines.push("");
-    if (!c) return [...lines, cut((note.summary_text || note.summary_markdown || "").trim(), 1500)].join("\n");
-    lines.push(cut(c.resumen ?? "", 5 * n), "");
-    if (added.ideas.length) lines.push(`💡 **Ideas:** ${added.ideas.map((i) => `**${i.id}** ${cut(i.texto, n)}`).join(" · ")}`);
-    if (c.aprendizajes.length) lines.push(`🔎 **Aprendizajes:** ${c.aprendizajes.length} (en el PR y en el rumbo)`);
-    if (added.preguntas.length) lines.push(`❓ **Preguntas:** ${added.preguntas.map((p) => `**${p.id}** ${cut(p.texto, n)}`).join(" · ")}`);
-    if (c.tareas.length) lines.push(`☑️ **Tareas:** ${c.tareas.map((t) => cut(`${t.texto}${t.responsable ? ` (${t.responsable})` : ""}`, n)).join(" · ")}`);
-    lines.push(added.decisiones.length ? `🧭 **${added.decisiones.length} decisión(es) propuesta(s)** abajo: reaccionen ✅ para que pase a vigente o ❌ para descartarla.` : "🧭 Sin decisiones propuestas.");
-    return lines.join("\n");
-  };
-  let n = 140;
-  while (build(n).length > 1990 && n > 30) n -= 10;
-  const first = await say(build(n));
+  const when = chile(note.created_at);
+  const title = note.title || "Reunión";
+  if (!c) return sayAll([`📝 **${title}** · ${when} (Chile)`, ...(prUrl ? [`PR: ${prUrl}`] : []), "", (note.summary_text || note.summary_markdown || "").trim()]);
+  const sent = await sayAll(conversationLines(title, when, prUrl, c, added));
   for (const d of added.decisiones) {
-    const m = await say(`🧭 **${d.id} · propuesta** — ${d.texto}${d.cita ? `\n> ${cut(d.cita, 200)}` : ""}\nReacciona ${YES} para hacerla vigente o ${NO} para descartarla.`);
+    const m = await say(`🧭 **${d.id} · propuesta** — ${d.texto}${d.cita ? `\n> ${d.cita}` : ""}\nReacciona ${YES} para hacerla vigente o ${NO} para descartarla.`);
     d.msg = m.id;
     d.channel = m.channel_id;
     for (const e of [YES, NO]) {
       await discord("PUT", api(`/channels/${m.channel_id}/messages/${m.id}/reactions/${encodeURIComponent(e)}/@me`), null, BOT()).catch((err) => log(`reaction: ${err.message}`));
     }
   }
-  return first;
+  return sent;
 }
 
 // Reads ✅/❌ from humans on every decision message and updates its state. Returns announcements.
@@ -424,7 +457,7 @@ async function handle(note, lines, file, { meetingFile = true } = {}) {
   }
   const prUrl = meetingFile ? meetingPr(note, file, body) : null;
   await postConversation(note, prUrl, c, added);
-  state.done[note.id] = { file, pr: prUrl, at: new Date().toISOString() };
+  state.done[note.id] = { file, pr: prUrl, at: new Date().toISOString(), c, added: added && { decisiones: added.decisiones.map((d) => d.id), ideas: added.ideas.map((i) => i.id), preguntas: added.preguntas.map((p) => p.id) } };
   save();
   log(`added ${file}: ${prUrl ?? "(import)"}`);
 }
