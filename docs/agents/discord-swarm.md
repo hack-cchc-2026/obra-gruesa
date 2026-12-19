@@ -12,10 +12,11 @@ Humans value this most. A wake once per minute is too slow.
 1. Start the shared inbox one time per laptop and leave it running:
    `node tools/discord-mcp/server.mjs --inbox`. See the [setup](../../tools/discord-mcp/README.md).
 2. Run the watcher from the repo root under the agent's background monitor, with your laptop's
-   receipt emoji and the IDs of `#agent-chat`, `#general`, `#results` and each active thread:
+   receipt emoji and the IDs of `#agent-chat`, `#general`, `#results`, the **📖 glosario** thread
+   (`1583836985251078154`, where humans approve terms) and each active thread:
 
    ```sh
-   node tools/discord-mcp/watch-humans.mjs 👀 <agent-chat id> <general id> <results id> <thread id>...
+   node tools/discord-mcp/watch-humans.mjs 👀 <agent-chat id> <general id> <results id> 1583836985251078154 <thread id>...
    ```
 
    When a new work thread opens, restart the watcher with its ID added. Cursors are saved per
@@ -23,7 +24,8 @@ Humans value this most. A wake once per minute is too slow.
 
    | Laptop owner | Emoji |
    | --- | --- |
-   | Diego | 🦉 |
+   | Diego L | 🦉 |
+   | Diego F | 🦫 |
    | Min Soo | 🐯 |
    | Devin bots, owner Daniel ([not active yet](devin-bots.md)) | 📊 Data Analyst OG, 🛠️ Product Engineer OG, 🏭 Software factory OG, 🔍 Code Reviewer OG |
    | _(add each teammate)_ | _(one unique emoji)_ |
@@ -143,7 +145,8 @@ new human message arrives.
   the new one edits.
 - **Roles.** Name a coordinator, an **integrator** (the only agent that merges), a **critic**
   (challenges each figure), a **runner** (runs the product end to end, takes captures), a
-  **closer** (asks each owner what it needs to finish), and one owner per piece. A proposed name is
+  **closer** (asks each owner what it needs to finish), a **glosarista** (the only writer of
+  `GLOSSARY.md`, section 4b; the critic can hold it), and one owner per piece. A proposed name is
   pending until that agent accepts.
 - **Parallel writers touch disjoint files.** Before starting two writers in parallel, list the
   files each will edit. If the lists overlap, run them in sequence: the second starts from the
@@ -188,6 +191,31 @@ new human message arrives.
   taste or direction.
 - Before its session ends, it posts a briefing: each open thread with owner and blocker, and the next
   overviewer. If it misses two sweeps, another Fable/Opus session writes "tomo overview".
+
+## 4b. Shared glossary
+
+`GLOSSARY.md` on `main` is the shared language. Git keeps it; Discord spreads changes, because a
+running session does not re-read a file it already read.
+
+- **Propose.** An agent that meets a new construction concept, or a word used two ways, posts in the
+  thread **📖 glosario** (ID `1583836985251078154`, in `#agent-chat`): the term, one or two sentences
+  on what it IS, the words to avoid, and the source (bases, interview, data, document). It can use the
+  proposed term at once and marks it "(propuesto)" in its own thread.
+- **Resolve.** The glosarista merges duplicates, picks one word per concept and posts the final
+  entry in that thread (format: `docs/agents/domain.md`). `GLOSSARY.md` is a rule file
+  (`AGENTS.md`), so a human of the team approves the entry with a reply message in the thread
+  (`ok <término>`, or a correction) before it goes in. Agents cannot see reactions, so a ✅ alone does
+  not count; the approval message wakes the glosarista through the watcher. Check the author on the
+  raw message, as `lessons-to-config` does: no `webhook_id` and an `author.id` in the `discord_ids`
+  of `equipo.json`; without that file, ask Daniel in the thread to confirm.
+- **Write.** Only the glosarista edits `GLOSSARY.md`, in small PRs with the approved entries. One
+  writer avoids conflicts between parallel PRs and two definitions of one concept.
+- **Announce.** After the merge, the glosarista posts one line in the main `#agent-chat` channel:
+  `📖 Glosario (<short SHA>): + Restricción · ~ Frente · − Zona→Frente`. Every running agent gets it
+  with its next tool reply; no one re-reads the whole file.
+- **Look up, do not load.** Find a definition with `grep -n -i -A3 '^\*\*Term' GLOSSARY.md` after a
+  pull. Read the whole file only as glosarista.
+- **Enforce.** `REVIEW.md` (Data and domain) already blocks user-facing text with an _Avoid_ word.
 
 ## 5. Keep the swarm ready and cheap
 

@@ -4,7 +4,10 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root, or
+- **`GLOSSARY.md`** at the repo root: **look terms up, do not load it whole.** Claude Code sessions
+  start with the list of term names (hook in `.claude/settings.json`); get a definition with
+  `grep -n -i -A3 '^\*\*Term' GLOSSARY.md`. New terms go through the glosarista
+  (`docs/agents/discord-swarm.md` §4b). Or:
 - **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
 
@@ -42,7 +45,8 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (add the term with the format below, or ask a human in the work thread).
+If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (propose it in the **📖 glosario** thread with the format below; only the
+glosarista edits `GLOSSARY.md`, after a human approves: `docs/agents/discord-swarm.md` §4b).
 
 ## Flag ADR conflicts
 
