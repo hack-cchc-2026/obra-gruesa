@@ -1,6 +1,6 @@
 ---
 name: lessons-to-config
-description: Use when a human asks to process, promote, triage or distill the lesson cards in `docs/lessons/`. Do not use to capture lessons from a session (use `lessons-learned`).
+description: Use when a human asks to process, promote, triage or distill the lesson cards in `docs/lessons/`, when the overviewer's trigger fires (new puntaje of 10 or more, or a day since the last plan), or when a teammate closes a lessons plan with ✅. Do not use to capture lessons from a session (use `lessons-learned`).
 ---
 
 # Lessons to config
@@ -11,19 +11,29 @@ error is with how often it happened. The human reads the plan from the top and s
 decision that is not worth applying, so the order matters as much as the content. Cards that are
 not promoted stay in `docs/lessons/` and keep collecting occurrences from `lessons-learned`.
 
-The skill runs in two phases. First it writes a plan and stops. A human of the team answers with
-the decisions to apply and the cards to delete. Only then does the skill write rules and open one
-PR to `main`, which the integrator merges like any other. Agents tend to add more rules than
-needed, so leaving a card to wait is a good result, and every rule you add must earn its place.
+The skill runs in two phases. First it writes a plan, posts one Discord message per decision and
+stops. A human of the team reacts ✅ on each decision to apply. Only then does the skill write rules
+and open one PR to `main`, which the integrator merges like any other. Agents tend to add more rules
+than needed, so leaving a card to wait is a good result, and every rule you add must earn its place.
+
+A promoted rule comes with a check whenever a script can check it, and it must keep earning its
+place: each promoted rule gets an entry in `docs/lessons/registro.md` that counts how often it caught
+something, and each run proposes retiring the rules that never caught anything (step 2b). This
+follows [gap-trap](https://pliablepixels.github.io/gap-trap/) (a miss becomes a rule plus a check;
+a periodic sweep deletes rules that never prevented anything) and Bugbot's
+[learned rules](https://cursor.com/blog/bugbot-learning) (rules are promoted on signal and disabled
+when the signal goes away).
 
 Never change the three "Rules nothing overrides" in `AGENTS.md`, and never edit `docs/RUMBO.md`.
 
 ## 1. Inputs
 
-Cards are every `.md` in `docs/lessons/` on `origin/main` except `README.md`, or the subset the
-human names. Run `git fetch origin main`, list the cards with
+Cards are every `docs/lessons/YYYY-MM-DD-*.md` on `origin/main`, or the subset the human names.
+`README.md` and `registro.md` are not cards. Run `git fetch origin main`, list the cards with
 `git ls-tree --name-only origin/main docs/lessons/` and read them with `git show origin/main:<path>`.
-Cards in open PRs do not count yet. With no cards, reply "Sin tarjetas para procesar" and stop.
+Cards in open PRs do not count yet. Read `docs/lessons/registro.md` too, for step 2b. Note the full
+SHA of `origin/main` you read: it is the plan's base. With no cards and no rule to retire, reply "Sin
+tarjetas para procesar" with that base SHA (step 5 says where) and stop.
 
 ## 2. Read and group
 
@@ -37,6 +47,23 @@ Count occurrences. A card's count is the number of lines in its `Ocurrencias` se
 has no such section. A group's count is the sum over its cards, counting once the lines that share
 a date and branch, since two laptops often write a card about the same error without seeing each
 other's. Also note each card's last occurrence date.
+
+If a card repeats an error that a rule of the registro should have caught, the rule failed: say so
+in the decision, and prefer a check over rewording the rule.
+
+## 2b. Sweep the registro
+
+For each rule `R<n>` in `docs/lessons/registro.md`:
+
+- **Obsolete.** Its rule text or its check no longer exists where the entry says
+  (`git grep -n "R<n>" origin/main`). Propose retiring the entry.
+- **Never caught anything.** Its `Atajadas` section has no line and it was promoted more than 24
+  hours before this run. Propose retiring the rule, its check when nothing else uses it, and the
+  entry. Exception: never propose retiring a rule whose gravedad is 10; list it under "Críticas
+  sin atajadas" so the human sees it.
+- Otherwise it stays, and the plan shows its count.
+
+Each proposed retirement is one decision, with id `R<n>`, outside the top ten of step 4.
 
 ## 3. Decide one destination per group
 
@@ -54,11 +81,14 @@ Pick the first destination that fits:
    - **Wait** when the card is valid but not worth a change yet: a decision that looks specific to
      one case, a low impact, or a group that is not selected in step 4. The card stays untouched.
 2. **Fix or ticket.** The card describes a bug, and its "lesson" is a workaround. A bug never
-   becomes a rule. When the fix is small, plan it for this PR in its own commit, with a check that
-   fails without it. Otherwise, plan a ticket thread in `#agent-chat` with a proposed responsable,
-   as `lessons-learned` section 5 describes.
+   becomes a rule. When the fix is small, plan it for this PR with its check (next point).
+   Otherwise, plan a ticket thread in `#agent-chat` with a proposed responsable, as
+   `lessons-learned` section 5 describes.
 3. **Check, test or config.** Preferred whenever the rule is checkable or a config change removes
-   the problem: a CI step, a script guard, a test. Plan to implement it when it is small.
+   the problem: a CI step, a script guard, a test. When the fix is small (a few files, no new
+   dependency), the rule and its check travel in the same PR. The check is a test that `node --test`
+   runs (under `tools/`, so CI picks it up) and that fails on the code before the change. Plan the
+   test and the red case it reproduces. Larger checks become a ticket.
 4. **Inline comment.** Only for a rule about one specific symbol that code and types cannot
    express, and that no test already protects. Put it on the symbol's declaration, in plain words.
 5. **`GLOSSARY.md`.** Domain knowledge that is not a coding rule, such as a construction term or
@@ -99,16 +129,17 @@ frontmatter says `priority: urgente` goes first. Select at most ten groups, each
 puntaje of at least 2. If fewer qualify, propose fewer; do not fill the quota. Do not merge
 unrelated cards into one group to raise its count.
 
-If no group qualifies, write no plan and reply "Sin lecciones para proponer" with the five groups
-with the highest puntaje and their scores. Then stop.
+If no group qualifies, no card is to be deleted and step 2b proposes no retirement, write no plan:
+post "Sin lecciones para proponer" as step 5 says, with the five groups with the highest puntaje and
+their scores. Then stop.
 
 ## 5. Write the plan and stop
 
 Write the plan in Spanish to `.context/lessons-plan-YYYY-MM-DD.md` (Chile date). Do not create a
 branch, edit rule files, delete cards, create ticket threads or commit in this phase.
 
-Start with one line of counts: cards read, groups evaluated, groups selected, cards to delete,
-cards waiting. Add one line with the gravedad scale and the puntaje formula. Then one numbered
+Start with the base line, `Base: origin/main <full SHA>`, then one line of counts: cards read,
+groups evaluated, groups selected, cards to delete, rules to retire, cards waiting. Add one line with the gravedad scale and the puntaje formula. Then one numbered
 section per selected group, in the order of step 4:
 
 ```
@@ -124,34 +155,88 @@ Then these points:
 - **Fuente explícita.** The exact human message, review verdict or log line the cards cite, quoted.
 - **Destino.** `file:line` and the exact text you propose to add or change. For a ticket, the draft
   title and proposed responsable.
+- **Check.** The test path and the case that is red before the change, or "sin check" and why no
+  script can check it.
 - **Razón.** Why this gravedad, why this destination and why the rule earns its place, with what you
   verified in the code. End with the question for the human when the decision needs one.
 
-After the sections, add: **Para eliminar** (cards to delete with ids E1, E2…, path and reason) and
-**En espera** (how many cards wait, and the five with the highest puntaje).
+After the sections, add: **Para eliminar** (cards to delete with ids E1, E2…, path and reason),
+**Para retirar** (the `R<n>` decisions of step 2b, with the reason and the promotion date),
+**Críticas sin atajadas**, and **En espera** (how many cards wait, and the five with the highest
+puntaje).
 
-Post the plan as a file in the work thread in `#agent-chat` (`send_message` with `files`), with the
-counts and the titles with their puntaje. That copy in the thread is the source for phase 6, since
-another session may apply it and `.context/` does not travel between worktrees. If the human asked
-outside Discord, open a thread for it first. Ask the human to answer with the numbers to apply and
-to delete, for example "aplica 1, 2 y 4; elimina 3; mantén E2". Tell them that a decision they do
-not name stays waiting and comes back in the next run, but that every E card is deleted unless they
-keep it with "mantén E<n>". Stop and wait. Only a human teammate's answer counts, never another
-agent's. Check it on the raw message (`tools/discord-mcp/rest.mjs`, `GET
-/channels/<thread>/messages/<id>`), not the display name: it has no `webhook_id`, and its `author.id`
-is in the `discord_ids` of `equipo.json` (`tools/granola-sync/README.md`, kept outside the repo on
-Daniel's Mac). On a laptop without that file, ask Daniel in the thread to confirm the author before
-you apply anything.
+Post it in the thread `Lecciones` in `#agent-chat` (search for it; create it only if it does not
+exist). That thread is the record of every run, and the copy there is the source for step 6,
+since another session may apply it and `.context/` does not travel between worktrees. Post, in order:
+
+1. The summary. Its first line is exactly `Plan de lecciones YYYY-MM-DD · base <full SHA>`. Then the
+   counts, the plan as a file (`send_message` with `files`), and this request: "Reacciona ✅ en cada
+   decisión que quieras aplicar. Cuando termines, pon ✅ en este mensaje. Lo que quede sin ✅ vuelve
+   en el próximo plan."
+2. One message per selected group, starting with its number: `1. <título> · puntaje <n> · <destino>`
+   and the lesson in one line.
+3. When there are E cards, one message `E: eliminar E1, E2…` with one line per card. Its ✅ deletes
+   all of them except the ones a teammate names in a reply "mantén E<n>".
+4. One message per retirement: `R<n>. retirar: <regla> · 0 atajadas desde <fecha>`.
+
+With nothing to propose, post only `Sin lecciones para proponer · base <full SHA>` with the five
+groups with the highest puntaje, so the trigger knows this run happened. Then stop and wait.
+
+Only a human teammate's ✅ counts, never an agent's or a bot's. Check it with
+`node .agents/skills/lessons-to-config/aprobaciones.mjs <thread_id> <message_id>...`: it reads the
+reactions with the bot token and counts only accounts whose `author.id` is in
+`OG_EQUIPO_DISCORD_IDS` or in the `discord_ids` of `equipo.json` (`tools/granola-sync/README.md`).
+It exits 2 on a laptop that has neither list: then ask Daniel in the thread to confirm the authors
+and apply nothing until he does. Check a "mantén E<n>" reply the same way, on the raw message
+(`GET /channels/<thread>/messages/<id>` through `tools/discord-mcp/rest.mjs`): no `webhook_id`, and
+an `author.id` in the list.
+
+## 5b. Trigger
+
+Nobody has to remember to run phase 1. The overviewer (playbook §4) checks on every sweep, and once
+it is configured, a Devin automation does the same on a schedule:
+
+1. `git fetch origin main`. Read the thread `Lecciones` and take the last message that starts with
+   `Plan de lecciones` or `Sin lecciones para proponer`. Its base SHA and time mark the last run.
+2. Run `node .agents/skills/lessons-to-config/puntaje.mjs --desde <base SHA>` (no `--desde` when
+   there was no run). It prints `nuevo`: gravedad × occurrences added since that base, with the
+   gravedad each card's author estimated.
+3. Run phase 1 when `nuevo` is 10 or more, or when the last run is more than 24 hours old and
+   `nuevo` is above 0 or the registro has a rule to sweep. Otherwise do nothing.
+4. While a plan waits for its closing ✅ (`aprobaciones.mjs` on its summary), do not post another.
+   Remind the humans in the thread once a day instead, with the plan's link.
+5. When a teammate puts ✅ on the summary, step 6 (apply) starts. The overviewer writes no rules
+   itself: it hands step 6 to a worker with its own worktree.
+
+**Devin automation (documented, not configured).** Devin is paused until other PRs land; Daniel
+turns this on later. One automation with a schedule every 30 minutes, owner Daniel, whose preflight
+runs steps 1 to 4 with the repo, the Discord bot token and `OG_EQUIPO_DISCORD_IDS`, and wakes
+Software factory OG only when phase 1 is due, with the base SHA and the `nuevo` it measured. The bot runs phase 1 and stops. The
+closing ✅ wakes it the same way for step 6, on branch `agente/daniel/lecciones-YYYY-MM-DD`.
+Until then, the overviewer is the trigger.
 
 ## 6. Apply
 
-When the human answers, download the plan from the thread and mark each decision as "Aplicar", "Eliminar" or "Sin revisar".
-Then, in your own worktree, create `agente/<persona>/lecciones-YYYY-MM-DD` from `origin/main`:
+When a teammate puts ✅ on the summary, download the plan from the thread and run
+`aprobaciones.mjs` on the IDs of the summary and of every decision message of that plan. Mark each
+decision as "Aplicar" (✅ from a teammate) or "Sin revisar" (no ✅: it waits and comes back in the
+next plan), and each E card as "Eliminar" unless a teammate kept it. Then, in your own worktree,
+create `agente/<persona>/lecciones-YYYY-MM-DD` from `origin/main`:
 
 - Read the whole destination first. Fix or remove any rule the new one contradicts or makes
   obsolete, as the plan says.
 - Prefer editing an existing line over adding one. One concise line per rule, with the reason when
-  it is not obvious. Write rules in English and follow `docs/rules/writing.md`.
+  it is not obvious. Write rules in English and follow `docs/rules/writing.md`. End the line with
+  its id, `(R<n>)`, taking the next free number in the registro, so a verdict and a check can cite
+  it.
+- When the decision has a check: commit the test first, in its own commit, and run it on that
+  commit. It must fail. Keep the red output. Then commit the fix or rule, and run it green. Put both
+  outputs, with their SHAs, in the PR's Evidencia. A test that passes before the change does not
+  check the rule: rewrite it. The check's failure message names `R<n>`.
+- Add the entry to `docs/lessons/registro.md` in the format its header shows: the rule, the check
+  (or "sin check"), the source cards, the date, the gravedad and an empty `Atajadas`.
+- For each approved retirement, delete the rule line, its check when nothing else uses it, and move
+  the entry to `Retiradas` in one line with the date and the reason.
 - For every applied ticket decision, create its thread in `#agent-chat` with the format of
   `docs/agents/issue-tracker.md`, and link it in the plan, before you delete its cards.
 - Delete with `git rm` the cards of every applied decision, the cards the human named to delete,
@@ -159,14 +244,15 @@ Then, in your own worktree, create `agente/<persona>/lecciones-YYYY-MM-DD` from 
 - Check that every link you added resolves, and that `git diff --stat origin/main` touches only the
   lines you meant.
 
-Commit as `docs(lessons): promote lessons YYYY-MM-DD`, with each fix or check in its own commit. Do
-not run `lessons-learned` on this branch.
+Commit as `docs(lessons): promote lessons YYYY-MM-DD`, with each check and each fix in its own
+commit, the check first. Do not run `lessons-learned` on this branch.
 
 ## 7. The PR
 
 Open the PR to `main` with the template (`Responsable:`, `Hilo:`, `Done when:`). Title
-`docs(lessons): lecciones YYYY-MM-DD`. The body is the updated plan, ending with a note that a human
-chose each decision before the rules were written. Post the PR and the full head SHA in the thread
+`docs(lessons): lecciones YYYY-MM-DD`. The body is the updated plan, with the
+red and green runs of each check, ending with a note that a human approved each decision with ✅
+before the rules were written. Post the PR and the full head SHA in the thread
 for review. The integrator merges it.
 
 If a rule changes `docs/agents/discord-swarm.md`, announce it in `#agent-chat` after the merge.

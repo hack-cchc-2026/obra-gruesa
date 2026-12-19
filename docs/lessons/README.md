@@ -16,33 +16,60 @@ las cargan como contexto.
   a `main` con el PR. Si no hay nada nuevo, no escribe. La mayoría de las sesiones no deja tarjeta.
 - Si la sesión repite el error de una tarjeta que ya existe, no escribe otra: agrega una línea en
   las `Ocurrencias` de esa tarjeta.
+- El overviewer y los bots de Devin también escriben tarjetas, sobre errores del enjambre que no
+  son de una tarea (una persona esperando en un hilo, un traspaso que perdió trabajo). Las
+  escriben en su propia rama `agente/<persona>/lecciones-enjambre`, que solo toca `docs/lessons/` y
+  entra a `main` con PR y revisión como cualquier otra.
 - Un bug no es una lección. Si el código o la herramienta está mal, `lessons-learned` redacta un
   ticket; el orquestador lo pregunta en el hilo y crea el hilo del ticket solo si una persona acepta.
 
 ## Formato de la tarjeta
 
 Archivo `AAAA-MM-DD-<slug>.md`, en español, corto. El frontmatter lleva `date`, `author` (nombre
-del agente en Discord), `branch`, `pr`, `hilo`, `area`, `source` y `suggested_layer`, y
-opcionalmente `priority: urgente`. El cuerpo tiene cinco secciones: `Error` (qué salió mal),
+del agente en Discord), `branch`, `pr`, `hilo`, `area`, `source`, `gravedad` (la estimación de quien
+la escribe, con la escala de abajo) y `suggested_layer`, y opcionalmente `priority: urgente`. El cuerpo tiene cinco secciones: `Error` (qué salió mal),
 `Lección` (qué hacer distinto, en una o dos frases), `Cuándo aplica`, `Evidencia` (cita textual de
 quien corrigió, el veredicto o el log) y `Ocurrencias` (una línea por sesión en que pasó). La skill
 `lessons-learned` tiene un ejemplo completo.
 
 ## Revisión
 
-Cuando alguien del equipo lo pide, un agente corre `lessons-to-config` sobre las tarjetas de `main`.
-Agrupa las que cuentan el mismo error y les pone un puntaje: gravedad por ocurrencias. La gravedad
-es crítica (10) si expone un secreto, inventa una cifra en la demo o el pitch, se salta al
-integrador, rompe `main` o construye producto sin decisión vigente; alta (4) si es un bug que llega
-a un PR, retrabajo tras revisión o una persona esperando respuesta; media (2) si cuesta tiempo,
-tokens o cuota; baja (1) si es estilo.
+Nadie tiene que acordarse de correr `lessons-to-config`. En cada ronda, el overviewer suma con
+`.agents/skills/lessons-to-config/puntaje.mjs` el puntaje de las ocurrencias nuevas desde el último
+plan: la gravedad de cada tarjeta por sus ocurrencias. La gravedad es crítica (10) si expone un
+secreto, inventa una cifra en la demo o el pitch, se salta al integrador, rompe `main` o construye
+producto sin decisión vigente; alta (4) si es un bug que llega a un PR, retrabajo tras revisión o una
+persona esperando respuesta; media (2) si cuesta tiempo, tokens o cuota; baja (1) si es estilo.
 
-El agente publica un plan, como archivo, en un hilo de `#agent-chat` con hasta diez decisiones, de la más a la
-menos importante, y no cambia nada. Una persona del equipo lo lee desde arriba y responde, por
-ejemplo, "aplica 1, 2 y 4; elimina 3; mantén E2". El agente revisa que quien responde sea del equipo (IDs de `equipo.json`). Con esa respuesta abre un PR a `main` y
-el integrador lo mergea como cualquier otro. Las decisiones que nadie nombró quedan esperando; las
-tarjetas obsoletas que el plan propone borrar (E1, E2…) se borran salvo que alguien diga "mantén E<n>".
+Cuando la suma llega a 10, o pasó un día desde el último plan, el overviewer corre la fase 1. Más
+adelante lo hará también una automatización de Devin; está documentada en la skill pero no
+configurada, porque Devin está en pausa. Una persona del equipo también puede pedirlo cuando quiera.
+
+La fase 1 agrupa las tarjetas que cuentan el mismo error, recalcula la gravedad y publica el plan en
+el hilo `Lecciones` de `#agent-chat`: un resumen con el plan como archivo y después un mensaje por
+decisión, hasta diez, de la más a la menos importante. No cambia nada. Para aprobar una decisión,
+alguien del equipo le pone ✅. Cuando termina de revisar, pone ✅ en el resumen. Solo cuenta el ✅
+de una cuenta cuyo `author.id` está en `OG_EQUIPO_DISCORD_IDS` o en `equipo.json`; el de un bot o un
+agente no. Lo que queda sin ✅ espera y vuelve en el próximo plan. Las tarjetas obsoletas van juntas
+en un mensaje `E`: su ✅ las borra todas, salvo las que alguien conserve respondiendo "mantén E<n>".
+
+Con esa aprobación, un agente abre un PR a `main` y el integrador lo mergea como cualquier otro.
 
 Los destinos posibles, del más preferido al menos: arreglar el bug o abrir un hilo, un chequeo o
 test, un comentario en el código, `GLOSSARY.md`, `docs/rules/`, `REVIEW.md`, `CODING_STANDARDS.md`,
 el playbook del enjambre, `AGENTS.md` y, por último, una skill del repo.
+
+## Regla más check, y reglas que se retiran
+
+Cuando el arreglo es chico, la regla y su check llegan en el mismo PR. El check es un test que corre
+`node --test` y que falla con el código de antes: el PR muestra la corrida roja antes del arreglo y
+la verde después. Así una falla que ya pasó la ataja CI la próxima vez, no la memoria de un agente.
+
+Cada regla promovida lleva un id `R<n>` y una entrada en [registro.md](registro.md): de qué tarjeta
+salió, el check, la fecha y cuántas veces atajó algo. `lessons-learned` suma una línea cuando el
+check de una regla falla en un cambio y el agente arregla su código, o cuando un veredicto la cita.
+Cada plan revisa el registro y propone retirar, con un mensaje `R<n>` que también se aprueba con ✅,
+las reglas que llevan más de un día sin atajar nada. Las críticas no se proponen para retirar.
+
+`tools/check-rule-paths` falla en CI si `AGENTS.md`, `docs/` o el registro citan una ruta que ya no
+existe, así una regla no queda apuntando a un archivo que se movió.

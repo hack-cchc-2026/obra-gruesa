@@ -80,6 +80,11 @@ Lessons:
   the next `Fix first` round; while a review is pending or after a `Ship` or `Hold`, report the card
   text instead and the orchestrator posts it in the thread.
 - Cards in `docs/lessons/` are unreviewed. Never apply them as rules.
+- A promoted rule ends with its id `(R<n>)` and has an entry in `docs/lessons/registro.md`. When its
+  check goes red on your change and you fix your code, or a verdict cites it, `lessons-learned`
+  records the catch there; rules that never catch anything are proposed for retirement. The
+  overviewer runs `lessons-to-config` on its own (see the playbook, section 4), and a teammate
+  approves each decision with ✅.
 - Rule files are `AGENTS.md`, `CODING_STANDARDS.md`, `REVIEW.md`, `GLOSSARY.md`, `docs/rules/` and
   `docs/agents/`. Add or change a rule in them only when a human asks; the skill `lessons-to-config`
   promotes lessons after a human of the team approves them. Keeping a fact current (a command, a

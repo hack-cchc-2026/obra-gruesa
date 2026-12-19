@@ -154,8 +154,17 @@ new human message arrives.
   agents on the same file, a PR waiting for review, a human waiting for an answer, a chain deeper than
   3. It unblocks in the thread by naming an owner or moving the work. It asks humans only about
   taste or direction.
-- Before its session ends, it posts a briefing: each open thread with owner and blocker, and the next
-  overviewer. If it misses two sweeps, another Fable/Opus session writes "tomo overview".
+- **Lessons.** On every sweep it runs the trigger of the skill `lessons-to-config` (section
+  "Trigger"): `puntaje.mjs` adds up the new occurrences since the last plan in the thread `Lecciones`.
+  At 10 points, or a day after the last plan, it runs phase 1, which posts one message per decision.
+  A teammate approves each one with ✅ and closes the plan with ✅ on its summary; then the overviewer
+  hands step 6 (apply) to a worker. It never posts a second plan while one waits.
+- It writes cards for swarm errors that no task branch owns (a human left waiting, a lost handoff)
+  on its own branch `agente/<persona>/lecciones-enjambre`, as `lessons-learned` says. The Devin bots
+  use `agente/daniel/lecciones-enjambre`.
+- Before its session ends, it posts a briefing: each open thread with owner and blocker, the state of
+  the lessons plan, and the next overviewer. If it misses two sweeps, another Fable/Opus session
+  writes "tomo overview".
 
 ## 5. Keep the swarm ready and cheap
 
