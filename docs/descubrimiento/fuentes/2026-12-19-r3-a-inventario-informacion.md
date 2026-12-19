@@ -189,7 +189,7 @@ conseguir o sintetizar, (d) el mentor de hormigón lo pediría: "contrastar cont
 | 4 | **Libro de Obra / órdenes de cambio / RDI (17, 18, 16)** | La fuente formal del cambio y su fecha | Ingresa |
 | 5 | **Protocolos de calidad (19)** | "Frente listo" formal: moldaje, enfierradura, instalaciones recibidas | Ingresa |
 | 6 | **Guía de despacho y OC (11, 9)** | Qué llega, a qué hora; pedido vs entrega | Ingresa |
-| 7 | **Pedido de hormigón + ETA del camión (28, 44, 47)** | El evento crítico con deadline duro (vida ~2 h, según E1) | Ingresa/externo |
+| 7 | **Pedido de hormigón + ETA del camión (28, 44, 47)** | El traslado deja poco tiempo para descargar (E1) | Ingresa/externo |
 | 8 | **Audio/WhatsApp del grupo de obra (29, 34)** | El estado real y los cambios informales; el "no me avisaron" | Escucha |
 | 9 | **Foto del frente o recorrido (35, 37)** | Evidencia no declarada de que el frente está/no está listo (soporta el supuesto "la gente se equivoca, no miente") | Ve |
 | 10 | **Clima DMC + feriados (46, 49)** | Contexto barato que mueve la fecha (lluvia, puente) | Externo |

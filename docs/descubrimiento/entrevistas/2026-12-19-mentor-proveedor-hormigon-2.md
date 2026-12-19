@@ -1,10 +1,9 @@
 # Entrevista 2: mentor de un proveedor de hormigón, sesión de mentoría del 19 dic
 
-- **Fecha:** 2026-12-19, segundo día del Hack CChC 2026. Es la sesión de seguimiento que el mentor
-  anunció el 18 dic ("vuelvo mañana y espero verlos más enfocados").
+- **Fecha:** 2026-12-19, seguimiento de la entrevista del 18 de diciembre.
 - **Quién:** mentor sectorial, de un proveedor de hormigón. Ve la obra desde el
   despacho. Además participa el equipo.
-- **Registro:** audio de 29:52. El audio y la transcripción no están en el repo.
+- **Registro:** el audio y la transcripción no están en el repo.
   - Transcrito localmente con Whisper large-v3-turbo (mlx).
   - **Hablantes separados con pyannote speaker-diarization-3.1**, también local.
 - **Hablantes:**

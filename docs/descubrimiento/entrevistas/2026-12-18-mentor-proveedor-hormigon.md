@@ -1,11 +1,9 @@
-# Entrevista 1: mentor de un proveedor de hormigón y áridos
+# Entrevista 1 sobre despacho de hormigón premezclado
 
 - **Fecha:** 2026-12-18, durante el Hack CChC 2026.
-- **Quién:** mentor del Hack CChC 2026. Trabaja en un proveedor de hormigón, cemento y áridos. Él mismo
-  aclara que ve la obra **desde el despacho**, no desde dentro.
-- **Registro:** audio de 29:52, transcrito localmente con Whisper large-v3-turbo. El audio no está en
-  el repo. Las citas son aproximadas (hay ruido y varias voces). **[dudoso]** marca lo que el audio no
-  deja asegurar.
+- **Quién:** proveedor de hormigón premezclado. Su perspectiva es la del despacho.
+- **Registro:** audio transcrito localmente con Whisper large-v3-turbo. El audio queda fuera del repo.
+  Las respuestas se parafrasearon. **[dudoso]** señala pasajes que el ruido impide confirmar.
 - **Objetivo de la conversación:** entender el problema, no la solución.
 
 ## Antes: lo que el equipo traía
@@ -17,21 +15,21 @@ Dos entrevistas previas, a un ITO [dudoso: en el audio se oye "un hito"] y a una
 
 ## Lo que dijo (hechos y opiniones, con su minuto)
 
-| # | Tema | Lo que dijo | Tipo |
+| # | Tema | Resumen | Tipo |
 |---|---|---|---|
-| 1 | Hormigón que espera | El hormigón vive ~2 h desde la carga y el viaje toma ~1,5 h. Planifican **6 min por m³** de descarga (~1 h por camión); a veces la descarga demora 1,5-2 h porque el frente no está listo: sin bomba, con carretillas o capachos, "espera que estoy preparando" (02:51-03:47) | Hecho, desde su experiencia |
-| 2 | Bola de nieve | 50 m³ son ~7 camiones con frecuencia fija. Si uno se atrasa, se atrasan los siguientes y los otros ~300 clientes del día (03:51-04:18) | Hecho |
-| 3 | "Pizza caliente" | "Entrego una pizza caliente; si llega fría no me la pagan" (04:18) | Metáfora |
-| 4 | Avance inflado | "El atraso es plata", entonces las obras reportan más avance del real a la central; si aparece un problema, después no lo recuperan (05:57-06:12). "El problema es la mentira" (13:22) | Opinión fuerte; incentivo |
-| 5 | Pedidos a última hora | Los lunes nadie pide; al final de la semana todos piden a la vez (06:16-06:23) | Hecho |
-| 6 | Pedidos que se anulan | ~40 % de lo pedido se anula o no se concreta, porque las obras son optimistas sobre cuándo estarán listas (11:34-11:49) | **[dudoso]** |
-| 7 | Su sueño | Programar los despachos con el **programa** y el **avance real** de la obra, no con lo contratado. "Que yo no hable con nadie, no me llames: habla con mi computadora" (12:12-14:16). No lo ha visto funcionar | Deseo |
-| 8 | BIM y cambios | Cuando alguien mueve un pilar o una tubería "dos centímetros" y no avisa, la otra especialidad se encuentra con una pared (05:02-05:18). Para que BIM sirva: la obra trabaja en BIM, mete información correcta y cada especialidad usa la última versión (16:42-17:07). La adopción real es baja y gran parte de las obras trabaja en papel (07:31) | Hecho + opinión |
-| 9 | Cota que no cuadra | "El BIM dice 7,5", se ejecuta 7,5, "pero en verdad era 7,8" (23:21-23:38). Lo ejecutado no se contrasta con el modelo | Anécdota |
+| 1 | Descarga | Si el frente aún se prepara o falta una bomba, la descarga puede tardar más de lo previsto (02:51-03:47) | Experiencia de despacho |
+| 2 | Demoras en cadena | El atraso de un camión afecta los despachos siguientes, incluso a otras obras (03:51-04:18) | Experiencia de despacho |
+| 3 | Rechazo | El traslado consume gran parte del tiempo disponible para colocar el hormigón. La obra puede rechazar una carga que llega tarde. (04:18) | Riesgo |
+| 4 | Avance inflado | El costo del atraso puede incentivar que las obras informen más avance del real (05:57-06:12, 13:22) | Opinión |
+| 5 | Pedidos a última hora | Los pedidos tienden a concentrarse al final de la semana para cumplir los hitos de obra. (06:16-06:23) | Experiencia de despacho |
+| 6 | Anulaciones | Cuando la obra sobreestima su avance, puede anular una parte importante del volumen pedido. La proporción está por confirmar. (11:34-11:49) | **[dudoso]** |
+| 7 | Programación automática | El proveedor quisiera programar despachos según el avance real y aún no ha visto ese sistema en uso (12:12-14:16) | Deseo |
+| 8 | BIM y cambios | Mover elementos sin avisar afecta a otras especialidades (05:02-05:18). Muchas obras usan papel (07:31). Coordinarse con BIM exige datos correctos y una versión común actualizada (16:42-17:07) | Hecho y opinión |
+| 9 | Cota que no cuadra | Una medida en terreno difería de la prevista en el modelo (23:21-23:38) | Anécdota |
 | 10 | Al ojo y a la rápida | La prevencionista dijo que el hormigonado de muros se hace "al ojo"; moldajes con 10 cm de diferencia (21:57-22:36). Un trabajo de 3 días se exige en 1, sale mal y termina tomando 4 (24:14-24:19) | Hecho (de la entrevista anterior) |
 | 11 | Calor | Un maestro contradijo a la prevencionista y al ITO: a 40 °C a las 12 se trabaja igual, con gorro y bloqueador (25:08-25:25). La lluvia y el calor también dañan el hormigón (barro, agua agregada) (25:29-26:10) | Contradicción |
 | 12 | Ya hay competencia | Existen soluciones de cámaras que miden el avance (cuentan camiones, siguen la losa, ven qué sube la grúa); las constructoras grandes tienen pilotos (08:54-09:11, 20:08-20:42) | Hecho |
-| 13 | Qué pidió | "Que accione", no que solo informe (17:51-18:03). "No abarquen mucho; algo implementable" (28:18-28:32). El dolor de fondo es la productividad: falta mano de obra (27:24-27:52) | Consejo |
+| 13 | Consejo | Elegir una acción concreta del agente (17:51-18:03) y un alcance viable (28:18-28:32). La falta de mano de obra afecta la productividad (27:24-27:52) | Consejo |
 
 ## Lectura rápida
 
@@ -39,7 +37,7 @@ Casi todo apunta a lo mismo: **nadie conoce el avance real de un frente en el mo
 Lo nuevo frente a los informes de la industria:
 1. **El sesgo es incentivado.** El avance se infla a propósito; un sistema que depende de que alguien
    lo declare hereda el sesgo.
-2. **El hormigón es el caso más agudo:** perecible (~2 h), con costo inmediato y medible, en la
+2. **El hormigón es el caso más agudo:** perecible, con costo inmediato y medible, en la
    frontera entre dos empresas.
 3. **Lo que el proveedor necesita es corto:** "¿el frente está listo para recibir?" con horas de
    anticipación, no el avance semanal.

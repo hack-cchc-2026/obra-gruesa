@@ -56,7 +56,7 @@ Este enunciado no es nuevo. **Une casi todo lo que veníamos viendo bajo una sol
 | Pilar o tubería corrida 2 cm | Especialidad estructural | Especialidad sanitaria ("aguas") | Choque y retrabajo ("te encuentras con una pared") | Mentor de hormigón, 18 y 19 dic [O] |
 | Reja perimetral botada | Cuadrilla o jefe de obra | Guardia nocturno | Robo, "millones" | Prevencionista, vía equipo [O, segunda mano] |
 | Frente que no está listo | Terreno | Oficina ("en la oficina piensan que está listo y no está") | Plan semanal que se cae, trabajo apurado | ITO y prevencionista (E0) [O] |
-| Hormigón a un frente no listo | Obra (frente atrasado) | Proveedor (despacha igual) | Camión parado 1,5-2 h, hormigón rechazado, bola de nieve | Mentor de hormigón, 18 dic [O] |
+| Hormigón a un frente no listo | Obra (frente atrasado) | Proveedor (despacha igual) | Camión parado, hormigón rechazado, bola de nieve | Mentor de hormigón, 18 dic [O] |
 | Subcontrato que llega a un frente no listo, o que no llega | Obra o subcontrato | La contraparte | 55% de los incumplimientos en altura con responsable subcontrato; "frente no listo", 1ª causa en terminaciones | Lagos y Alarcón 2021; Sabbatino 2011 [V] |
 | Instrucciones en fotos o WhatsApp | Quien dio la orden | Quien la ejecuta | Error de ejecución | Lista de Min Soo (L4) [R] |
 

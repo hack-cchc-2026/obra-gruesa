@@ -1,6 +1,6 @@
 # Rumbo del equipo
 
-Actualizado 2026-12-19 15:34 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
+Actualizado 2026-12-19 17:38 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
 
 Solo las **decisiones vigentes** orientan el producto: alguien del equipo las confirmó con ✅ en
 #reuniones. Las propuestas, ideas, preguntas y aprendizajes son contexto, no órdenes.
@@ -52,9 +52,9 @@ Solo las **decisiones vigentes** orientan el producto: alguien del equipo las co
 - (opinión) La adopción de BIM en obra es baja y lenta, y solo sirve si todas las especialidades trabajan en la última versión con inputs de calidad. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 - Ya existen soluciones de avance real: cámaras en la grúa, checklists y tablets en empresas grandes, y sensores de madurez en el hormigón. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 - (opinión) El avance reportado no es confiable porque los pagos están atados a hitos semanales y el atraso cuesta plata, así que se infla. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
-- (opinión) Las obras concentran los pedidos de hormigón al final del hito: nadie pide el lunes y todos piden el viernes. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
-- Al proveedor le anulan cerca del 40 % del volumen (~20 % diario) porque la obra es optimista con su avance, y anular no le cuesta nada a la obra. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
-- El proveedor planifica 6 minutos por m³ de descarga (~1 h por camión), pero en obra a veces toma 1,5 a 2 horas y el atraso se acumula en las entregas siguientes. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
+- (opinión) Los pedidos tienden a concentrarse al final de la semana para cumplir los hitos de obra. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
+- Cuando la obra sobreestima su avance, puede anular una parte importante del volumen pedido. La proporción está por confirmar. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
+- Si el frente no está listo, la descarga tarda más de lo previsto y se atrasan las entregas siguientes. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 
 ## Cerrado (descartado, reemplazado o respondido)
 

@@ -8,8 +8,7 @@ Fecha: 19 dic 2026 (sábado del Hack). Objetivo: entender **el problema**, no el
   Síntesis en `2026-12-18-dolores-track-2.md`.
 - **E0:** entrevistas a un ITO (dudoso en el audio) y a una prevencionista, más un maestro citado. Se
   conocen solo por lo que se contó en E1 y en la mentoría; sus notas no están en el repo.
-- **E1:** mentoría y entrevista al mentor de un proveedor de hormigón, 18 dic, 29:52 de
-  audio. Ve la obra desde el despacho.
+- **E1:** entrevista del 18 de diciembre a un proveedor de hormigón premezclado desde la perspectiva del despacho.
   - En este repo: `../entrevistas/2026-12-18-mentor-proveedor-hormigon.md` y
     `docs/meetings/2026-12-18-mentoria-proveedor-hormigon.md`.
 - **L:** los 13 problemas de Min Soo en `#general`, con fuentes de foros.
@@ -42,12 +41,11 @@ Todas las fuentes, desde lugares distintos, describen lo mismo: **el estado real
 a tiempo a quien tiene que decidir, y hay incentivos para que no llegue.**
 
 - **La oficina:** "en la oficina piensan que está listo y no está" (E0).
-- **El proveedor:** pide según lo contratado y el programa, no según el frente. "No me llames, habla
-  con mi computadora" (E1).
+- **El proveedor:** propone ajustar los despachos al avance real del frente (E1).
 - **El plan semanal:** se compromete con restricciones sin liberar. Solo 50-71% se liberan a tiempo
   en Chile (Sabbatino 2011) [V], y una restricción tarda ~16 días en liberarse (69 obras de Chile y
   Colombia) [R].
-- **El incentivo:** "el atraso es plata", así que el avance declarado se infla. Los pagos van
+- **El incentivo:** el costo de atrasarse puede llevar a inflar el avance declarado. Los pagos van
   atados a hitos (E1) [O, opinión fuerte].
 - **El contexto:**
   - El sector no mejora. Las obras en altura se desvían 15,9% en plazo, igual que en 2020 (IPLC
@@ -84,12 +82,12 @@ restricciones, prerrequisitos y subcontratos, y une los dolores L1, L2 y L13.
 
 **P2. El material perecible llega a un frente que no está listo: el hormigón.** Es el caso más
 agudo de P1, en la frontera entre dos empresas. Une L7 y L8.
-- **Quién lo sufre:** el proveedor (camión parado, hormigón rechazado, efecto bola de nieve sobre
-  ~300 clientes del día) y la obra (cuadrilla esperando, junta fría).
+- **Quién lo sufre:** el proveedor (esperas, rechazos y retrasos en otras entregas)
+  y la obra (cuadrilla esperando, junta fría).
 - **Evidencia [O] (E1):**
-  - El hormigón vive ~2 h, de las cuales ~1,5 h son viaje.
-  - Se planifican 6 min por m³ de descarga, pero en obra toma 1,5-2 h por camión.
-  - Se anula ~40% del volumen [dudoso en el audio], porque anular no le cuesta nada a la obra.
+  - El traslado consume gran parte del tiempo disponible para colocar el hormigón. La obra puede rechazar una carga que llega tarde.
+  - Si el frente no está listo, la descarga tarda más de lo previsto y se atrasan las entregas siguientes.
+  - Cuando la obra sobreestima su avance, puede anular una parte importante del volumen pedido. La proporción está por confirmar. [dudoso en el audio]
 - **Evidencia [R]:** no hay cifra chilena independiente de juntas frías ni de espera de camiones.
 - **Alternativa actual:** teléfono y WhatsApp entre la obra y la planta, más la app del proveedor.
   Quién pide varía: el trabajador, el administrador o el bodeguero. No hay un rol estándar.
@@ -100,7 +98,7 @@ agudo de P1, en la frontera entre dos empresas. Une L7 y L8.
 - **Quién lo sufre:** la oficina central y la oficina técnica (deciden sobre datos inflados), el
   mandante (estado de pago) y el proveedor (programa a ciegas).
 - **Evidencia:**
-  - E1: "el problema es la mentira" [O, opinión].
+  - E1 advierte que los incentivos pueden sesgar el avance declarado [O, opinión].
   - CNP: los indicadores de obra no se miden y los datos están dispersos [V].
   - Los reportes diarios se escriben de memoria (L5, Fieldwire) [R, no verificado].
 - **Alternativa actual:** recorrido del jefe de obra, reporte diario, fotos y WhatsApp. Las
@@ -113,8 +111,8 @@ agudo de P1, en la frontera entre dos empresas. Une L7 y L8.
 y L4.
 - **Evidencia:**
   - Es el dolor **más repetido en las entrevistas** (E0).
-  - El mentor de hormigón: alguien mueve un pilar "dos centímetros" y la otra especialidad se encuentra con una
-    pared; el BIM dice 7,5, pero era 7,8 (E1) [O].
+  - Si una especialidad mueve un pilar sin avisar, las demás pueden trabajar con medidas
+    del BIM que ya no coinciden con el terreno (E1) [O].
   - El 48-52% del retrabajo se atribuye a malos datos y mala comunicación (FMI-PlanGrid 2018,
     encuesta de proveedor) [R].
   - BIM en Chile: uso ocasional y básico, con regiones rezagadas (Loyola y López 2018; CDT 2024) [R].
@@ -151,7 +149,7 @@ y L4.
 
 1. **Incentivos:**
    - Los pagos por hito empujan a inflar el avance.
-   - Para la obra, anular un pedido es gratis.
+   - La obra puede anular pedidos y alterar la programación del proveedor.
    - Con BIM, el costo lo pone quien modela y el beneficio va al dueño (NIST 2004).
 2. **Escasez de mano de obra y baja productividad:** 65% de las empresas no llena sus vacantes, y la
    productividad es 0,24 vs 0,37 m²/persona-día (CNP 2020).
@@ -171,7 +169,7 @@ y L4.
 | **Registro de planificación** (Last Planner) | IMPERA (PUC), Ipsum/ProPlanner, Touchplan, Outbuild | Registra los compromisos semanales, el PPC y las causas | **Registra después**, con ingreso manual que depende de la disciplina del equipo. Ritmo semanal, más lento que la decisión. Nadie persigue la restricción hasta liberarla. Si cargar datos pesa, la obra vuelve a Excel |
 | **Captura de avance real** | Buildots, OpenSpace, Doxel, Spybee, ObraLink, Construct IN, cámaras en grúa | Mide el avance con cámaras 360, drones o sensores | Necesita BIM y cámaras 360, y meses de implementación (Buildots: 3-4 meses, según el feedback de una persona externa que consultó Min Soo). Apunta a empresas grandes, con precio cerrado y métricas del propio proveedor. **Informa (dashboard), no acciona**: la crítica central del mentor. El espacio está saturado |
 | **Compras y bodega (ERP)** | iConstruye, Prevision/Sienge, INQSOL | Órdenes de compra, stock y activos | Registra el faltante **después**, con un humano en el medio. No mira el estado real del frente |
-| **Logística desde el proveedor** | Temis, Fraguando Lab, apps de despacho | Optimiza la producción y los camiones desde la planta | **Ciega al frente.** La obra anula gratis, así que el proveedor no puede planificar. El sueño del mentor de hormigón no existe todavía |
+| **Logística desde el proveedor** | Temis, Fraguando Lab, apps de despacho | Optimiza la producción y los camiones desde la planta | **Ciega al frente.** Sin datos de avance real, el proveedor no puede anticipar las anulaciones |
 | **Asistentes y agentes de IA** | Procore Agents, Trunk Tools, Autodesk, el WhatsApp de Prevision, Vobi, Brody (Buildalytic) | Redactan, analizan y consultan | **Proponen y una persona aprueba.** El WhatsApp de Prevision solo consulta. Brody actúa solo dentro de reglas, pero para el reporte diario en EE. UU. **Ninguno define un dueño con rol de obra**, que es la pregunta 1 de las bases. Spybee promete autonomía sin documentarla |
 | **BIM** | Planbim, Estándar BIM | Coordinación 3D y detección de interferencias | Adopción baja y lenta; el as-built no se actualiza. Solo sirve si todas las especialidades usan la última versión (E1). Incentivos desalineados |
 | **Hackathons y concursos** | Hack CChC 2025, Reto Construye Academia (Obra Scan 360) | Digitalizan documentos de prevención; foto o dron para materiales | Ninguno es un agente con dueño. Los dolores P1, P4 y P6 no tienen proyecto publicado |
@@ -205,7 +203,7 @@ y L4.
    - Es **la misma pregunta** para el camión de hormigón (P2) y para la cuadrilla del subcontrato
      (P1).
    - Responde a la causa "frente no listo" (13% en el subcontrato y la primera en terminaciones) y a
-     las 1,5-2 h de espera del camión.
+     el tiempo de espera del camión.
    - Hoy se responde por teléfono, a última hora y con optimismo.
 3. **Captar el estado sin que nadie lo declare, barato y sin BIM.**
    - Resiste el incentivo a inflar.

@@ -71,7 +71,7 @@ Formato: **Disparador** · **Cruza** · **Acción sola / con aprobación** · **
 - **Dueño:** jefe de terreno o jefe de calidad, con una persona nombrada como "quien pide" (hoy no está estandarizado [O]).
 - **Valor:** costo (camión parado, hormigón rechazado, junta fría), calidad, relación con proveedor.
 - **Métrica:** **minutos de espera del camión en obra**, **m³ rechazados**, **% de volumen anulado** (y anulado con <24 h), **horas de cuadrilla esperando**, nº de juntas frías.
-- **Baseline:** ciclo completo de entrega ~**120 min por carga** (estudio NRMCA/MIT CSHub, 2024) [S]; hormigón vive ~2 h, ~1,5 h de viaje; planificado 6 min/m³ pero en obra toma 1,5-2 h por camión; se anula ~40% del volumen [O, E1, **dudoso en audio**]. Intervalo óptimo entre camiones en un caso de Singapur: 11 min [S]. Hong Kong, 118 hormigonados de 69 m³: espera significativa de cuadrilla y camión, % no recuperado [S]. **No hay cifra chilena independiente** [V, hueco].
+- **Baseline:** ciclo completo de entrega ~**120 min por carga** (estudio NRMCA/MIT CSHub, 2024) [S]. El proveedor describe esperas y anulaciones cuya magnitud falta confirmar [O, E1, **dudoso en audio**]. Intervalo óptimo entre camiones en un caso de Singapur: 11 min [S]. Hong Kong, 118 hormigonados de 69 m³: espera significativa de cuadrilla y camión, % no recuperado [S]. **No hay cifra chilena independiente** [V, hueco].
 - **Evidencia de que paga:** recolección automática de datos de entrega redujo la espera de camiones en 57% (simulación; Corea) [S, simulación]. Zayed et al. 2005 (*Construction Management and Economics* 23(8)) sobre demoras planta-camión [NV contenido]. Cases 2015 (UPV): el hormigón premezclado fuera de horario obliga a reprogramar y la bomba compartida amplifica el atraso [V, una obra].
 - **Demo:** muy visual. Un camión que "sale" de la planta con el frente en rojo vs en verde. Requiere supuestos: el proveedor no participa en 48 h, se simula la API.
 - **Riesgo:** el supuesto "la espera la causa la obra y no la planta" sigue sin validar (S1).
@@ -145,7 +145,7 @@ Formato: **Disparador** · **Cruza** · **Acción sola / con aprobación** · **
 - **Dueño:** administrador de obra / control de gestión (aprobador del EP).
 - **Valor:** costo (no pagar de más), caja (pagar a tiempo lo correcto, evitar disputas).
 - **Métrica:** **% de diferencia entre avance declarado y observado**; días del ciclo del EP (recepción → aprobación → pago); nº de disputas y retenciones; horas de revisión.
-- **Baseline:** plazo promedio de pago en Chile **44 días** (14 sobre el límite legal) [S, prensa DF, sin verificar fuente]; 47% de las empresas con problemas de pago en >10% de las facturas [S, prensa]; demoras del Minvu hasta 60 días reconocidas por la CChC [S, prensa]. Tesis USM sobre GG como % del costo directo [Buscador, `r2-desviacion-plazo-costo.md`]. **No hay baseline de sobrepago por avance inflado** [hueco]. E1: "el problema es la mentira" [O, opinión]; luego el mentor de hormigón aceptó asumir que la gente se equivoca, no que miente [O].
+- **Baseline:** plazo promedio de pago en Chile **44 días** (14 sobre el límite legal) [S, prensa DF, sin verificar fuente]; 47% de las empresas con problemas de pago en >10% de las facturas [S, prensa]; demoras del Minvu hasta 60 días reconocidas por la CChC [S, prensa]. Tesis USM sobre GG como % del costo directo [Buscador, `r2-desviacion-plazo-costo.md`]. **No hay baseline de sobrepago por avance inflado** [hueco]. E1 señala incentivos para inflar el avance [O, opinión]; luego el mentor de hormigón aceptó asumir que la gente se equivoca, no que miente [O].
 - **Evidencia de que paga:** indirecta. Hay evidencia de que la morosidad mata empresas (quiebras de contratistas atribuidas a atraso de EP, 2022 y 2026 [S, prensa]), no de que conciliar reduzca el sobrepago.
 - **Demo:** factible con datos simulados; **el riesgo político** (quién lo instala si expone al jefe de obra, P3) es alto. Marcar como **cruce con Track 3**: no entra al alcance del Track 2.
 
@@ -169,7 +169,7 @@ Formato: **Disparador** · **Cruza** · **Acción sola / con aprobación** · **
 - **Dueño:** oficina técnica.
 - **Valor:** retrabajo, calidad.
 - **Métrica:** % de fotos de plano con versión vigente; nº de partidas ejecutadas con versión obsoleta; **horas/m³ de retrabajo por plano**.
-- **Baseline:** hasta **70%** del retrabajo es inducido por el diseño (Autodesk citando quality.org) [V-ind]; casi 80% del costo de desvíos relacionado con diseño (metaestudio citado por Autodesk) [V-ind]; **hasta 20%** del costo del proyecto por planos obsoletos (Trimble, proveedor) [V-ind, probable exageración]; el mentor de hormigón: BIM dice 7,5, era 7,8 [O]. **Sin cifra chilena**.
+- **Baseline:** hasta **70%** del retrabajo es inducido por el diseño (Autodesk citando quality.org) [V-ind]; casi 80% del costo de desvíos relacionado con diseño (metaestudio citado por Autodesk) [V-ind]; **hasta 20%** del costo del proyecto por planos obsoletos (Trimble, proveedor) [V-ind, probable exageración]; E1 describe una diferencia entre la cota del BIM y la medida en obra [O]. **Sin cifra chilena**.
 - **Evidencia de que paga:** retrabajo como en A4; la parte "plano obsoleto" no se aísla.
 - **Demo:** factible con OCR del rótulo; es un caso complementario de A4.
 
@@ -304,7 +304,7 @@ y que el efecto en una obra real no está medido (evita la crítica de "es un tr
 | **Días entre identificación y liberación** | ~16 (Lagos y Alarcón 2021a) | mediana del replay | fecha de liberación - fecha de identificación |
 | **% de partidas del día confirmadas el día anterior** | 0% (hoy se supone) | % del replay | confirmaciones ≥12 h antes |
 | **Tiempo entre el cambio de plano y el acuse del último afectado** (A4) | horas/días (medido a mano en el replay sin agente) | minutos | timestamp emisión → último acuse |
-| **Minutos de espera del camión / m³ anulados** (A3, opcional) | ~120 min de ciclo con 40% de anulación [O, E1] | espera simulada | simulador de despacho |
+| **Minutos de espera del camión / m³ anulados** (A3, opcional) | Esperas y anulaciones por cuantificar [O, E1] | espera simulada | simulador de despacho |
 
 **Guion de 3 minutos**
 1. **Lunes, sin agente:** se muestra el tablero de la reunión semanal con 12 restricciones "en rojo", 5 sin responsable.
