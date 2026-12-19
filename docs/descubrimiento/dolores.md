@@ -67,7 +67,8 @@ supuesto más riesgoso.
   y el atraso se acumula sobre los camiones siguientes.
 - **Alternativa actual:** llamadas y WhatsApp entre la obra y la planta; el app del proveedor muestra
   horarios.
-- **Evidencia:** según E1, una descarga tardía retrasa otras entregas.
+- **Evidencia:** según E1, una descarga tardía retrasa otras entregas. Anular un pedido
+  no tiene costo para la obra, pero el proveedor debe reprogramar los despachos.
   E0 reporta demoras desde la obra ("el cemento no llegaba"). Sin cifras de la industria en I.
 - **Supuesto más riesgoso:** que el atraso **lo cause la obra** con frecuencia y no la planta o el
   tráfico. Hoy solo tenemos la versión del proveedor.

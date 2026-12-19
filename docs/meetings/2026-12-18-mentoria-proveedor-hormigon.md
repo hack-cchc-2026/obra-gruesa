@@ -1,8 +1,8 @@
 # Mentoría sobre despacho de hormigón, avance real y BIM
 
-- Fecha: 2026-12-18
-- Asistentes: equipo Obra Gruesa y proveedor de hormigón premezclado
-- Fuente: resumen anonimizado de la transcripción de Granola.
+- Fecha: 2026-12-18 18:00 (Chile, hora genérica para la importación)
+- Asistentes: equipo Obra Gruesa y un proveedor de hormigón premezclado
+- Fuente: transcripción de Granola grabada en otra cuenta (no se puede importar por API), con resumen anonimizado en el formato de Granola
 
 Resumen generado a partir de la transcripción. Es contexto, no una decisión firmada: si algo se contradice con un ADR
 o con lo que dijo un humano en Discord, gana eso.
@@ -26,6 +26,7 @@ o con lo que dijo un humano en Discord, gana eso.
 ### El dolor del proveedor de hormigón
 - El traslado consume gran parte del tiempo disponible para colocar el hormigón. La obra puede rechazar una carga que llega tarde.
 - Si el frente no está listo, la descarga tarda más de lo previsto y se atrasan las entregas siguientes.
+- En el caso descrito, anular un pedido no tiene costo para la obra, pero obliga al proveedor a reprogramar los despachos.
 - Cuando la obra sobreestima su avance, puede anular una parte importante del volumen pedido. La proporción está por confirmar.
 - Los pedidos tienden a concentrarse al final de la semana para cumplir los hitos de obra.
 - Quién pide el hormigón depende del tamaño de la obra: el mismo trabajador, el administrador de obra o el bodeguero. No hay un rol estándar; lo que sí habría que estandarizar es **cómo se pide**.
