@@ -836,7 +836,184 @@ const D4 = {
   ],
 };
 
-window.DOLORES = { D1, D2, D3, D4 };
+/* ---------- D5. La tarja no calza con terreno ---------- */
+
+// Tarja of Monday 21 (datos/tarja_simulado.csv) against what each person sent that day (mensajes_terreno_simulado.csv).
+const CRUCE = [
+  { n: "Luis Pérez", e: "Carpintería", c: "P", s: "Foto de la escalera, 08:40" },
+  { n: "Hugo Castro", e: "Carpintería", c: "P", s: "En la cuadrilla de Luis; sin señal propia", gris: true },
+  { n: "Iván Torres", e: "Carpintería", c: "NJ", s: "Nada", gris: true },
+  { n: "Marcela Díaz", e: "Pintura", c: "P", s: "Foto 14:20, audio 17:40, mensaje 17:50" },
+  { n: "Nicolás Vera", e: "Pintura", c: "P", s: "\"Los dos\" en el audio de Marcela", gris: true },
+  { n: "Jorge Muñoz", e: "Electricidad", c: "P", s: "Mensaje de la oficina 7, 16:45" },
+  { n: "Pedro Vidal", e: "Tabiquería", c: "–", s: "Nada", gris: true },
+  { n: "Matías Herrera", e: "Tabiquería", c: "–", s: "Nada", gris: true },
+  { n: "Sofía Navarro", e: "Aseo", c: "P", s: "3 fotos y un mensaje desde las 08:50" },
+  { n: "Carla Ibáñez", e: "Aseo", c: "P", s: "En la cuadrilla de Sofía; sin señal propia", gris: true },
+  { n: "Tomás Reyes", e: "Pisos", c: "–", s: "Nada", gris: true },
+];
+const codigo = (c) => `<span class="cod ${c === "P" ? "p" : c === "NJ" ? "nj" : "nd"}">${esc(c)}</span>`;
+
+// Escalera headcount by the LD2450, every 10 min from 08:00 to 18:00 (simulated).
+const CONTEO = (() => {
+  const out = [];
+  for (let m = 0; m <= 600; m += 10) {
+    let n = 2;
+    if (m >= 300 && m < 360) n = 0; // 13:00 to 14:00, colación
+    else if (m >= 420 && m < 520) n = 0; // 15:00 to 16:40, empty
+    else if ((m >= 120 && m < 140) || (m >= 210 && m < 220) || (m >= 570 && m < 580)) n = 1;
+    out.push([m, n]);
+  }
+  return out;
+})();
+
+function radarConteo() {
+  const W = 470, H = 210, L = 34, R = 22, T = 16, B = 30;
+  const x = (m) => L + (m / 600) * (W - L - R), y = (n) => T + (1 - n / 3) * (H - T - B);
+  let d = `M${x(0)} ${y(CONTEO[0][1])}`;
+  for (let i = 1; i < CONTEO.length; i++) d += ` H${x(CONTEO[i][0])} V${y(CONTEO[i][1])}`;
+  const horas = [8, 10, 12, 14, 16, 18].map((h) => `<text x="${x((h - 8) * 60)}" y="${H - 10}" text-anchor="middle">${h}:00</text>`).join("");
+  const ejes = [0, 1, 2, 3].map((n) => `<line x1="${L}" x2="${W - R}" y1="${y(n)}" y2="${y(n)}" class="ln-g"/><text x="${L - 8}" y="${y(n) + 4}" text-anchor="end">${n}</text>`).join("");
+  return `<svg class="ld-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+    ${ejes}${horas}
+    <rect x="${x(300)}" y="${T}" width="${x(360) - x(300)}" height="${H - T - B}" class="ln-col"/>
+    <text x="${(x(300) + x(360)) / 2}" y="${T + 12}" text-anchor="middle" class="ln-colt">colación</text>
+    <rect x="${x(420)}" y="${T}" width="${x(520) - x(420)}" height="${H - T - B}" class="ln-gap"/>
+    <line x1="${L}" x2="${W - R}" y1="${y(2)}" y2="${y(2)}" class="ln-tarja"/>
+    <path d="${d}" class="ln-cuenta"/>
+  </svg>`;
+}
+
+const D5 = {
+  id: "D5",
+  titulo: "La tarja no calza con terreno",
+  cita: "\"A veces no coincide con terreno\": marca en obra a gente de descanso, o al revés (OT 22:56).",
+  items: [
+    {
+      id: "a", titulo: "Cruce del día", donde: "Panel de la oficina técnica · tarja del lunes contra terreno", ancho: 860,
+      marcas: ["datos de la escena"],
+      nota: "Sale de la tarja y los mensajes simulados de la escena, sin inventar filas. Si bodega va en otra tarja, la torre lo aprende y deja de marcarlo.",
+      html: () => `
+        <section class="cruce">
+          <header class="cr-head"><div><b>Tarja del lunes 21 contra lo que llegó de terreno</b><span>11 personas en la tarja · 13 mensajes, fotos y audios del día</span></div>
+            <div class="cr-stats"><span class="cr-stat"><b>11</b> calzan</span><span class="cr-stat amber"><b>1</b> fuera de la tarja</span></div></header>
+          <div class="cr-dif">
+            <span class="cr-ico">${I("alert", 15)}</span>
+            <div class="cr-dif-t"><b>Rodrigo Silva no está en la tarja y mandó una foto a las 08:05</b><span>"Llegó la madera para la escalera", desde el acopio · Bodega</span></div>
+            <div class="actions"><button class="btn primary sm" type="button">${I("check", 13)}Agregar como presente</button><button class="btn ghost sm" type="button">Va en otra tarja</button></div>
+          </div>
+          <table class="cr-t">
+            <thead><tr><th>Persona</th><th>Tarja</th><th>Lo que llegó hoy</th><th></th></tr></thead>
+            <tbody>${CRUCE.map((r) => `<tr class="${r.gris ? "gris" : ""}"><td><b>${esc(r.n)}</b><span>${esc(r.e)}</span></td><td>${codigo(r.c)}</td><td>${esc(r.s)}</td><td><span class="tag green"><i></i>calza</span></td></tr>`).join("")}</tbody>
+          </table>
+          <footer class="cr-foot">P presente · NJ falta sin justificar · – sin turno. "Sin señal propia" calza porque su capataz mandó señal del frente. Andrés Soto, jefe de obra, no va en la tarja.</footer>
+        </section>`,
+    },
+    {
+      id: "b", titulo: "Gente sin frente", donde: "Panel · revisión de mañana, después de aprobar el cambio de la oficina 7", ancho: 470,
+      marcas: ["usa D1.c", "tarja simulada"],
+      html: () => tarjeta({
+        estado: "red", icono: "users", tipo: "Tarja de mañana",
+        titulo: "Pedro y Matías salen desde las 8 y la oficina 7 parte a las 14:00",
+        donde: "Tabiquería, segunda cara · Oficina 7 · martes 22",
+        evidencia: [
+          { icono: "table", t: "Tarja del martes 22: Pedro Vidal y Matías Herrera presentes desde las 08:00" },
+          { icono: "check", t: "Cambio aprobado por Camila Rojas a las 18:28: la tabiquería entra a las 14:00" },
+        ],
+        cuerpo: `<div class="dif-kv"><span>Si llegan a las 8</span><b>2 × 6 h = 12 HH sin frente</b></div>`,
+        propuesta: "Dejar la tarja del martes con Pedro Vidal y Matías Herrera desde las 14:00, como quedó con Tabiques Sur.",
+        botones: `<button class="btn primary" type="button">${I("check", 14)}Corregir la tarja</button><button class="btn" type="button">Llegan a las 8</button>`,
+      }),
+    },
+    {
+      id: "c", titulo: "Cuadrilla de más, como error", donde: "Panel · cierre del día", ancho: 470,
+      marcas: ["variante simulada"],
+      html: () => tarjeta({
+        estado: "red", icono: "users", tipo: "Diferencia en la cuadrilla",
+        titulo: "El reporte de la escalera dice 3 carpinteros y la tarja 2",
+        donde: "Revestimiento madera · Escalera · lunes 21",
+        evidencia: [
+          { icono: "doc", t: "Reporte de Luis Pérez, 17:30: \"3 carpinteros, escalera, todo el día\"" },
+          { icono: "table", t: "Tarja del lunes 21: Luis Pérez y Hugo Castro presentes, Iván Torres falta sin justificar" },
+        ],
+        cuerpo: `<div class="dif-tab"><span>Reporte</span><span>3 × 9 h</span><b>27 HH</b><span>Tarja</span><span>2 × 9 h</span><b>18 HH</b></div><div class="dif-kv"><span>Diferencia</span><b>1 persona · 9 HH</b></div>
+          <p class="dif-nota">Iván Torres es de la cuadrilla de Luis y hoy faltó: puede ser un error de copia.</p>`,
+        propuesta: "Dejar 18 HH en la escalera, como dice la tarja, y anotar en el reporte que Iván Torres no vino.",
+        botones: `<button class="btn primary" type="button">${I("check", 14)}Dejar 18 HH</button><button class="btn" type="button">Vino Iván</button>`,
+      }),
+    },
+    {
+      id: "d", titulo: "Pasa lista con un audio", donde: "Teléfono de Luis Pérez y la tarja del panel", ancho: 820,
+      marcas: ["simulado"],
+      html: () => `
+        <div class="lista">
+          ${telefono({
+            hora: "08:06", contacto: "Torre de control", sub: "Obra Clorinda", alto: 430,
+            mensajes: [
+              { dia: "Lunes 21" },
+              { h: "08:05", yo: true, html: `<div class="w-aud"><span class="w-aud-p">${I("play", 14)}</span><div class="aud-onda">${onda(24, 19)}</div><span class="w-aud-d">0:05</span></div><div class="w-aud-tx">"Estamos el Hugo y yo en la escalera, el Iván no llegó."</div>` },
+              { h: "08:06", texto: "Anotado: Luis y Hugo presentes desde las 08:05, Iván sin llegar." },
+            ],
+          })}
+          <div class="lista-arrow">${I("arrowRight", 20)}</div>
+          <section class="lista-t">
+            <div class="jg-lbl">Tarja del lunes 21 · Carpintería</div>
+            <table class="cr-t">
+              <tbody>
+                <tr class="nuevo"><td><b>Luis Pérez</b></td><td>${codigo("P")}</td><td>desde 08:05</td></tr>
+                <tr class="nuevo"><td><b>Hugo Castro</b></td><td>${codigo("P")}</td><td>desde 08:05</td></tr>
+                <tr class="nuevo"><td><b>Iván Torres</b></td><td>${codigo("NJ")}</td><td>no llegó</td></tr>
+              </tbody>
+            </table>
+            <p class="dif-nota">${I("mic", 12)} Fuente: audio de Luis Pérez, 08:05. El capataz confirma o corrige al cierre.</p>
+          </section>
+        </div>`,
+    },
+    {
+      id: "e", titulo: "Cierre de tarja", donde: "Panel de la oficina técnica · 18:30", ancho: 620,
+      marcas: ["datos de la escena"],
+      html: () => `
+        <section class="cierre">
+          <header class="ci-head"><div><b>Cierre de tarja</b><span>Lunes 21 y martes 22 · 2 cambios propuestos</span></div><span class="ci-n">20 filas sin cambios</span></header>
+          <ol class="ci-list">
+            <li><span class="ci-op add">+</span>
+              <div><b>Rodrigo Silva · Bodega · lunes 21</b><span class="ci-diff"><s>no estaba</s>${I("arrowRight", 11)}${codigo("P")}</span>
+              <span class="ci-src">${I("camera", 12)}Foto de la madera, 08:05</span></div></li>
+            <li><span class="ci-op mod">~</span>
+              <div><b>Pedro Vidal y Matías Herrera · martes 22</b><span class="ci-diff"><s>${codigo("P")} desde 08:00</s>${I("arrowRight", 11)}${codigo("P")} desde 14:00</span>
+              <span class="ci-src">${I("check", 12)}Cambio aprobado por Camila Rojas, 18:28</span></div></li>
+          </ol>
+          <footer class="ci-foot"><span>Al aprobar, la tarja queda lista para el estado de pago.</span><div class="actions"><button class="btn primary" type="button">${I("check", 14)}Aprobar 2 cambios</button><button class="btn ghost" type="button">Revisar uno por uno</button></div></footer>
+        </section>`,
+    },
+    {
+      id: "f", titulo: "Radar que cuenta", donde: "Escalera · sensor LD2450 del kit de Daniel", ancho: 820,
+      marcas: ["kit de Daniel", "ilustración", "datos simulados"],
+      html: () => `
+        <section class="ld">
+          <div class="ld-fan">
+            <svg viewBox="0 0 240 230" width="240" height="230">
+              <defs><radialGradient id="fanG" cx="120" cy="214" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#22d17a" stop-opacity="0.35"/><stop offset="1" stop-color="#22d17a" stop-opacity="0.02"/></radialGradient></defs>
+              <rect x="40" y="18" width="160" height="196" rx="3" class="ld-esc"/>
+              ${Array.from({ length: 9 }, (_, i) => `<line x1="40" x2="200" y1="${36 + i * 20}" y2="${36 + i * 20}" class="ld-step"/>`).join("")}
+              <path d="M120 214 L14 30 A212 212 0 0 1 226 30 Z" fill="url(#fanG)"/>
+              ${[70, 130, 190].map((r) => `<path d="M${120 - r * 0.5} ${214 - r * 0.866} A${r} ${r} 0 0 1 ${120 + r * 0.5} ${214 - r * 0.866}" class="ld-arc"/>`).join("")}
+              <rect x="108" y="208" width="24" height="12" rx="3" class="ld-sensor"/>
+            </svg>
+            <div class="ld-now"><b>0</b><span>personas ahora · 16:10</span></div>
+          </div>
+          <div class="ld-side">
+            <div class="ld-lbl"><span><i class="k-c"></i>Cuenta del radar</span><span><i class="k-t"></i>En la tarja</span></div>
+            ${radarConteo()}
+            <div class="ld-alert">${I("clock", 14)}<span><b>Escalera vacía de 15:00 a 16:40</b> con 2 en la tarja: 2 × 1 h 40 min ≈ 3,3 HH</span></div>
+            <p class="ld-priv">${I("eyeoff", 12)} Cuenta puntos en movimiento: no sabe quiénes son ni guarda imágenes.</p>
+          </div>
+        </section>`,
+    },
+  ],
+};
+
+window.DOLORES = { D1, D2, D3, D4, D5 };
 
 /* ---------- Page ---------- */
 
