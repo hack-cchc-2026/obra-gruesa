@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Radar de la obra · Torre de control</title>
+  <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="radar.css">
+  <!-- three.js r187, copied from https://cdn.jsdelivr.net/npm/three@0.187.0/build/ so the demo runs offline. -->
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body class="radar-page">
+  <section class="radar" id="radar">
+    <header class="rd-head">
+      <div class="rd-title">
+        <span class="rd-ico" id="rd-ico"></span>
+        <div><b>Radar de la obra</b><span id="rd-sub">Obra Clorinda · lunes 21 · 18:16</span></div>
+      </div>
+      <div class="rd-legend">
+        <span><i class="red"></i>Espera tu decisión</span>
+        <span><i class="amber"></i>El agente persigue</span>
+        <span><i class="green"></i>Frente listo</span>
+        <span><i class="none"></i>Sin partida mañana</span>
+      </div>
+    </header>
+    <div class="rd-stage" id="stage">
+      <canvas id="gl"></canvas>
+      <div class="rd-labels" id="labels"></div>
+      <div class="rd-floor-tags" id="floors"></div>
+      <div class="rd-toast" id="toast" hidden></div>
+      <div class="rd-foot">
+        <span class="sup">esquema del plano, no a escala</span>
+      </div>
+    </div>
+    <footer class="rd-steps" id="steps"></footer>
+  </section>
+  <script src="iconos.js"></script>
+  <script type="module" src="radar.js"></script>
+</body>
+</html>
