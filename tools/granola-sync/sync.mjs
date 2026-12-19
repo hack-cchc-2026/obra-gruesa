@@ -537,7 +537,8 @@ async function publishRumbo(r) {
 // ---------- One conversation, step by step ----------
 
 const state = { done: {}, pending: {}, failed: {} };
-const save = () => !DRY && writeFileSync(STATE, JSON.stringify(state, null, 2));
+// Only the pass that holds the lock writes state: a pass that lost it must not overwrite the new one.
+const save = () => !DRY && ownLock() && writeFileSync(STATE, JSON.stringify(state, null, 2));
 
 const textOf = (note, lines) => (lines.length ? lines.join("\n") : (note.summary_markdown || note.summary_text || "").trim());
 // Never the Granola title: it may name outsiders. Imports keep their own (already reviewed) title.
@@ -620,17 +621,19 @@ function lock() {
   }
 }
 
-const ownLock = () => {
+function ownLock() {
   try {
     return Number(readFileSync(LOCK, "utf8")) === process.pid;
   } catch {
     return false;
   }
-};
+}
 
 // Called before every long step so a live pass never looks dead.
+class LostLock extends Error {}
+
 function touchLock() {
-  if (!ownLock()) throw new Error("lost the lock to another pass; stopping");
+  if (!ownLock()) throw new LostLock("lost the lock to another pass; stopping");
   const now = new Date();
   utimesSync(LOCK, now, now);
 }
@@ -655,11 +658,12 @@ async function attempt(id, label, fn) {
       save();
     }
   } catch (e) {
+    if (e instanceof LostLock) throw e; // stop now, without touching the state the new holder owns
     const tries = (state.failed[id]?.tries ?? 0) + 1;
     const wait = Math.min(RETRY_FIRST_MIN * 2 ** (tries - 1), RETRY_MAX_H * 60) * 60_000;
     const f = (state.failed[id] = {
       tries,
-      first_at: state.failed[id]?.first_at ?? new Date().toISOString(),
+      first_at: state.failed[id]?.first_at ?? state.failed[id]?.at ?? new Date().toISOString(),
       next_at: new Date(Date.now() + wait).toISOString(),
       error: e.message,
     });
@@ -669,8 +673,18 @@ async function attempt(id, label, fn) {
 }
 
 // Gives up on a note: its decisions that never got a message to vote on become "sin publicar".
-function abandon(id, why) {
+function abandon(id, why, { closePr = false } = {}) {
   const p = state.pending[id];
+  if (p?.pr) {
+    if (closePr) {
+      try {
+        execFileSync("gh", ["pr", "close", p.pr, "--repo", REPO, "--comment", `La nota de Granola \`${id}\` salió de la carpeta "${FOLDER}" antes de terminar de publicarse; se cierra este PR.`], { encoding: "utf8" });
+        log(`${id}: closed its meeting PR ${p.pr}`);
+      } catch (e) {
+        log(`${id}: could not close its meeting PR ${p.pr} (${e.message.split("\n")[0]}); close it by hand if it is still open`);
+      }
+    } else log(`${id}: its meeting PR stays as is: ${p.pr}`);
+  }
   for (const d of p ? lookup(state.rumbo, p.ids).decisiones : []) if (!d.msg && d.estado === "propuesta") d.estado = "sin publicar";
   state.done[id] = { file: p?.file ?? null, pr: p?.pr ?? null, at: new Date().toISOString(), abandoned: why };
   delete state.pending[id];
@@ -710,12 +724,12 @@ if (IMPORT) {
         gone = e.status === 404;
         if (!gone) log(`${id}: missing from the listing but Granola did not confirm it (${e.message}); keeping it`);
       }
-      if (gone) abandon(id, "salió de la carpeta");
+      if (gone) abandon(id, "salió de la carpeta", { closePr: true });
     }
   });
   for (const item of fresh) {
     const f = state.failed[item.id];
-    if (f && f.tries >= GIVE_UP_MIN_TRIES && Date.now() - Date.parse(f.first_at ?? f.at) > GIVE_UP_H * 3_600_000) {
+    if (f && f.tries >= GIVE_UP_MIN_TRIES && Date.now() - Date.parse(f.first_at ?? f.at ?? new Date().toISOString()) > GIVE_UP_H * 3_600_000) {
       if (!DRY) abandon(item.id, `sigue fallando tras ${GIVE_UP_H} h: ${f.error}`);
       continue;
     }
