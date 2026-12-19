@@ -1,6 +1,6 @@
 # Rumbo del equipo
 
-Actualizado 2026-12-19 17:38 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
+Actualizado 2026-12-19 18:34 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
 
 Solo las **decisiones vigentes** orientan el producto: alguien del equipo las confirmó con ✅ en
 #reuniones. Las propuestas, ideas, preguntas y aprendizajes son contexto, no órdenes.
@@ -11,7 +11,8 @@ Solo las **decisiones vigentes** orientan el producto: alguien del equipo las co
 
 ## Decisiones propuestas (esperan ✅ o ❌ en #reuniones)
 
-- _Nada todavía._
+- **D-001** Se aprueba D1.a: un dashboard que cruza el programa y las restricciones para revisar mañana antes de comprometer, y muestra las fallas una por una, tipo Tinder, cada una con una acción propuesta. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **D-002** El diseño visual del producto será sencillo, de lectura muy rápida, pero no minimalista. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
 
 ## Ideas vivas
 
@@ -25,6 +26,11 @@ Solo las **decisiones vigentes** orientan el producto: alguien del equipo las co
 - **I-008** Registrar las horas hombre de los trabajos no contemplados en el contrato y contrastar la tarja de RR.HH. con terreno, para respaldar el cobro de adicionales. _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
 - **I-009** Avisar automáticamente cuando se libera un ART para que el trabajo no se atrase. _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
 - **I-010** Facilitar el traspaso de turno 14x14 para que el relevo se ponga al día sin leer un PDF denso. _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
+- **I-011** Que cada falla tenga una acción ejecutable con un clic, como llamar al proveedor o al subcontrato o enviarle un WhatsApp, con un seguimiento posterior. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **I-012** Ante una falla, presentar al jefe de obra opciones con su costo aproximado y una recomendada, dejando la decisión final en sus manos. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **I-013** Mostrar las opciones como cartas simples con un pro y un contra cada una, más una tercera opción abierta para que el usuario indique qué hacer. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **I-014** Que la acción en curso, como la llamada que hace el agente, se vea muy visual, con animaciones en three.js. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **I-015** Diseñar las pantallas con un ciclo de revisión automática: capturar la imagen, evaluarla con Claude según principios de diseño (textos superpuestos, comodidad visual) e iterar. _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
 
 ## Preguntas abiertas
 
@@ -37,9 +43,15 @@ Solo las **decisiones vigentes** orientan el producto: alguien del equipo las co
 - **P-007** ¿Con qué fuente se puede obtener el horómetro y el uso de la maquinaria sin intervención del operador? _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
 - **P-008** ¿El dolor del reporte diario incompleto se repite en obras de edificación o es propio del montaje industrial en minería? _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
 - **P-009** ¿Cuánto cuesta en promedio un retrabajo o un adicional mal registrado, para cuantificar el dolor en el pitch? _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
+- **P-010** ¿Qué término usar en lugar de "falla" para nombrar un descuadre detectado, de modo que no suene a diagnóstico negativo? _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **P-011** ¿Se entiende el concepto "torre de control" para alguien externo al equipo? _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **P-012** ¿Con qué fuente y nivel de certeza se puede estimar el costo y el atraso de cada opción sin prometer más de lo que el sistema sabe? _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- **P-013** ¿Cómo se resuelve D2 (qué información no llega o llega parcial), si D1 depende de que esa información ya esté centralizada? _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
 
 ## Aprendizajes (los 15 más recientes)
 
+- (opinión) Afirmar cuánto costará en horas hombre extra cada opción es un compromiso que el software no puede garantizar, así que las cifras deben presentarse como aproximadas. — equipo _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
+- (opinión) La propuesta de D1 supone que la información de obra ya está recopilada y centralizada, que es justamente el problema de D2. — equipo _(2026-12-19-revision-de-propuestas-visuales-del-dashboard-d1-00momw.md)_
 - En el cambio de turno 14x14, el relevo recibe un PDF de 5 páginas densas y le toma unos 3 días ponerse al día. — profesional de oficina técnica entrevistado _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
 - El modelo BIM en Navisworks casi no se usa: solo lo ve la oficina técnica y un capataz no tiene computador en terreno ni sabría usarlo. — profesional de oficina técnica entrevistado _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
 - El reporte diario es el respaldo para cobrar adicionales; un trabajo no contemplado de unas 500 HH quedó mal registrado y ahora están tanteando cuánto cobrar. — profesional de oficina técnica entrevistado _(2026-12-19-entrevista-oficina-tecnica-reportabilidad.md)_
@@ -53,8 +65,6 @@ Solo las **decisiones vigentes** orientan el producto: alguien del equipo las co
 - Ya existen soluciones de avance real: cámaras en la grúa, checklists y tablets en empresas grandes, y sensores de madurez en el hormigón. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 - (opinión) El avance reportado no es confiable porque los pagos están atados a hitos semanales y el atraso cuesta plata, así que se infla. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 - (opinión) Los pedidos tienden a concentrarse al final de la semana para cumplir los hitos de obra. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
-- Cuando la obra sobreestima su avance, puede anular una parte importante del volumen pedido. La proporción está por confirmar. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
-- Si el frente no está listo, la descarga tarda más de lo previsto y se atrasan las entregas siguientes. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 
 ## Cerrado (descartado, reemplazado o respondido)
 
