@@ -150,6 +150,7 @@ function run(cmd, args, { input, cwd, timeout }) {
       child.kill("SIGTERM");
       reject(new LlmUnavailable(`El CLI claude no respondió en ${timeout / 1000} s`));
     }, timeout);
+    child.stdout.setEncoding("utf8");
     child.stdout.on("data", (d) => { stdout += d; });
     child.on("error", (err) => { clearTimeout(timer); reject(err); });
     child.on("close", (code) => { clearTimeout(timer); resolve({ code, stdout }); });

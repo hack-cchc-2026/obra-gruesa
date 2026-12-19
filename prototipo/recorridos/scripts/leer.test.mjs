@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-test("the reading CLI prints only a safe message when claude fails", async (t) => {
+test("the reading CLI handles claude output", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "leer-cli-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const folder of ["lib", "scripts", "data/recorridos/r1/frames"]) {
@@ -14,7 +14,7 @@ test("the reading CLI prints only a safe message when claude fails", async (t) =
   for (const file of ["lib/llm.mjs", "lib/leer.mjs", "scripts/leer.mjs"]) {
     copyFileSync(new URL(`../${file}`, import.meta.url), join(dir, file));
   }
-  writeFileSync(join(dir, "data/obra.json"), JSON.stringify({ fronts: [], items: [], constraints: [] }));
+  writeFileSync(join(dir, "data/obra.json"), JSON.stringify({ fronts: [{ id: "F01" }], items: [], constraints: [] }));
   writeFileSync(join(dir, "data/recorridos/r1/meta.json"), JSON.stringify({
     id: "r1", frames: [{ t: 0, file: "t001.jpg" }],
   }));
@@ -23,10 +23,24 @@ test("the reading CLI prints only a safe message when claude fails", async (t) =
     "#!/bin/sh",
     "/bin/cat >/dev/null",
     'if [ "$1" = "--version" ]; then exit 0; fi',
+    'if [ -n "$FAKE_PREFIX" ]; then',
+    '  printf "%s\\303" "$FAKE_PREFIX"',
+    "  /bin/sleep 0.1",
+    '  printf "\\261"',
+    "fi",
     'printf "%s" "$FAKE_STDOUT"',
     'printf "%s" "$FAKE_STDERR" >&2',
     'exit "$FAKE_CODE"',
   ].join("\n"), { mode: 0o700 });
+
+  const runReading = (code, stdout, prefix = "") => spawnSync(process.execPath, ["scripts/leer.mjs", "r1"], {
+    cwd: dir,
+    env: {
+      ...process.env, PATH: dir, ANTHROPIC_API_KEY: "", LLM_MODE: "",
+      FAKE_PREFIX: prefix, FAKE_STDOUT: stdout, FAKE_STDERR: "synthetic stderr detail", FAKE_CODE: String(code),
+    },
+    encoding: "utf8",
+  });
 
   for (const [name, code, stdout] of [
     ["nonzero exit with stderr", 17, ""],
@@ -36,14 +50,7 @@ test("the reading CLI prints only a safe message when claude fails", async (t) =
     ["malformed JSON model response", 0, '{"result":"{synthetic JSON detail}"}'],
   ]) {
     await t.test(name, () => {
-      const run = spawnSync(process.execPath, ["scripts/leer.mjs", "r1"], {
-        cwd: dir,
-        env: {
-          ...process.env, PATH: dir, ANTHROPIC_API_KEY: "", LLM_MODE: "",
-          FAKE_STDOUT: stdout, FAKE_STDERR: "synthetic stderr detail", FAKE_CODE: String(code),
-        },
-        encoding: "utf8",
-      });
+      const run = runReading(code, stdout);
       assert.equal(run.error, undefined);
       assert.equal(run.status, 1);
       assert.equal(run.stdout, "");
@@ -51,4 +58,16 @@ test("the reading CLI prints only a safe message when claude fails", async (t) =
       assert.doesNotMatch(run.stderr, /synthetic/);
     });
   }
+
+  await t.test("preserves UTF-8 split across stdout chunks", () => {
+    const reply = JSON.stringify({ structured_output: { observations: [
+      { frame_t: 0, kind: "frente", front_id: "F01", state: "terminado", observed: "baño", confidence: 1 },
+    ] } });
+    const [prefix, suffix] = reply.split("ñ");
+    const run = runReading(0, suffix, prefix);
+    assert.equal(run.error, undefined);
+    assert.equal(run.status, 0, run.stderr);
+    const states = JSON.parse(readFileSync(join(dir, "data/lectura/front_states.r1.json"), "utf8"));
+    assert.equal(states[0].observed, "baño");
+  });
 });
