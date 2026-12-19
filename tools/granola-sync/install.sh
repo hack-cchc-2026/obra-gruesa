@@ -1,0 +1,28 @@
+#!/bin/sh
+# Installs the Granola sync as a launchd agent on this Mac: one pass every 10 minutes, also after login.
+# Run it again after changing sync.mjs. Remove with: launchctl bootout gui/$(id -u)/cl.obragruesa.granola-sync
+set -eu
+HOME_DIR="$HOME/Library/Application Support/obra-gruesa-granola"
+PLIST="$HOME/Library/LaunchAgents/cl.obragruesa.granola-sync.plist"
+NODE="$(command -v node)"
+GH_DIR="$(dirname "$(command -v gh)")"
+mkdir -p "$HOME_DIR" "$HOME/Library/LaunchAgents"
+cp "$(dirname "$0")/sync.mjs" "$HOME_DIR/sync.mjs"
+security find-generic-password -s obra-gruesa-granola >/dev/null 2>&1 || { echo "Falta la API key de Granola en el llavero (ver README)."; exit 1; }
+security find-generic-password -s obra-gruesa-discord-meetings >/dev/null 2>&1 || { echo "Falta el webhook de Discord en el llavero (ver README)."; exit 1; }
+cat > "$PLIST" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>cl.obragruesa.granola-sync</string>
+  <key>ProgramArguments</key><array><string>$NODE</string><string>$HOME_DIR/sync.mjs</string></array>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$GH_DIR:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>StartInterval</key><integer>600</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/obra-gruesa-granola.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/obra-gruesa-granola.log</string>
+</dict></plist>
+PL
+launchctl bootout "gui/$(id -u)/cl.obragruesa.granola-sync" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$PLIST"
+echo "Instalado. Log: ~/Library/Logs/obra-gruesa-granola.log"
