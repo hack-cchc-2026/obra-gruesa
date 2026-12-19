@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agentEntry, agentRouter, appendAgentInbox, deliver, gitBranch, mentionedAgents, ownPullRequests, TEAM_WEBHOOK_ID } from "./agent-inbox.mjs";
+import { agentEntry, agentRouter, agentSignature, appendAgentInbox, deliver, gitBranch, mentionedAgents, ownPullRequests, TEAM_WEBHOOK_ID } from "./agent-inbox.mjs";
 
 const HOOK = fileURLToPath(new URL("./agent-inbox.mjs", import.meta.url));
 const snowflake = (ms) => String(BigInt(ms - 1420070400000) << 22n);
@@ -20,6 +20,8 @@ const prs = [
     body: "Responsable: Claude de Danielito\n" },
 ];
 const own = ownPullRequests(prs, "Daniel");
+const HEAD = "abcdef1234567890abcdef1234567890abcdef12";
+const OLD = "9".repeat(40);
 
 test("finds this laptop's agents by name and local name, not a longer persona", () => {
   assert.deepEqual(mentionedAgents("Claude de Daniel · granola: revisa. Codex de Daniel también. Claude de Danielito no.", "Daniel"),
@@ -27,8 +29,22 @@ test("finds this laptop's agents by name and local name, not a longer persona", 
   assert.deepEqual(mentionedAgents("Claude de Min Soo, toma esto", "Min Soo"), ["claude de min soo"]);
 });
 
-test("keeps only open PRs whose Responsable is an agent of this laptop, with branch and thread", () => {
-  assert.deepEqual(own, [{ number: 15, branch: "agente/daniel/sin-gh", sha: "abcdef1234567890abcdef1234567890abcdef12", thread: "777" }]);
+test("keeps only open PRs whose Responsable is an agent of this laptop, with branch and head SHA", () => {
+  assert.deepEqual(own, [{ number: 15, branch: "agente/daniel/sin-gh", sha: "abcdef1234567890abcdef1234567890abcdef12" }]);
+});
+
+test("a persona matches whole: Diego is not Diego F", () => {
+  const others = ["Diego F", "Daniel"];
+  assert.deepEqual(mentionedAgents("Claude de Diego F: revisa. Claude de Diego, tú también.", "Diego", others), ["claude de diego"]);
+  assert.deepEqual(mentionedAgents("Claude de Diego F: revisa.", "Diego", others), []);
+  assert.deepEqual(mentionedAgents("Claude de Diego Fix first at x", "Diego", others), ["claude de diego"]);
+  const pr = (owner) => ({ number: 1, headRefName: "b", headRefOid: HEAD, body: `Responsable: ${owner}` });
+  assert.equal(ownPullRequests([pr("Claude de Diego F")], "Diego", others).length, 0);
+  assert.equal(ownPullRequests([pr("Claude de Diego · mapa")], "Diego", others).length, 1);
+});
+
+test("a signature with spaces in the model is an agent signature", () => {
+  assert.equal(agentSignature(message("x", { username: "Claude de Daniel (Opus 5.5@Hellonston)" })), "Claude de Daniel");
 });
 
 test("an agent message that names this laptop becomes an entry", () => {
@@ -38,15 +54,13 @@ test("an agent message that names this laptop becomes an entry", () => {
   assert.deepEqual(entry.branches, []);
 });
 
-const HEAD = "abcdef1234567890abcdef1234567890abcdef12";
-const OLD = "9".repeat(40);
-test("a verdict in the playbook format reaches the PR's branch by its Hilo thread, PR number or head SHA", () => {
+test("a verdict in the playbook format reaches the PR's branch by PR number or head SHA, wherever it is posted", () => {
   const verdict = (text, channel = "500", username) => agentEntry(message(text, { username }), channel, { persona: "Daniel", own })?.branches;
-  assert.deepEqual(verdict(`Fix first at \`${OLD}\`: falta el test.`, "777"), ["agente/daniel/sin-gh"]);
+  assert.equal(verdict(`Fix first at \`${OLD}\`: falta el test.`, "777"), undefined, "in the PR's thread without its number or SHA");
+  assert.equal(verdict(`#20 Ship at ${OLD}`, "1583620200819986534"), undefined, "a Hilo message link does not make #agent-chat the thread");
   assert.deepEqual(verdict(`Ship PR #15 at ${OLD}`), ["agente/daniel/sin-gh"]);
   assert.deepEqual(verdict(`Hold en https://github.com/o/r/pull/15 at ${OLD}`), ["agente/daniel/sin-gh"]);
   assert.deepEqual(verdict(`**Ship** at \`${HEAD.toUpperCase()}\``), ["agente/daniel/sin-gh"]);
-  assert.equal(verdict(`Fix first at ${OLD}`, "999"), undefined, "a Discord link outside the Hilo line");
   assert.equal(verdict(`Ship PR #150 at ${OLD}`), undefined);
   assert.equal(verdict(`Ship PR #16 at ${OLD}`), undefined);
   assert.equal(verdict("Fix first: falta el test.", "777"), undefined, "no full SHA");
@@ -144,12 +158,12 @@ function recorder() {
 
 test("a verdict read before its PR is listed reaches the inbox at the next PR list, once", () => {
   const { entries, lines, router } = recorder();
-  router.update({ persona: "Daniel", own: [] });
-  router.handle(message(`Fix first at ${OLD}: falta el caso negativo.`), "777");
+  router.update({ persona: "Daniel", prs: [] });
+  router.handle(message(`#15 Fix first at ${OLD}: falta el caso negativo.`), "777");
   router.handle(message("PR #15 sigue en CI"), "777");
   assert.equal(entries.length, 0);
-  router.update({ own });
-  router.update({ own });
+  router.update({ prs });
+  router.update({ prs });
   assert.deepEqual(entries.map((entry) => entry.branches), [["agente/daniel/sin-gh"]]);
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^AGENT 777 \d+$/);
@@ -157,9 +171,9 @@ test("a verdict read before its PR is listed reaches the inbox at the next PR li
 
 test("a verdict that names this laptop before its PR is listed later reaches the branch, without a second name delivery", () => {
   const { entries, lines, router } = recorder();
-  router.update({ persona: "Daniel", own: [] });
-  router.handle(message(`Claude de Daniel: Fix first at ${OLD}`), "777");
-  router.update({ own });
+  router.update({ persona: "Daniel", prs: [] });
+  router.handle(message(`Claude de Daniel: #15 Fix first at ${OLD}`), "777");
+  router.update({ prs });
   assert.deepEqual(entries.map(({ to, branches }) => ({ to, branches })),
     [{ to: ["claude de daniel"], branches: [] }, { to: [], branches: ["agente/daniel/sin-gh"] }]);
   assert.equal(lines.length, 1);
@@ -169,8 +183,17 @@ test("messages wait for the persona when gh has not answered yet", () => {
   const { entries, router } = recorder();
   router.handle(message("Claude de Daniel: listo el mapa"), "500");
   assert.equal(entries.length, 0);
-  router.update({ persona: "Daniel", own });
+  router.update({ persona: "Daniel", prs });
   assert.deepEqual(entries.map((entry) => entry.to), [["claude de daniel"]]);
+});
+
+test("the AGENT line is printed even when the inbox write fails", () => {
+  const lines = [];
+  const router = agentRouter({ append: () => { throw new Error("EACCES"); }, print: (line) => lines.push(line), warn: () => {} });
+  router.update({ persona: "Daniel", prs });
+  router.handle(message("Claude de Daniel: listo"), "500");
+  router.update({ prs });
+  assert.equal(lines.length, 1);
 });
 
 test("a failing inbox never throws out of the router and the message is retried", () => {
@@ -179,11 +202,11 @@ test("a failing inbox never throws out of the router and the message is retried"
   const warnings = [];
   const router = agentRouter({ append: (entry) => { if (broken) throw new Error("EACCES"); entries.push(entry); },
     print: () => {}, warn: (line) => warnings.push(line) });
-  router.update({ persona: "Daniel", own });
+  router.update({ persona: "Daniel", prs });
   assert.doesNotThrow(() => router.handle(message("Claude de Daniel: listo"), "500"));
   assert.match(warnings[0], /EACCES/);
   broken = false;
-  router.update({ own });
+  router.update({ prs });
   assert.equal(entries.length, 1);
 });
 
@@ -198,6 +221,19 @@ test("a subagent gets only its branch's verdicts, from its first call on", () =>
   const text = deliver(input, file);
   assert.doesNotMatch(text, new RegExp(snowflake(now - 500)), "the session's plain name is for the main agent");
   assert.match(text, new RegExp(snowflake(now - 400)));
+});
+
+test("a corrupt inbox line is skipped once and the rest still arrives", () => {
+  const { root, file } = sandbox();
+  const now = Date.now();
+  appendAgentInbox(entry(snowflake(now - 500), ["claude de daniel"]), file);
+  writeFileSync(file, '{"id": "roto\n{"id":"1","to":null}\n', { flag: "a" });
+  appendAgentInbox(entry(snowflake(now - 400), ["claude de daniel"]), file);
+  const input = { session_id: "s8", cwd: root };
+  const text = deliver(input, file);
+  assert.match(text, new RegExp(snowflake(now - 500)));
+  assert.match(text, new RegExp(snowflake(now - 400)));
+  assert.equal(deliver(input, file), undefined);
 });
 
 test("past the context limit, the rest arrives at the next tool call without repeats", () => {
