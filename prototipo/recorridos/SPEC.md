@@ -76,7 +76,7 @@ que si el equipo lo aprueba se mueve a `src/` sin rehacerlo.
   `{ id, kind, front_id, item_id, constraint_id, from, to, verdict: "avance"|"sin_cambio"|"retroceso"|"fuera_de_programa"|"no_visto", observed_before, observed_after, before: {walkthrough_id, frame, frame_t, box}|null, after: {…}|null, confidence }`.
   Se empareja por `(kind, front_id, item_id, constraint_id)`. `confidence` es el mínimo de los dos
   lados.
-- **`plan_update`:** `{ date, items: [{ id, window, seen_state, seen_progress, mark, evidence_change_ids }], constraints: [{ id, status: "liberada", evidence_change_id }], unplanned: [{ change_id, front_id, observed, question }], deviations: [{ item_id, planned, seen }] }`.
+- **`plan_update`:** `{ date, items: [{ id, window, seen_state, seen_progress, mark, evidence_change_ids, reported_progress, gap, discrepancy }], constraints: [{ id, status: "liberada", evidence_change_id }], unplanned: [{ change_id, front_id, observed, question }], deviations: [{ item_id, planned, seen }] }`.
 - **`manana`:** `[{ id, item_id, commitment_id|null, date, status: "listo"|"en_riesgo"|"confirmar", reasons: [{ type, text, refs }], ready: [{ text, change_id }], follow: [{ to_id, channel, text }] }]`.
 
 ### Reglas de `aplicar` (puras)
@@ -102,6 +102,14 @@ que si el equipo lo aprueba se mueve a `src/` sin rehacerlo.
 - **`kind: "fuera_de_programa"` con avance:** entra en `unplanned`, con la pregunta de quién lo hizo
   y si es adicional.
 - **`deviations`:** las marcas `no_cumplido` y `sin_evidencia` de partidas `debia_terminar`.
+- **Avance informado contra avance visto:** `reported_progress` es el avance que el gestor del
+  programa tenía antes del recorrido (simulado en `obra.json`). `gap = seen_progress -
+  reported_progress`, o null si falta alguno.
+  - `discrepancy: "sobre_informado"` si `gap <= -40`: se informó más de lo que se ve, por ejemplo el
+    acceso informado al 100 % y visto en curso.
+  - `"sub_informado"` si `gap >= 40`: se ve más de lo informado, y el programa está atrasado
+    respecto de la obra.
+  - null en otro caso.
 
 ### Reglas de `manana` (puras)
 
@@ -119,6 +127,32 @@ las adelantadas de baja confianza (`confidence < 0.6`). Las razones son:
 `ready` lista las restricciones liberadas hoy con su cambio como evidencia. `follow` trae un mensaje
 por responsable; los textos de `manana.json` son la referencia de tono: tutear, corto, con el dato
 visto. Ninguna regla llama al modelo.
+
+## Qué mirar al analizar una diferencia
+
+Lo pidió Diego F. el 19 dic. El avance se mide contra la Gantt o el gestor de avances del proyecto,
+y el video es la evidencia que lo confirma o lo contradice. Una diferencia entre lo planificado, lo
+informado y lo visto se lee con estos elementos:
+
+1. **La unidad de medida.** Partida × frente, como en la Gantt (WBS). El video ve recintos, así que
+   cada observación se asigna a una partida o queda como fuera de programa.
+2. **Avance informado contra visto.** Sobre-informado es un riesgo para mañana; sub-informado deja
+   el programa atrasado respecto de la obra.
+3. **Cobertura.** `no_visto` no es "sin avance". Un frente que el recorrido no pasa queda como sin
+   evidencia y se pide una foto.
+4. **Trabajo oculto.** Lo que se tapa, como la canalización antes del tabique, se verifica antes de
+   cerrar, no después.
+5. **Confianza de la lectura.** Las lecturas de confianza baja quedan como "confirmar", no como
+   hecho.
+6. **El corte de tiempo.** Cuándo se grabó contra cuándo se informó. Sin fecha en el video se usa
+   la hora en que llegó.
+7. **Dependencias y restricciones.** Un atraso importa por lo que bloquea mañana (acceso, sucesoras,
+   la misma cuadrilla en dos frentes).
+8. **Trabajo fuera de programa y retrocesos.** Lo primero puede ser un adicional; un retroceso puede
+   ser retrabajo.
+9. **La regla de crédito.** 0/50/100, según la respuesta de Data Analyst OG.
+10. **La tendencia.** Con N recorridos se ve la velocidad por partida y se proyecta el término
+    contra lo planificado. Queda para la fase 2.
 
 ## Módulos
 
@@ -215,6 +249,6 @@ quien grabó, y así se reporta.
 
 - `node prototipo/recorridos/server.mjs` levanta la página.
 - Subir `video-2-…mp4` recorre los 6 tiempos con datos reales, en vivo o desde la caché.
-- `node --test prototipo/recorridos` pasa.
+- `node --test 'prototipo/recorridos/**/*.test.mjs'` pasa.
 - `scripts/eval.mjs` reporta el acierto.
 - Las capturas de los 6 tiempos están revisadas y publicadas en el hilo.

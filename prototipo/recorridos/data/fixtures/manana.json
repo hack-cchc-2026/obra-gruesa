@@ -8,11 +8,12 @@
     "reasons": [
       {
         "type": "acceso_bloqueado",
-        "text": "La escalera es el único acceso al 2º piso y mañana se reviste: pintura (P03), electricidad (P04) y aseo (P05) trabajan arriba",
+        "text": "La escalera es el único acceso al 2º piso y mañana se reviste: pintura (P03), electricidad (P04), aseo (P05) y tabiquería (P07) trabajan arriba",
         "refs": [
           "P03",
           "P04",
-          "P05"
+          "P05",
+          "P07"
         ]
       }
     ],
@@ -73,7 +74,7 @@
   {
     "id": "M3",
     "item_id": "P05",
-    "commitment_id": null,
+    "commitment_id": "K05",
     "date": "2026-12-22",
     "status": "en_riesgo",
     "reasons": [
@@ -122,5 +123,25 @@
         "text": "Sofía, en el recorrido la pasarela se ve sin protección. ¿La retiraron? Mándame una foto desde la escalera para cerrarla."
       }
     ]
+  },
+  {
+    "id": "M5",
+    "item_id": "P03",
+    "commitment_id": "K03",
+    "date": "2026-12-22",
+    "status": "listo",
+    "reasons": [],
+    "ready": [],
+    "follow": []
+  },
+  {
+    "id": "M6",
+    "item_id": "P04",
+    "commitment_id": "K04",
+    "date": "2026-12-22",
+    "status": "listo",
+    "reasons": [],
+    "ready": [],
+    "follow": []
   }
 ]

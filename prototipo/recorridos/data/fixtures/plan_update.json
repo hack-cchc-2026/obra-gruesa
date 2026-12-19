@@ -9,7 +9,10 @@
       "mark": "cumplido",
       "evidence_change_ids": [
         "C01"
-      ]
+      ],
+      "reported_progress": 100,
+      "gap": 0,
+      "discrepancy": null
     },
     {
       "id": "P03",
@@ -19,7 +22,10 @@
       "mark": "en_plazo",
       "evidence_change_ids": [
         "C05"
-      ]
+      ],
+      "reported_progress": 30,
+      "gap": 20,
+      "discrepancy": null
     },
     {
       "id": "P04",
@@ -29,7 +35,10 @@
       "mark": "adelantado",
       "evidence_change_ids": [
         "C04"
-      ]
+      ],
+      "reported_progress": 30,
+      "gap": 70,
+      "discrepancy": "sub_informado"
     },
     {
       "id": "P06",
@@ -39,7 +48,10 @@
       "mark": "sin_evidencia",
       "evidence_change_ids": [
         "C10"
-      ]
+      ],
+      "reported_progress": 90,
+      "gap": null,
+      "discrepancy": null
     },
     {
       "id": "P11",
@@ -49,7 +61,10 @@
       "mark": "adelantado",
       "evidence_change_ids": [
         "C06"
-      ]
+      ],
+      "reported_progress": 0,
+      "gap": 100,
+      "discrepancy": "sub_informado"
     },
     {
       "id": "P14",
@@ -59,7 +74,10 @@
       "mark": "no_cumplido",
       "evidence_change_ids": [
         "C08"
-      ]
+      ],
+      "reported_progress": 100,
+      "gap": -50,
+      "discrepancy": "sobre_informado"
     }
   ],
   "constraints": [

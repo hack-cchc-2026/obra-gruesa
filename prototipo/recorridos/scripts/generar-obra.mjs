@@ -20,8 +20,12 @@ const VARIANT = {
   depends_on: { P02: ["P01"], P07: ["P06"], P12: ["P02"] },
   extra_items: [
     { id: "P14", name: "Retiro de protección y limpieza acceso 1er piso", front_id: "F01", specialty: "Aseo",
-      responsible_id: "A09", start: "2026-12-18", end: "2026-12-21", crew_size: 1, depends_on: [], blocks_access: false },
+      responsible_id: "A09", start: "2026-12-18", end: "2026-12-21", crew_size: 1, depends_on: [], blocks_access: false, reported_progress: 100 },
   ],
+  // Avance informado en el gestor del programa (simulado): lo que el capataz o la OT declaró antes del
+  // recorrido de hoy. El prototipo lo contrasta con lo visto (Diego F., 19 dic: "el avance debería
+  // medirse a partir de la Gantt o el gestor de avances del proyecto").
+  reported_progress: { P01: 100, P03: 30, P04: 30, P06: 90, P11: 0, P14: 100, P02: 0, P05: 0, P07: 0 },
   // Floor-2 fronts are reached only through the stair (F03 in frentes.csv: "único acceso al 2º piso").
   access_via: { F04: "F03", F05: "F03", F06: "F03", F07: "F03", F08: "F03", F09: "F03" },
 };
@@ -37,6 +41,7 @@ const items = csv("programa_lookahead_simulado.csv").map((p) => ({
   id: p.partida_id, name: p.nombre, front_id: p.frente_id, specialty: p.especialidad,
   responsible_id: p.responsable_id, start: p.inicio, end: p.fin, crew_size: Number(p.personas),
   depends_on: VARIANT.depends_on[p.partida_id] ?? [], blocks_access: false,
+  reported_progress: VARIANT.reported_progress[p.partida_id] ?? null,
   ...(VARIANT.items[p.partida_id] ?? {}),
 }));
 items.push(...VARIANT.extra_items);

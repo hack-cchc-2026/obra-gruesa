@@ -155,7 +155,8 @@
       "end": "2026-12-21",
       "crew_size": 3,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 100
     },
     {
       "id": "P02",
@@ -169,7 +170,8 @@
       "depends_on": [
         "P01"
       ],
-      "blocks_access": true
+      "blocks_access": true,
+      "reported_progress": 0
     },
     {
       "id": "P03",
@@ -181,7 +183,8 @@
       "end": "2026-12-22",
       "crew_size": 2,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 30
     },
     {
       "id": "P04",
@@ -193,7 +196,8 @@
       "end": "2026-12-22",
       "crew_size": 1,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 30
     },
     {
       "id": "P05",
@@ -205,7 +209,8 @@
       "end": "2026-12-22",
       "crew_size": 2,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 0
     },
     {
       "id": "P06",
@@ -217,7 +222,8 @@
       "end": "2026-12-21",
       "crew_size": 1,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 90
     },
     {
       "id": "P07",
@@ -231,7 +237,8 @@
       "depends_on": [
         "P06"
       ],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 0
     },
     {
       "id": "P08",
@@ -243,7 +250,8 @@
       "end": "2026-12-30",
       "crew_size": 2,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": null
     },
     {
       "id": "P09",
@@ -255,7 +263,8 @@
       "end": "2026-12-30",
       "crew_size": 1,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": null
     },
     {
       "id": "P10",
@@ -267,7 +276,8 @@
       "end": "2026-12-30",
       "crew_size": 2,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": null
     },
     {
       "id": "P11",
@@ -279,7 +289,8 @@
       "end": "2026-12-23",
       "crew_size": 1,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 0
     },
     {
       "id": "P12",
@@ -293,7 +304,8 @@
       "depends_on": [
         "P02"
       ],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": null
     },
     {
       "id": "P13",
@@ -305,7 +317,8 @@
       "end": "2027-01-08",
       "crew_size": 0,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": null
     },
     {
       "id": "P14",
@@ -317,7 +330,8 @@
       "end": "2026-12-21",
       "crew_size": 1,
       "depends_on": [],
-      "blocks_access": false
+      "blocks_access": false,
+      "reported_progress": 100
     }
   ],
   "constraints": [
