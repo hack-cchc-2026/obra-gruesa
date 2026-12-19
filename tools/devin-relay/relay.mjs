@@ -107,39 +107,51 @@ export function createRelay({ team, wake, now = Date.now }) {
 }
 
 // Groups the orders of each bot for DEBOUNCE_MS, wakes it once per message, and stops at the hourly cap.
-// `send` returns false when it did not wake the bot, so a later run can still wake it.
-export function createWaker({ send, now = Date.now, woken = new Map(), save = () => {}, debounceMs = DEBOUNCE_MS, maxPerHour = MAX_WAKES_PER_HOUR }) {
+// `send` returns false when it did not wake the bot, so a later run can still wake it. Only a wake
+// that reached Devin counts toward the cap.
+export function createWaker({
+  send, now = Date.now, woken = new Map(), save = () => {}, debounceMs = DEBOUNCE_MS, maxPerHour = MAX_WAKES_PER_HOUR, retryMs = 5000,
+}) {
   const pending = new Map();
   const history = new Map();
+  const inFlight = new Set();
+
+  async function deliver(bot, orders) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return (await send(bot, orders)) !== false;
+      } catch (error) {
+        log(`${bot.name}: falló el aviso a Devin (intento ${attempt} de 3): ${error.message}`);
+        if (attempt === 3) return false;
+        await sleep(attempt * retryMs);
+      }
+    }
+  }
 
   async function flush(name) {
     const { bot, orders } = pending.get(name);
     pending.delete(name);
     const recent = (history.get(name) ?? []).filter((t) => t > now() - 3600_000);
     history.set(name, recent);
-    const ids = [...orders.values()].map((o) => o.message_id).join(", ");
     if (recent.length >= maxPerHour) {
+      const ids = [...orders.values()].map((o) => o.message_id).join(", ");
       log(`Tope: ${name} ya se despertó ${maxPerHour} veces en la última hora. Queda para la revisión de respaldo: ${ids}`);
       return;
     }
-    recent.push(now());
-    for (let attempt = 1; ; attempt++) {
-      try {
-        if ((await send(bot, [...orders.values()])) === false) return void recent.pop();
-        break;
-      } catch (error) {
-        log(`${name}: falló el aviso a Devin (intento ${attempt} de 3): ${error.message}`);
-        if (attempt === 3) return;
-        await sleep(attempt * 5000);
-      }
+    for (const key of orders.keys()) inFlight.add(key);
+    try {
+      if (!(await deliver(bot, [...orders.values()]))) return;
+      recent.push(now());
+      for (const key of orders.keys()) woken.set(key, now());
+      save(woken);
+    } finally {
+      for (const key of orders.keys()) inFlight.delete(key);
     }
-    for (const key of orders.keys()) woken.set(key, now());
-    save(woken);
   }
 
   function wake(bot, order) {
     const key = `${bot.name}:${order.message_id}`;
-    if (woken.has(key)) return;
+    if (woken.has(key) || inFlight.has(key)) return;
     if (!pending.has(bot.name)) {
       pending.set(bot.name, { bot, orders: new Map() });
       setTimeout(() => flush(bot.name).catch((error) => log(`${bot.name}: ${error.message}`)), debounceMs);
@@ -148,6 +160,16 @@ export function createWaker({ send, now = Date.now, woken = new Map(), save = ()
   }
 
   return { wake };
+}
+
+// The parse error of a malformed value quotes part of it, so the caller only learns that it failed.
+export function parseHooks(raw) {
+  try {
+    const hooks = JSON.parse(raw);
+    return hooks && typeof hooks === "object" && !Array.isArray(hooks) ? hooks : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function postWake(hook, bot, orders) {
@@ -243,7 +265,10 @@ async function main() {
 
   const lock = createServer((socket) => socket.destroy());
   await new Promise((resolve, reject) => lock.once("error", reject).listen(LOCK_PORT, "127.0.0.1", resolve))
-    .catch(() => { log(`Ya hay un relay corriendo en este Mac (puerto ${LOCK_PORT} ocupado).`); process.exit(1); });
+    .catch(() => {
+      log(`No arranco: ya hay un relay corriendo en este Mac (puerto ${LOCK_PORT} ocupado). Para probar con --dry-run, detén antes el instalado (README).`);
+      process.exit(0);
+    });
 
   const token = secret("obra-gruesa-discord-bot", "DISCORD_BOT_TOKEN") ?? savedToken();
   if (!token) { log("Falta el token del bot de Discord (llavero obra-gruesa-discord-bot o DISCORD_BOT_TOKEN)."); process.exit(0); }
@@ -256,7 +281,8 @@ async function main() {
   if (!dryRun) {
     const raw = secret("obra-gruesa-devin-webhooks", "DEVIN_RELAY_WEBHOOKS");
     if (!raw) { log("Faltan los webhooks de Devin (llavero obra-gruesa-devin-webhooks); ver README."); process.exit(0); }
-    hooks = JSON.parse(raw);
+    hooks = parseHooks(raw);
+    if (!hooks) { log("Los webhooks de Devin del llavero no son un JSON válido; corrígelos (README)."); process.exit(0); }
     for (const bot of BOTS) if (!hooks[bot.name]?.url || !hooks[bot.name]?.secret) log(`Aviso: ${bot.name} no tiene webhook; el relay no lo despierta.`);
   }
 
@@ -269,7 +295,7 @@ async function main() {
   const send = async (bot, orders) => {
     const what = orders.map((o) => `${o.kind} ${o.channel_id}/${o.message_id}`).join(", ");
     if (dryRun) return log(`[dry-run] despertaría a ${bot.name}: ${what}`);
-    if (!hooks[bot.name]?.url) {
+    if (!hooks[bot.name]?.url || !hooks[bot.name]?.secret) {
       log(`${bot.name} sin webhook; queda para la revisión de respaldo: ${what}`);
       return false;
     }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createRelay, createWaker, postWake } from "./relay.mjs";
+import { createRelay, createWaker, parseHooks, postWake } from "./relay.mjs";
 import { AGENT_CHAT_ID, BOTS, TEAM_WEBHOOK_ID, agentNamePattern, snowflakeAt, timeOf } from "./rules.mjs";
 
 const NOW = Date.parse("2026-12-19T15:00:00Z");
@@ -194,4 +194,34 @@ test("an OG bot can ask another bot, but its bracketed replies never wake one", 
   relay.onMessage(og("[Data Analyst OG] ALTO Data Analyst OG", { channel_id: THREAD }));
   relay.onMessage(og("SIGUE Data Analyst OG", { channel_id: THREAD }));
   assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Data Analyst OG", "sigue"]]);
+});
+
+test("malformed webhooks in the Keychain never reach the log", () => {
+  const raw = '{"Code Reviewer OG": {"url": "https://api.devin.ai/hook/abc", "secret": s3cr3t-valor}}';
+  assert.throws(() => JSON.parse(raw), /s3cr3t/, "V8 quotes part of the value in its parse error");
+  assert.equal(parseHooks(raw), null);
+  assert.equal(parseHooks("[1]"), null);
+  assert.deepEqual(parseHooks('{"Code Reviewer OG": {"url": "u", "secret": "s"}}'), { "Code Reviewer OG": { url: "u", secret: "s" } });
+});
+
+test("a wake that fails uses no quota, and a re-read during its retries does not send it twice", async () => {
+  let fail = true;
+  let calls = 0;
+  const woken = new Map();
+  const waker = createWaker({
+    send: async () => { calls++; if (fail) throw new Error("Devin respondió 503"); }, woken, debounceMs: 5, retryMs: 20, maxPerHour: 1,
+  });
+  const [analyst] = BOTS;
+  waker.wake(analyst, { kind: "pedido", message_id: "1" });
+  await sleep(15);
+  waker.wake(analyst, { kind: "pedido", message_id: "1" });
+  await sleep(120);
+  assert.equal(calls, 3, "three tries of one wake, no second send from the re-read");
+  assert.equal(woken.size, 0);
+
+  fail = false;
+  waker.wake(analyst, { kind: "pedido", message_id: "2" });
+  await sleep(30);
+  assert.equal(calls, 4, "the failed wake did not use the only slot of the hour");
+  assert.ok(woken.has("Data Analyst OG:2"));
 });

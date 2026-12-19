@@ -29,7 +29,8 @@ Topes y doble arranque:
 
 - Despierta una sola vez por mensaje y bot. Lo recuerda en `state.json`, también después de un reinicio.
 - Junta las órdenes de un bot que llegan en 2 s en un solo aviso.
-- Como mucho 20 avisos por bot por hora (Devin corta en 50 por hora). Pasado el tope, lo anota en
+- Como mucho 20 avisos por bot por hora (Devin corta en 50 por hora). Solo cuentan los avisos que
+  llegaron a Devin; uno que falla 3 veces no gasta cupo. Pasado el tope, lo anota en
   el log y el pedido queda para la revisión de respaldo.
 - Al conectarse lee `#agent-chat` hacia atrás, como mucho 5 páginas (el mismo tope del preflight),
   para saber qué hilos están activos. Si encuentra un pedido de los últimos 31 min sin emoji del bot,
@@ -90,5 +91,6 @@ Tests: `node --test tools/devin-relay/relay.test.mjs`.
   webhook en Devin y resetea el token del bot.
 - El aviso a Devin lleva solo el bot, el tipo de orden y los IDs del canal y del mensaje. Nunca el
   texto del mensaje.
-- Si Discord rechaza el token o los intents, el relay se detiene y launchd no lo reinicia: arregla
-  el token y corre `install.sh` de nuevo. Si se cae por otra razón, launchd lo levanta a los 30 s.
+- Si Discord rechaza el token o los intents, o el JSON de los webhooks está mal formado, el relay se
+  detiene y launchd no lo reinicia. El log no cita el valor del llavero. Arréglalo y corre
+  `install.sh` de nuevo. Si se cae por otra razón, launchd lo levanta a los 30 s.
