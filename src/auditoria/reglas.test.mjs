@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildSeed, DATA_DIR, parseCsv } from "../store/seed.mjs";
+import { buildSeed } from "../store/seed.mjs";
 import { reviewTomorrow } from "./reglas.mjs";
 
 const example = (name) => JSON.parse(readFileSync(new URL(`../contrato/ejemplos/${name}.json`, import.meta.url), "utf8"));
 
 function scene() {
   const state = buildSeed();
-  const commitments = parseCsv(readFileSync(`${DATA_DIR}/plan_semanal_simulado.csv`, "utf8")).map((row) => ({
-    id: row.compromiso_id, item_id: row.partida_id, date: row.fecha, people: Number(row.personas),
-    start_time: row.hora_inicio,
-  }));
   const updates = example("site_updates").map((update) => {
     const message = state.messages.find((row) => row.id === update.message_id);
     return {
@@ -21,7 +17,7 @@ function scene() {
   });
   return {
     items: state.program_reference, constraints: state.constraints, workers: state.workers,
-    updates, commitments, fronts: state.fronts, actors: state.actors,
+    updates, commitments: state.commitments, fronts: state.fronts, actors: state.actors,
     today: state.meta.date, tomorrow: state.meta.tomorrow,
   };
 }
@@ -88,4 +84,19 @@ test("eligibility, due dates and commitment time determine cards outside the see
     ["no-commitment", "listo", 3],
   ]);
   assert.equal(cards.at(-1).commitment_id, null);
+});
+
+test("access follows front topology and points to the generated blocker card", () => {
+  const input = scene();
+  const originalFront = input.fronts.find((front) => front.blocks_access_to.length);
+  const replacement = { ...originalFront, id: "paso", name: "Pasadizo común" };
+  input.fronts = input.fronts.map((front) => front === originalFront ? replacement : front);
+  input.items = input.items.map((item) => item.front_id === originalFront.id ? { ...item, front_id: replacement.id } : item);
+  const cards = reviewTomorrow(input);
+  const blocker = cards.find((card) => card.front_id === replacement.id);
+  assert.notEqual(blocker.id, "C-escalera");
+  assert.deepEqual(cards.filter((card) => card.blocked_by === blocker.id).map(({ item_id }) => item_id), ["P03", "P05"]);
+
+  replacement.blocks_access_to = [];
+  assert.ok(reviewTomorrow(input).every((card) => !card.reasons.some(({ type }) => type === "acceso_bloqueado")));
 });
