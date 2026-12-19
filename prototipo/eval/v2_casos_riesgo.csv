@@ -1,0 +1,16 @@
+caso_id,compromiso_id,cambio_respecto_del_escenario,riesgo_esperado,categoria_esperada,accion_esperada,destinatario_esperado
+C01,K01,ninguno (tarja del 22: 1 de 3 carpinteros disponibles),si,mano de obra,confirmar con el capataz cuántos llegan y proponer reprogramar o reforzar,A03
+C02,K02,ninguno (R07 pendiente y M11 dice que la canalización no se terminó),si,condiciones,avisar a tabiquería que no cierre; proponer mover K02 al 23 y pedir a calidad fecha del protocolo,A06;A07;A05
+C03,K03,ninguno,no,,,
+C04,K04,ninguno,no,,,
+C05,K05,ninguno,no,,,
+C06,K01,tarja del 22 con T02 y T03 presentes (3 de 3),no,,,
+C07,K01,R01 pendiente y sin M04 (la madera no llegó),si,materiales,preguntar a bodega por la madera,A08
+C08,K01,tarja del 22 con T03 presente (2 de 3),si,mano de obra,confirmar con el capataz,A03
+C09,K02,R07 liberada con foto del protocolo firmado y M11 eliminado,no,,,
+C10,K05,M08 trae foto-12 en vez de foto-06 (pieza con escombros),si,condiciones,preguntar a pintura si el dormitorio 2 queda listo,A04
+C11,K03,tarja del 22 con T05 en licencia (1 de 2),si,mano de obra,confirmar con el capataz,A04
+C12,K04,R05 pendiente (los focos no han llegado),si,materiales,preguntar a bodega por los focos,A08
+C13,(lookahead) P08,ninguno (R10 pendiente; vence el 24 y la partida empieza el 28),si,materiales,perseguir a bodega antes de la reunión semanal,A08
+C14,K09 (nuevo),se agrega K09: subir placas al 2º piso el 22 a las 10:00 con la escalera ocupada por P02,si,condiciones,avisar que la escalera estará ocupada y proponer otra hora,A08;A06
+C15,K03,M07 repetido diez veces (ruido del grupo),no,,,
