@@ -57,8 +57,9 @@ const ciWebhook = process.env.DISCORD_CI_WEBHOOK_ID?.trim();
 const run = promisify(execFile);
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const agents = agentRouter();
-let persona = process.env.DISCORD_AGENT_PERSON?.trim();
+let persona = process.env.DISCORD_AGENT_PERSON?.trim() || process.env.DISCORD_AGENT_GITHUB?.trim();
 let own = [];
+agents.update({ persona });
 async function refreshOwnPullRequests() {
   try {
     persona ||= (await run("gh", ["api", "user", "--jq", ".login"], { cwd: repo, timeout: 30000 })).stdout.trim();
@@ -68,13 +69,9 @@ async function refreshOwnPullRequests() {
   } catch (error) {
     console.error(`No AGENT lines for verdicts until gh answers: ${error.message}`);
   }
-  try {
-    agents.update({ persona, own });
-  } catch (error) {
-    console.error(`Agent inbox: ${error.message}`);
-  }
+  agents.update({ persona, own });
 }
-await refreshOwnPullRequests();
+void refreshOwnPullRequests();
 setInterval(refreshOwnPullRequests, 60000);
 
 function follow(id, initial, discovered = false) {
@@ -103,7 +100,7 @@ for (;;) {
   }
   await Promise.all([...cursors].map(async ([id, cursor]) => {
     const local = localChannels.find(c => c.id === id);
-    if (cursor.discovered && state && !local) return;
+    if (cursor.discovered && !local) return;
     try {
       let page;
       do {
