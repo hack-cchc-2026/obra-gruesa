@@ -49,7 +49,7 @@ function waBurbuja(m) {
   </div></div>`;
 }
 
-function telefono({ hora, contacto, sub, mensajes, alto = 780 }) {
+function telefono({ hora, contacto, sub, mensajes, alto = 780, llamada }) {
   return `
   <div class="ph" style="height:${alto}px">
     <div class="ph-band">Simulación de WhatsApp para la demo</div>
@@ -61,6 +61,7 @@ function telefono({ hora, contacto, sub, mensajes, alto = 780 }) {
       <a class="ph-btn" href="#" aria-label="Llamar">${I("phone", 19)}</a>
       <a class="ph-btn" href="#" aria-label="Más opciones">${I("dots", 21)}</a>
     </header>
+    ${llamada ? `<a class="ph-callbar" href="#">${I("phone", 15)}<span>${esc(llamada)}</span><em>Toca para volver a la llamada</em></a>` : ""}
     <main class="ph-chat">${mensajes.map((m) => (m.dia ? `<div class="w-day"><span>${esc(m.dia)}</span></div>` : waBurbuja(m))).join("")}</main>
     <footer class="ph-foot"><div class="ph-input"><span>Mensaje</span></div><a class="ph-mic" href="#" aria-label="Grabar audio">${I("mic", 22)}</a></footer>
   </div>`;
@@ -396,7 +397,149 @@ function domino() {
   </section>`;
 }
 
-window.DOLORES = { D1 };
+/* ---------- Shared pieces for D2 onward ---------- */
+
+const pair = (cap, html) => `<div class="pair"><div class="pair-cap">${esc(cap)}</div>${html}</div>`;
+const fotoBurbuja = (f, texto) => `<img class="w-img" src="${foto(f)}" alt="">${texto ? `<span>${esc(texto)}</span>` : ""}`;
+
+// Phone screen of an incoming or ongoing WhatsApp voice call, as the person called sees it.
+function llamadaTel({ nombre = "Torre de control", sub, nota, fase = "entrante", lineas = [], alto = 700 }) {
+  const botones = fase === "entrante"
+    ? `<div class="lt-actions"><a href="#" class="lt-round red" aria-label="Rechazar">${I("phone", 26, "rot135")}</a><a href="#" class="lt-round green" aria-label="Contestar">${I("phone", 26)}</a></div>`
+    : `<div class="lt-actions"><a href="#" class="lt-round dim" aria-label="Silenciar">${I("mic", 24)}</a><a href="#" class="lt-round red" aria-label="Colgar">${I("phone", 26, "rot135")}</a></div>`;
+  return `
+  <div class="ph lt ${fase}" style="height:${alto}px">
+    <div class="ph-band">Simulación de llamada para la demo</div>
+    <div class="lt-id"><span class="lt-ava">${I("tower", fase === "entrante" ? 46 : 30)}</span><b>${esc(nombre)}</b><span>${esc(sub)}</span></div>
+    ${nota ? `<p class="lt-nota">${I("sparkle", 14)}<span>${esc(nota)}</span></p>` : ""}
+    ${lineas.length ? `<ol class="lt-subs">${lineas.map((l) => `<li class="${l.who}"><b>${l.who === "agente" ? "Torre" : esc(l.de || "Tú")}</b>${esc(l.t)}</li>`).join("")}</ol>` : ""}
+    ${botones}
+  </div>`;
+}
+
+/* ---------- D2. La información no llega, o llega parcial y vieja ---------- */
+
+const EDAD_FRENTES = [
+  { frente: "Hall 2º piso", partida: "Focos empotrados · mañana 08:00", ultimo: "Sin datos desde el viernes 18", hace: "3 días", nivel: "red", pct: 100, simulado: true },
+  { frente: "Escalera", partida: "Revestimiento madera · mañana 08:00", ultimo: "Foto de Luis Pérez, 08:40", hace: "9 h 36 min", nivel: "amber", pct: 42 },
+  { frente: "Dormitorio 2", partida: "Aseo final · mañana 08:00", ultimo: "Foto de Sofía Navarro, 12:10", hace: "6 h 6 min", nivel: "amber", pct: 28 },
+  { frente: "Oficina 7", partida: "Tabiquería · mañana 08:00", ultimo: "Mensaje de Jorge Muñoz, 16:45", hace: "1 h 31 min", nivel: "green", pct: 8 },
+  { frente: "Hall 2º piso", partida: "Pintura puertas · mañana 08:00", ultimo: "Audio de Marcela Díaz, 17:40", hace: "36 min", nivel: "green", pct: 4 },
+];
+
+const CALLADOS = [
+  { h: "08:05", de: "Rodrigo Silva", que: "Foto: llegó la madera", por: "Liberó la restricción de la madera; ya está en el lookahead" },
+  { h: "08:40", de: "Luis Pérez", que: "Foto de la escalera", por: "Retiro del revestimiento terminado; ya está en el Gantt" },
+  { h: "08:50", de: "Sofía Navarro", que: "Foto del acceso", por: "Ese frente no tiene partida esta semana" },
+  { h: "09:30", de: "Sofía Navarro", que: "\"buenos días a todos\"", por: "Saludo" },
+  { h: "12:10", de: "Sofía Navarro", que: "Foto del dormitorio 2", por: "Frente listo para el aseo de mañana" },
+  { h: "14:20", de: "Marcela Díaz", que: "Foto de las puertas del hall", por: "Avance 50%, coincide con el programa" },
+  { h: "15:00", de: "Sofía Navarro", que: "Foto de la pasarela", por: "Frente listo para el miércoles" },
+  { h: "17:50", de: "Marcela Díaz", que: "\"primera mano, mañana segunda\"", por: "Coincide con el programa" },
+  { h: "18:05", de: "Andrés Soto", que: "3 fotos del recorrido", por: "Sin avance nuevo respecto de la mañana" },
+];
+
+const D2 = {
+  id: "D2",
+  titulo: "La información no llega, o llega parcial y vieja",
+  cita: "\"La información no llega… no está solucionado\" (OT 17:17); \"siempre es parcial y está desactualizada\" (MP).",
+  items: [
+    {
+      id: "a", titulo: "Persigue por chat", donde: "Teléfono de Jorge Muñoz, capataz eléctrico", ancho: 406,
+      marcas: ["en la maqueta"],
+      html: () => telefono({
+        hora: "18:16", contacto: "Torre de control", sub: "Obra Clorinda", alto: 520,
+        mensajes: [
+          { dia: "Hoy" },
+          { h: "18:16", texto: "Jorge, mañana a las 8 entra la tabiquería a cerrar la oficina 7. Tu mensaje de las 16:45 no dice cuándo terminas la canalización. ¿A qué hora queda lista?", botones: ["A las 11", "En la tarde", "Te mando un audio"] },
+        ],
+      }),
+    },
+    {
+      id: "b", titulo: "Llama si no contesta", donde: "Teléfono de Jorge Muñoz y tarjeta del panel, durante la llamada", ancho: 880,
+      marcas: ["en la maqueta"],
+      html: () => pair("Teléfono · 390 px", llamadaTel({ sub: "Obra Clorinda · llamada entrante", nota: "Te llama por la canalización de la oficina 7, que no dice cuándo termina", alto: 560 }))
+        + pair("Panel · tarjeta de 448 px", `<div class="opts-card">${tarjeta({
+          estado: "amber", icono: "alert", tipo: "Frente no listo",
+          titulo: "Mañana la tabiquería cerraría la oficina 7 sobre una canalización sin recibir",
+          donde: "Tabiquería, segunda cara · Oficina 7 · mar 08:00",
+          acciones: [
+            { h: "18:16", t: "Le escribí a Jorge Muñoz para saber a qué hora termina." },
+            { h: "18:19", t: "Sin respuesta. Pedro Vidal llega a las 8, así que lo llamo." },
+            { h: "18:20", cls: "vivo", html: `${I("phone", 12)}En llamada con Jorge Muñoz · 00:31<span class="dots"><i></i><i></i><i></i></span>` },
+            { h: "", cls: "caption", html: `<b>Jorge Muñoz</b>Compro las cajas a las 8 y a las 11 está lista.` },
+          ],
+        })}</div>`),
+    },
+    {
+      id: "c", titulo: "Le muestra la foto mientras habla", donde: "Teléfono de Jorge Muñoz, con la llamada en curso", ancho: 406,
+      marcas: [],
+      nota: "La torre elige la última foto de ese frente: la de Andrés Soto de las 18:05.",
+      html: () => telefono({
+        hora: "18:20", contacto: "Torre de control", sub: "Obra Clorinda", alto: 720, llamada: "En llamada · 00:24",
+        mensajes: [
+          { dia: "Hoy" },
+          { h: "18:16", texto: "Jorge, ¿a qué hora queda lista la canalización de la oficina 7?" },
+          { h: "18:20", html: fotoBurbuja("foto-07.jpg", "La oficina 7 a las 18:05, foto de Andrés Soto. ¿Las cajas que faltan son las de este muro?") },
+        ],
+      }),
+    },
+    {
+      id: "d", titulo: "Cada dato con su edad", donde: "Panel de la oficina técnica · franja de los frentes de mañana", ancho: 720,
+      marcas: ["1 fila simulada"],
+      html: () => `
+        <section class="age">
+          <header class="age-head"><div><b>Frentes de mañana: hace cuánto sé algo</b><span>18:16 · cuenta desde el último mensaje, foto o audio de cada frente</span></div><span class="tag red"><i></i>1 sin datos hace 3 días</span></header>
+          <ol class="age-list">${EDAD_FRENTES.map((f) => `
+            <li class="age-row ${f.nivel}">
+              <div class="age-f"><b>${esc(f.frente)}</b><span>${esc(f.partida)}</span></div>
+              <div class="age-u">${esc(f.ultimo)}${f.simulado ? ` ${sup("simulado")}` : ""}</div>
+              <div class="age-bar"><span style="width:${f.pct}%"></span></div>
+              <b class="age-h">${esc(f.hace)}</b>
+            </li>`).join("")}
+          </ol>
+          <footer class="age-foot">${I("chat", 13)}Rojo: un frente que trabaja mañana y lleva más de un día sin datos. A Jorge Muñoz ya le pregunté por los focos.</footer>
+        </section>`,
+    },
+    {
+      id: "e", titulo: "El agente calla", donde: "Panel de la oficina técnica · franja sobre las tarjetas", ancho: 720,
+      marcas: [],
+      html: () => `
+        <section class="calla">
+          <header class="calla-head">
+            <span class="rev-ico">${I("tower", 16)}</span>
+            <div><b>Hoy llegaron 13 mensajes al grupo y 2 piden algo</b>
+              <span>Además encontré 2 fallas que nadie reportó: la cuadrilla de la escalera (en la tarja) y los focos del hall (sin mensajes).</span></div>
+          </header>
+          <div class="calla-pide">
+            <div class="calla-it red"><time>16:45</time><span><b>Jorge Muñoz:</b> "faltaron cajas de derivación". No dice cuándo termina.</span><span class="tag red"><i></i>Tarjeta</span></div>
+            <div class="calla-it red"><time>17:40</time><span><b>Marcela Díaz, audio de 0:18:</b> "el barniz del proveedor venía malo"</span><span class="tag red"><i></i>Tarjeta</span></div>
+          </div>
+          <div class="calla-sub">${I("eyeoff", 13)}Lo que no te muestro: 11 mensajes, y por qué</div>
+          <ol class="calla-list">${CALLADOS.map((c) => `<li><time>${esc(c.h)}</time><span class="calla-q"><b>${esc(c.de)}</b> · ${esc(c.que)}</span><span class="calla-r">${esc(c.por)}</span></li>`).join("")}</ol>
+        </section>`,
+    },
+    {
+      id: "f", titulo: "La torre mira cuando duda", donde: "Panel de la oficina técnica · tarjeta de falla", ancho: 448,
+      marcas: ["kit de Daniel", "foto de ejemplo"],
+      nota: "En la demo la foto sale de la cámara ESP32-CAM puesta en el hall. Aquí va una foto real del hall como ejemplo.",
+      html: () => tarjeta({
+        estado: "green", icono: "eyeoff", tipo: "Sin reporte",
+        titulo: "Los focos del hall no tenían reporte hoy y el programa los cierra mañana",
+        donde: "Focos empotrados · Hall 2º piso · Jorge Muñoz",
+        cuerpo: `<div class="resumen">Focos terminados hoy, con foto de respaldo.</div>`,
+        acciones: [
+          { h: "18:21", t: "En la llamada Jorge dijo: \"sí, los focos quedaron listos\"." },
+          { h: "18:21", t: "Le pedí una foto a la cámara del hall." },
+          { h: "", cls: "cam", html: `<span class="cam-box"><img src="${foto("foto-09.jpg")}" alt=""><span class="cam-tag">${I("camera", 11)}CÁMARA HALL 2º PISO · 18:21</span></span>` },
+          { h: "18:22", t: "Llegó la foto. Marqué los focos como avance del día y guardé la foto como respaldo." },
+        ],
+      }),
+    },
+  ],
+};
+
+window.DOLORES = { D1, D2 };
 
 /* ---------- Page ---------- */
 
