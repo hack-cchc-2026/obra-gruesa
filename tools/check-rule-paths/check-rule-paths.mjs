@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// Fails when AGENTS.md or a doc under docs/ cites a repo path that git does not track.
+// Fails when a rule file (AGENTS.md, REVIEW.md, CODING_STANDARDS.md, GLOSSARY.md, docs/, a repo
+// skill's SKILL.md) cites a repo path that git does not track.
 //
 //   node tools/check-rule-paths/check-rule-paths.mjs
 //
-// A citation is a relative Markdown link, or an inline code span that is a whole path whose first
-// segment is a tracked top-level entry (`tools/discord-mcp/rest.mjs`, `docs/rules/`, `REVIEW.md:12`
-// is skipped because it has no slash). Spans with placeholders or globs (`<slug>`, `YYYY`, `*`)
-// are examples, not citations. Code fences are skipped.
+// A citation is a relative Markdown link, or an inline code span that is a whole relative path
+// with a slash whose first segment is a tracked top-level entry or whose last segment has a file
+// extension (`tools/discord-mcp/rest.mjs`, `docs/rules/`; `origin/main` and `REVIEW.md:12` are not
+// citations). Spans with placeholders or globs (`<slug>`, `YYYY`, `*`) are examples, and paths git
+// ignores (`.env`, `.context/`) are local files. Code fences are skipped.
 // Meeting records and lesson cards are history: a path they cite may be gone on purpose. The
 // registro of promoted rules is checked: an entry whose rule file or check is gone is obsolete.
 import { execFileSync } from "node:child_process";
@@ -17,9 +19,12 @@ import { fileURLToPath } from "node:url";
 const SKIP = [/^docs\/meetings\//, /^docs\/lessons\/(?!(README|registro)\.md$)/];
 const PATH_SPAN = /^(\.{0,2}\/)?[\w.-]+(\/[\w.-]+)*\/?$/;
 const PLACEHOLDER = /YYYY|AAAA|\bMM\b|\bDD\b|\bNNNN\b/;
+const ROOT_RULES = new Set(["AGENTS.md", "REVIEW.md", "CODING_STANDARDS.md", "GLOSSARY.md"]);
+const FILE_EXT = /[^/]\.[A-Za-z0-9]{1,8}$/;
 
 export function docsToCheck(tracked) {
-  return tracked.filter((f) => (f === "AGENTS.md" || (f.startsWith("docs/") && f.endsWith(".md"))) && !SKIP.some((re) => re.test(f)));
+  const isRule = (f) => ROOT_RULES.has(f) || (f.startsWith("docs/") && f.endsWith(".md")) || /^\.agents\/skills\/[^/]+\/SKILL\.md$/.test(f);
+  return tracked.filter((f) => isRule(f) && !SKIP.some((re) => re.test(f)));
 }
 
 export function citations(markdown) {
@@ -40,10 +45,15 @@ export function citations(markdown) {
 function candidate(c) {
   if (c.kind === "link") {
     if (/^[a-z][a-z0-9+.-]*:/i.test(c.target) || c.target.startsWith("#")) return null;
-    return decodeURI(c.target.split("#")[0]) || null;
+    const raw = c.target.split("#")[0];
+    try {
+      return decodeURI(raw) || null;
+    } catch {
+      return raw; // A malformed %-escape cannot name a file: reported as broken.
+    }
   }
   const t = c.target.trim().replace(/:\d+(-\d+)?$/, "");
-  if (!t.includes("/") || !PATH_SPAN.test(t) || PLACEHOLDER.test(t)) return null;
+  if (!t.includes("/") || t.startsWith("/") || !PATH_SPAN.test(t) || PLACEHOLDER.test(t)) return null;
   return t;
 }
 
@@ -64,11 +74,21 @@ export function brokenCitations(file, markdown, tracked) {
     if (!target) continue;
     const fromFile = join(dirname(file), target);
     const fromRoot = normalize(target);
-    if (c.kind === "code" && !top.has(fromRoot.split("/")[0])) continue;
+    if (c.kind === "code" && !top.has(fromRoot.split("/")[0]) && !FILE_EXT.test(fromRoot)) continue;
     checked++;
     if (!(exists(fromFile) || (c.kind === "code" && exists(fromRoot)))) found.push({ file, line: c.line, target: c.target });
   }
   return { checked, broken: found };
+}
+
+function ignored(root, b) {
+  const path = normalize(b.target.replace(/:\d+(-\d+)?$/, ""));
+  try {
+    execFileSync("git", ["check-ignore", "-q", "--no-index", path], { cwd: root, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function run(root) {
@@ -81,7 +101,7 @@ export function run(root) {
     checked += r.checked;
     broken.push(...r.broken);
   }
-  return { docs: docs.length, checked, broken };
+  return { docs: docs.length, checked, broken: broken.filter((b) => !ignored(root, b)) };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

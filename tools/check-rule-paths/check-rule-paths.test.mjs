@@ -39,9 +39,24 @@ test("examples, commands, URLs and non-repo paths are not citations", () => {
   assert.deepEqual(broken("AGENTS.md", md), []);
 });
 
-test("AGENTS.md and docs are checked, except meeting records and lesson cards", () => {
-  const files = ["AGENTS.md", "README.md", "docs/rules/git.md", "docs/meetings/m.md", "docs/lessons/README.md", "docs/lessons/registro.md", "docs/lessons/2026-12-19-x.md", "docs/a.png"];
-  assert.deepEqual(docsToCheck(files), ["AGENTS.md", "docs/rules/git.md", "docs/lessons/README.md", "docs/lessons/registro.md"]);
+test("rule files are checked, except meeting records and lesson cards", () => {
+  const files = [
+    "AGENTS.md", "README.md", "REVIEW.md", "CODING_STANDARDS.md", "GLOSSARY.md", "docs/rules/git.md", "docs/meetings/m.md",
+    "docs/lessons/README.md", "docs/lessons/registro.md", "docs/lessons/2026-12-19-x.md", "docs/a.png",
+    ".agents/skills/enjambre/SKILL.md", ".agents/skills/enjambre/notes.md", "tools/x/README.md",
+  ];
+  assert.deepEqual(docsToCheck(files), [
+    "AGENTS.md", "REVIEW.md", "CODING_STANDARDS.md", "GLOSSARY.md", "docs/rules/git.md",
+    "docs/lessons/README.md", "docs/lessons/registro.md", ".agents/skills/enjambre/SKILL.md",
+  ]);
+});
+
+test("a malformed %-escape in a link is reported, not a crash", () => {
+  assert.deepEqual(broken("AGENTS.md", "See [bad](docs/rules/git%ZZ.md)."), ["docs/rules/git%ZZ.md"]);
+});
+
+test("a file path is checked even when its whole top-level folder is gone", () => {
+  assert.deepEqual(broken("AGENTS.md", "Run `scripts/check.mjs` and read `gone/rules.md`, not `origin/main`."), ["scripts/check.mjs", "gone/rules.md"]);
 });
 
 function repo(files) {
@@ -67,6 +82,13 @@ test("the CLI exits 1 and names file, line and path when a rule file cites a mis
   }
   assert.equal(result?.status, 1);
   assert.match(result.stderr, /AGENTS\.md:3: cites docs\/agents\/swarm\.md/);
+});
+
+test("paths git ignores are local files, not broken citations", () => {
+  const dir = repo({ ".gitignore": ".env\n.context/\n", "AGENTS.md": "Never commit `.env`; plans go to `.context/plan.md`. Read [x](docs/x.md).\n", "docs/x.md": "x\n" });
+  const r = run(dir);
+  assert.ok(r.checked >= 2);
+  assert.deepEqual(r.broken, []);
 });
 
 test("the CLI fails when it found nothing to check instead of passing", () => {
