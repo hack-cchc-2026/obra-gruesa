@@ -18,7 +18,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { discord } from "../discord-mcp/rest.mjs";
+import { discord, savedToken } from "../discord-mcp/rest.mjs";
 import {
   AGENT_CHAT_ID, BOTS, DONE, HORIZON_MS, agentNamePattern, allowedAuthor, hasOwnReaction, ordersIn,
   requestedBot, sameEmoji, threadOf, timeOf,
@@ -224,11 +224,9 @@ async function main() {
 
   const lock = createServer((socket) => socket.destroy());
   await new Promise((resolve, reject) => lock.once("error", reject).listen(LOCK_PORT, "127.0.0.1", resolve))
-    .catch(() => { log(`Ya hay un relay corriendo en este Mac (puerto ${LOCK_PORT} ocupado).`); process.exit(0); });
+    .catch(() => { log(`Ya hay un relay corriendo en este Mac (puerto ${LOCK_PORT} ocupado).`); process.exit(1); });
 
-  const repoEnv = fileURLToPath(new URL("../../.env", import.meta.url));
-  if (!process.env.DISCORD_BOT_TOKEN && existsSync(repoEnv)) process.loadEnvFile(repoEnv);
-  const token = secret("obra-gruesa-discord-bot", "DISCORD_BOT_TOKEN");
+  const token = secret("obra-gruesa-discord-bot", "DISCORD_BOT_TOKEN") ?? savedToken();
   if (!token) { log("Falta el token del bot de Discord (llavero obra-gruesa-discord-bot o DISCORD_BOT_TOKEN)."); process.exit(0); }
 
   const team = loadTeam(teamFile);

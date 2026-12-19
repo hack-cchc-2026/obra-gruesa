@@ -74,7 +74,8 @@ Code Reviewer OG):
 
    Sin `nombres`, ningún agente despierta a un bot; sin `discord_ids`, ningún humano.
 3. Prueba sin llamar a Devin: `node tools/devin-relay/relay.mjs --dry-run`. Muestra cada mensaje que
-   ve y a quién despertaría.
+   ve y a quién despertaría. Si el relay ya está instalado, detenlo antes
+   (`launchctl bootout gui/$(id -u)/cl.obragruesa.devin-relay`): solo corre uno por Mac.
 4. Instala: `tools/devin-relay/install.sh`. Log en `~/Library/Logs/obra-gruesa-devin-relay.log`.
 
 Tests: `node --test tools/devin-relay/relay.test.mjs`.
