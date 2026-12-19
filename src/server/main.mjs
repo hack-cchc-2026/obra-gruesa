@@ -9,6 +9,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..");
 const WEB = join(SRC, "web");
 const PORT = Number(process.env.PORT || 4100);
+const HOST = process.env.HOST || "127.0.0.1";
 
 loadEnv(join(SRC, ".env"));
 
@@ -25,11 +26,12 @@ const PAGES = [
   { prefix: "/manana", dir: "manana" },
   { prefix: "/panel", dir: "panel" },
   { prefix: "/wsp", dir: "wsp" },
+  { prefix: "/llamada/qr", dir: "llamada-qr" },
   { prefix: "/llamada", dir: "llamada" },
   { prefix: "/reporte", dir: "reporte" },
 ];
 
-export async function start({ port = PORT, store = createStore() } = {}) {
+export async function start({ port = PORT, host = HOST, store = createStore() } = {}) {
   if (!store.meta().now) store.replace(buildSeed());
   const routes = await loadRoutes();
 
@@ -63,8 +65,8 @@ export async function start({ port = PORT, store = createStore() } = {}) {
     }
   });
 
-  await new Promise((resolve) => server.listen(port, resolve));
-  console.log(`Torre de control en http://localhost:${server.address().port}/manana`);
+  await new Promise((resolve) => server.listen(port, host, resolve));
+  console.log(`Torre de control en http://${host}:${server.address().port}/manana`);
   return { server, store };
 }
 
@@ -119,7 +121,7 @@ function redirect(res, to) {
   res.end();
 }
 
-function loadEnv(file) {
+export function loadEnv(file) {
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);

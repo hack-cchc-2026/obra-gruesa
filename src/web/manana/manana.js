@@ -514,6 +514,7 @@
   });
 
   live.onChange((state, ev) => {
+    if (ev?.table === "adicionales" && ev.row.estado === "registrado") toast(`Adicional registrado · respaldo N° ${ev.row.respaldo}`);
     if (ev && ev.type !== "reset" && !["findings", "meta", "commitments"].includes(ev.table)) return;
     render();
   });
