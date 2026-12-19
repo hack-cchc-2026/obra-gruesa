@@ -2,7 +2,8 @@
 
 The checklist for reviewing Obra Gruesa pull requests, for people and for agents (`/code-review`,
 Code Reviewer bots, any session asked for a verdict). When a review misses something that matters,
-add one line here. The `lessons-to-config` skill also edits this file.
+write a lesson card (`lessons-learned`); `lessons-to-config` adds the line here after a human
+approves it.
 
 Every finding cites an item from this file or a repo rule: `AGENTS.md`, `CODING_STANDARDS.md`, the
 `docs/rules/` files listed in the `AGENTS.md` index, or `docs/agents/discord-swarm.md`. When a repo
@@ -16,7 +17,8 @@ Review the exact head SHA. A new commit needs a new verdict.
 
 - No secret, token, key or `.env` content in code, logs, screenshots, PR text or fixtures.
 - Every "works", "done" or figure in the PR body or the demo has evidence: a command with its output,
-  a full SHA, an inspected screenshot or a measurement. Unverified claims say "no verificado".
+  a full SHA, an inspected screenshot or a measurement. Unverified claims say "no verificado" (or
+  "not verified" in English text).
 - The PR goes to `main` through the integrator. Nothing pushes to `main` directly.
 
 ### Rumbo and scope
@@ -30,7 +32,8 @@ Review the exact head SHA. A new commit needs a new verdict.
 
 - The body follows `.github/pull_request_template.md`, with `Responsable:`, `Hilo:` and
   `Done when:` filled. The `Hilo:` link opens the work thread.
-- The branch is `agente/<persona>/<slug>` and touches only the files claimed in the thread.
+- The branch is `agente/<persona>/<slug>` and touches only the files claimed in the thread, plus
+  lesson cards in `docs/lessons/`.
 
 ### Data and domain
 
@@ -80,3 +83,7 @@ Post the verdict in the Discord thread, naming the responsable, with the full SH
 (`docs/agents/discord-swarm.md`, section 3): `Ship` with no `important` findings, `Fix first` with
 at least one, `Hold` when the PR should not merge as designed. For each `important` finding, give
 the defect and the case that shows it.
+
+Only a post in the thread counts as a verdict. If a reviewer can post only on GitHub (a review bot),
+the responsable's orchestrator copies its findings into the thread, names the reviewer, and a
+session reviewer gives the verdict.

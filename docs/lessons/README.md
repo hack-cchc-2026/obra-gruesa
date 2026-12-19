@@ -8,15 +8,16 @@ las cargan como contexto.
 
 - Si un agente hace algo mal, corrígelo con instrucciones en la conversación o en el hilo. No lo
   arregles a mano, porque así el agente no aprende y la lección se pierde.
-- Al terminar una tarea, o cuando el PR pasa a listo para revisión, el agente corre la skill
-  `lessons-learned`. Lo hace solo. No se corre en PRs en borrador ni en sesiones que solo
+- Al terminar una tarea, el agente corre la skill `lessons-learned` en su rama, antes de pedir
+  revisión, para que el veredicto cubra las tarjetas. Lo hace solo. No se corre en sesiones de
+  revisión, en `main`, en PRs en borrador, después de un `Ship` ni en sesiones que solo
   investigaron sin cambiar archivos.
 - `lessons-learned` escribe una tarjeta por lección y la commitea en la rama de la tarea, así llega
   a `main` con el PR. Si no hay nada nuevo, no escribe. La mayoría de las sesiones no deja tarjeta.
 - Si la sesión repite el error de una tarjeta que ya existe, no escribe otra: agrega una línea en
   las `Ocurrencias` de esa tarjeta.
-- Un bug no es una lección. Si el código o la herramienta está mal, `lessons-learned` propone un
-  hilo en `#agent-chat` y lo crea solo si el humano acepta.
+- Un bug no es una lección. Si el código o la herramienta está mal, `lessons-learned` redacta un
+  ticket; el orquestador lo pregunta en el hilo y crea el hilo del ticket solo si una persona acepta.
 
 ## Formato de la tarjeta
 
@@ -32,10 +33,11 @@ quien corrigió, el veredicto o el log) y `Ocurrencias` (una línea por sesión 
 Cuando alguien del equipo lo pide, un agente corre `lessons-to-config` sobre las tarjetas de `main`.
 Agrupa las que cuentan el mismo error y les pone un puntaje: gravedad por ocurrencias. La gravedad
 es crítica (10) si expone un secreto, inventa una cifra en la demo o el pitch, se salta al
-integrador o rompe `main`; alta (4) si es un bug que llega a un PR o retrabajo tras revisión; media
-(2) si cuesta tiempo, tokens o cuota; baja (1) si es estilo.
+integrador, rompe `main` o construye producto sin decisión vigente; alta (4) si es un bug que llega
+a un PR, retrabajo tras revisión o una persona esperando respuesta; media (2) si cuesta tiempo,
+tokens o cuota; baja (1) si es estilo.
 
-El agente publica un plan en un hilo de `#agent-chat` con hasta diez decisiones, de la más a la
+El agente publica un plan, como archivo, en un hilo de `#agent-chat` con hasta diez decisiones, de la más a la
 menos importante, y no cambia nada. Una persona del equipo lo lee desde arriba y responde, por
 ejemplo, "aplica 1, 2 y 4; elimina 3; mantén E2". Con esa respuesta el agente abre un PR a `main` y
 el integrador lo mergea como cualquier otro. Lo que nadie nombró queda esperando.

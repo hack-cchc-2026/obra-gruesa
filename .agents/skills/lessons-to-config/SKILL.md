@@ -130,21 +130,25 @@ Then these points:
 After the sections, add: **Para eliminar** (cards to delete with ids E1, E2…, path and reason) and
 **En espera** (how many cards wait, and the five with the highest puntaje).
 
-Post the plan in the work thread in `#agent-chat` (as a file if it is long), with the counts and
-the titles with their puntaje. Ask the human to answer with the numbers to apply and to delete, for
+Post the plan as a file in the work thread in `#agent-chat` (`send_message` with `files`), with the
+counts and the titles with their puntaje. That copy in the thread is the source for phase 6, since
+another session may apply it and `.context/` does not travel between worktrees. If the human asked
+outside Discord, open a thread for it first. Ask the human to answer with the numbers to apply and to delete, for
 example "aplica 1, 2 y 4; elimina 3; mantén E2". A decision they do not name stays waiting and
 comes back in the next run. Stop and wait. Only a human teammate's answer counts, never another
 agent's.
 
 ## 6. Apply
 
-When the human answers, mark each decision in the plan as "Aplicar", "Eliminar" or "Sin revisar".
+When the human answers, download the plan from the thread and mark each decision as "Aplicar", "Eliminar" or "Sin revisar".
 Then, in your own worktree, create `agente/<persona>/lecciones-YYYY-MM-DD` from `origin/main`:
 
 - Read the whole destination first. Fix or remove any rule the new one contradicts or makes
   obsolete, as the plan says.
 - Prefer editing an existing line over adding one. One concise line per rule, with the reason when
   it is not obvious. Write rules in English and follow `docs/rules/writing.md`.
+- For every applied ticket decision, create its thread in `#agent-chat` with the format of
+  `docs/agents/issue-tracker.md`, and link it in the plan, before you delete its cards.
 - Delete with `git rm` the cards of every applied decision, the cards the human named to delete,
   and the Para eliminar cards the human did not keep. Keep every other card untouched.
 - Check that every link you added resolves, and that `git diff --stat origin/main` touches only the

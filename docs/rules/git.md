@@ -4,8 +4,9 @@
   optional and names the area, such as `fix(granola-sync): …`. Types: `feat`, `fix`, `docs`,
   `style`, `refactor`, `test`, `chore`, `ci`, `perf`, `build`, `revert`. The summary is short,
   lowercase and has no trailing period; Spanish is fine.
-- Start each task from a fresh `origin/main` in its own worktree and branch
-  (`agente/<persona>/<slug>`). Before you open the PR, merge `origin/main` into the branch again.
+- Start each task that edits files from a fresh `origin/main` in its own worktree and branch
+  (`agente/<persona>/<slug>`). Read-only workers (research, review) may share the orchestrator's
+  checkout. Before you open the PR, merge `origin/main` into the branch again.
 - Stage by path (`git add -- <paths>` or `git commit -- <paths>`), never `git add -A` or `git add .`.
   Check `git status` before each commit. When several agents share one checkout, commit only your
   own files and leave nothing staged between steps.

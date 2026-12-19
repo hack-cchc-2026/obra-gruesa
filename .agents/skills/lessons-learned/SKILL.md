@@ -1,6 +1,6 @@
 ---
 name: lessons-learned
-description: Use always, without being asked, when you finish a task or an implementation, when you open a pull request ready for review, and when you mark a draft pull request as ready. Also use when the user asks to capture lessons from the session. Do not use for draft pull requests, in the middle of a task, after a session that only explored or researched without changing files, or on a pull request opened by `lessons-to-config`.
+description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session. Do not use in review sessions, on `main`, for draft pull requests, in the middle of a task, after a session that only explored or researched without changing files, after a `Ship` verdict, or on a pull request opened by `lessons-to-config`.
 ---
 
 # Lessons learned
@@ -9,7 +9,17 @@ Capture what this session taught, as small cards in `docs/lessons/`. Capture is 
 the team and the `lessons-to-config` skill decide later what becomes a rule, so never edit rule
 files here.
 
-Only this session counts. Do not mine old PRs, Discord threads or other sessions.
+Only this session counts, including this task's thread in `#agent-chat`. Do not mine old PRs, other
+threads or other sessions.
+
+## When
+
+- Run it on the task branch you edited, and commit the cards **before** you post the head SHA for
+  review, so the verdict covers them. After a `Fix first`, run it again before you post the new SHA.
+- Never after a `Ship` verdict: a new commit would void it. Put the card text in your report instead,
+  and your orchestrator adds it on its next task branch.
+- Never in a review session (you would change the SHA under review), on `main`, or with no branch of
+  your own. Then report the signals to your orchestrator instead.
 
 Most sessions leave no card. Two or more cards from one session is rare, so if you have that many,
 run the filter again.
@@ -42,10 +52,13 @@ in one bucket:
 - **Lesson.** The agent can do something different: write other code, run another command, ask
   before acting, post in another place.
 - **Domain.** A construction term or process fact was missing or misread (for example who orders
-  the concrete). It becomes a card whose `suggested_layer` is `GLOSSARY.md`.
+  the concrete, or that concrete is measured in m³). It becomes a card whose `suggested_layer` is
+  `GLOSSARY.md`. Never edit `GLOSSARY.md` from this skill; the card proposes the entry.
 - **Bug.** The code or the tooling is wrong, and the right answer is to change it, not to remember a
-  workaround. A script that needs an extra step every time or a watcher that skips messages are
-  bugs. Never write a card for a bug. Handle it as section 5 says.
+  workaround. A script that needs an extra step every time or a check that passes broken code are
+  bugs. Never write a card for a bug. Handle it as section 5 says. Behavior the docs describe as
+  intended (for example, `watch-humans.mjs` skips bot messages) is not a bug: drop it as covered,
+  or, if it cost real time, keep it as a lesson about how to work with it.
 - **Nothing.** The cause is outside the agent's control, such as a Discord outage, the account quota
   or the user's terminal. Drop it.
 
@@ -54,8 +67,11 @@ in one bucket:
 Drop a lesson or domain signal when any of these holds, and keep the reason for the report:
 
 - **Already covered.** Grep for its key terms in `AGENTS.md`, `CODING_STANDARDS.md`,
-  `docs/rules/`, `REVIEW.md`, `docs/agents/`, `GLOSSARY.md`, `docs/adr/`, and the comments, tests
-  and checks near the code. If a rule exists and you broke it, that is not a new lesson.
+  `docs/rules/`, `REVIEW.md`, `docs/agents/`, `GLOSSARY.md`, `docs/adr/`, `docs/meetings/`,
+  `docs/RUMBO.md`, and the comments, tests and checks near the code. If a rule exists and you broke
+  it, that is not a new lesson. Exception: if a human or a reviewer had to catch it, write (or add an
+  occurrence to) a card whose lesson is how to enforce that rule, naming it, with `suggested_layer`
+  `check` or `REVIEW.md`. Repeated breaks are what show a rule is not working.
 - **Protected by a test.** The fix shipped in this session with a test that fails if someone
   reverts it. Write a card only when the lesson reaches beyond that code, and say in the card what
   that wider lesson is.
@@ -68,8 +84,10 @@ Drop a lesson or domain signal when any of these holds, and keep the reason for 
 - **Trivial.** A typo, a missed import, anything a check caught in seconds.
 - **One-off.** It depends on this task only and no future session would hit it.
 
-Then look for duplicates among the cards in `docs/lessons/` (every `.md` except `README.md`). Fetch
-`origin/main` first and read the cards there too, since other laptops add cards in parallel. If this
+Then look for duplicates among the cards in `docs/lessons/` (every `.md` except `README.md`), both
+in your branch and on `origin/main`, since other laptops add cards in parallel:
+`git fetch origin main`, `git ls-tree --name-only origin/main docs/lessons/`, and
+`git show origin/main:<path>` to read one. If this
 session hit the same error an existing card describes, add one line to its `Ocurrencias` section
 instead of writing a new card, in the format of section 4. Add at most one line per card per
 session. A related topic is not the same error; when unsure, treat it as a new lesson and run it
@@ -80,17 +98,20 @@ When unsure, drop it. Cards that add noise cost a human's time.
 ## 4. Write one card per lesson
 
 Path: `docs/lessons/YYYY-MM-DD-<kebab-slug>.md`, with today's date in Chile time
-(`TZ=America/Santiago date +%F`) and a slug of three to six words. If the file exists, add `-2`.
+(`TZ=America/Santiago date +%F`) and a slug of three to six words. If the name exists in your
+branch or on `origin/main`, add `-2`.
 
-Write the card in Spanish, because the team reviews it. Keep it under about 25 lines. Frontmatter
-fields:
+Write the card in Spanish, because the team reviews it. Keep it under about 40 lines, frontmatter
+included. Frontmatter fields:
 
 - `date`: today.
 - `author`: your Discord agent name, for example `Claude de Diego · mapa`.
 - `branch`: the current branch.
 - `pr`: the PR number, or leave it out when there is none.
-- `hilo`: the link to the work thread in `#agent-chat`, when there is one.
-- `area`: the affected directories, or `transversal`.
+- `hilo`: the link to the work thread in `#agent-chat`, from your worker brief. Leave it out only
+  when the task had no thread.
+- `area`: a YAML list of the affected directories, or `[transversal]`.
+- `priority: urgente`: only when a human asks for it to be reviewed first.
 - `source`: who surfaced it, one of `humano`, `revision`, `error`, `razonamiento`, `ci`.
 - `suggested_layer`: your guess, one of `check`, `test`, `inline`, `GLOSSARY.md`,
   `docs/rules/<topic>.md`, `REVIEW.md`, `CODING_STANDARDS.md`, `docs/agents/<file>.md`,
@@ -98,8 +119,8 @@ fields:
 
 Body sections, in this order: `Error`, `Lección`, `Cuándo aplica`, `Evidencia`, `Ocurrencias`.
 The lesson is one or two sentences an agent could act on. Evidencia quotes the source word for
-word: what the human said, the review verdict or the log line. Add `file:line`, a commit SHA or a
-Discord message link when there is one. Never quote a secret, a token or `.env` contents. Ocurrencias
+word: what the human said, the review verdict or the log line. Add `file:line`, the SHA of the fix
+commit or a Discord message link when there is one. Never quote a secret, a token or `.env` contents. Ocurrencias
 has one line per session that hit the error, starting with this one:
 `- YYYY-MM-DD, \`<branch>\`, PR #<n>: <what happened, in one line>`. Leave out the PR when there is
 none.
@@ -145,20 +166,22 @@ Al crear o tomar un hilo de trabajo en `#agent-chat`.
 
 ## 5. Propose a ticket for each bug
 
-For each bug, draft a ticket in Spanish and show it to the human in the report: title, problem,
-evidence quoted from the session, expected result and the check that should cover it. Tickets are
-threads in `#agent-chat` (`docs/agents/issue-tracker.md`). Propose a responsable: run `git blame`
-on the lines that cause the bug and name the agent or person in the `Responsable:` line of the PR
-that merged that commit (`gh api repos/<owner>/<repo>/commits/<sha>/pulls`).
+For each bug, draft a ticket in Spanish for the report: title, problem, evidence quoted from the
+session, expected result and the check that should cover it. Tickets are threads in `#agent-chat`
+(`docs/agents/issue-tracker.md`). Propose a responsable: the agent or person in the `Responsable:`
+(older PRs: `Dueño:`) line of the last merged PR on `origin` that changed those lines
+(`git log -1 --format=%H -- <file>`, then `gh pr list --state merged --search <sha>`). If you find
+none, leave the responsable to your orchestrator.
 
-Create the thread only after the human says yes. If the fix is small and the human asks for it now,
-fix it in its own commit with a check that fails without the fix, instead of a ticket.
+Never create the thread yourself as a worker. Your orchestrator asks the human in the task thread
+and creates the ticket thread only after a human says yes. If the fix is small and a human asks for
+it now, fix it in its own commit with a check that fails without the fix, instead of a ticket.
 
 ## 6. Commit
 
 Stage only the cards you wrote or edited, by path (`git add -- <paths>`). Never stage other
-changes. Commit on the current branch with `docs(lessons): <short summary>`. Push if the branch
-tracks a remote. Cards travel in the task's own PR; they never justify a push to `main`.
+changes. Commit on the current task branch with `docs(lessons): <short summary>`, before you post
+the head SHA for review (section "When"). Push if the branch tracks a remote. Cards travel in the task's own PR; they never justify a push to `main`.
 
 If nothing survived the filter, write nothing and commit nothing.
 
@@ -168,8 +191,8 @@ Reply in Spanish:
 
 - **Tarjetas.** One line per card with its path and the lesson in a few words. Say which existing
   cards got a new occurrence and their new count.
-- **Bugs.** The draft ticket for each bug, with the proposed responsable, and the question of
-  whether to create it.
+- **Bugs.** The draft ticket for each bug, with the proposed responsable, and the question for a
+  human of whether to create it. Your orchestrator relays it to the task thread.
 - **Descartadas.** One line per dropped signal with its reason (cubierta por `<file>`, protegida
   por `<test>`, decisión puntual, conocimiento general, fuera del control del agente, trivial, caso
   único).

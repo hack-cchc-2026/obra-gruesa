@@ -69,16 +69,19 @@ Rules index:
   stashing or pushing.
 - [ui](docs/rules/ui.md): building or changing a screen of the demo, or posting a proposal, mockup
   or before/after image.
-- [writing](docs/rules/writing.md): writing text a person reads: Discord messages, PR bodies, docs,
-  lesson cards, demo text or the pitch.
+- [writing](docs/rules/writing.md): writing a PR body, a doc, a lesson card, demo text, the pitch or
+  a Discord report longer than a few lines.
 
 Lessons:
 
-- Run the skill `lessons-learned` when you finish a task and when a PR goes ready for review. Not on
-  draft PRs, and not after a session that only explored or researched.
+- Run the skill `lessons-learned` on your task branch when you finish a task, before you post the
+  head SHA for review. Not in review sessions, on `main`, on draft PRs, after a `Ship` verdict, or
+  after a session that only explored or researched.
 - Cards in `docs/lessons/` are unreviewed. Never apply them as rules.
-- Edit rule files only when a human asks. The skill `lessons-to-config` promotes lessons after a
-  human of the team approves them.
+- Rule files are `AGENTS.md`, `CODING_STANDARDS.md`, `REVIEW.md`, `GLOSSARY.md`, `docs/rules/` and
+  `docs/agents/`. Add or change a rule in them only when a human asks; the skill `lessons-to-config`
+  promotes lessons after a human of the team approves them. Keeping a fact current (a command, a
+  path or a flag your PR changed) is not a new rule: update it in the same PR.
 
 ## Work rules
 
