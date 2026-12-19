@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { agentEntry, appendAgentInbox, deliver, gitBranch, mentionedAgents, ownPullRequests, TEAM_WEBHOOK_ID } from "./agent-inbox.mjs";
+import { agentEntry, agentRouter, appendAgentInbox, deliver, gitBranch, mentionedAgents, ownPullRequests, TEAM_WEBHOOK_ID } from "./agent-inbox.mjs";
 
 const HOOK = fileURLToPath(new URL("./agent-inbox.mjs", import.meta.url));
 const snowflake = (ms) => String(BigInt(ms - 1420070400000) << 22n);
@@ -124,4 +124,44 @@ test("the hook stays silent when the watcher has written nothing", () => {
     input: JSON.stringify({ session_id: "s4", cwd: root }) });
   assert.equal(result.status, 0);
   assert.equal(result.stdout + result.stderr, "");
+});
+
+test("a verdict read before its PR is listed reaches the inbox at the next PR list, once", () => {
+  const entries = [];
+  const lines = [];
+  const router = agentRouter({ append: (entry) => entries.push(entry), print: (line) => lines.push(line) });
+  router.update({ persona: "Daniel", own: [] });
+  router.handle(message("Fix first: falta el caso negativo."), "777");
+  router.handle(message("PR #15 sigue en CI"), "777");
+  assert.equal(entries.length, 0);
+  router.update({ own });
+  router.update({ own });
+  assert.deepEqual(entries.map((entry) => entry.branches), [["agente/daniel/sin-gh"]]);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^AGENT 777 \d+$/);
+});
+
+test("past the context limit, the rest arrives at the next tool call without repeats", () => {
+  const { root, file } = sandbox();
+  const now = Date.now();
+  for (let i = 0; i < 20; i++) appendAgentInbox({ ...entry(snowflake(now - 20 + i), ["claude de daniel"]), content: "x".repeat(600) }, file);
+  const input = { session_id: "s5", cwd: root };
+  const ids = [];
+  for (let text; (text = deliver(input, file));) {
+    assert.ok(text.length <= 8000);
+    ids.push(...text.match(/mensaje \d+/g));
+  }
+  assert.equal(ids.length, 20);
+  assert.equal(new Set(ids).size, 20);
+});
+
+test("refuses an inbox directory that other accounts can write", () => {
+  const { root } = sandbox();
+  const shared = join(root, "shared");
+  mkdirSync(shared);
+  chmodSync(shared, 0o777);
+  const file = join(shared, "inbox.jsonl");
+  assert.throws(() => appendAgentInbox(entry(snowflake(Date.now()), ["claude de daniel"]), file), /mode 0700/);
+  writeFileSync(file, JSON.stringify(entry(snowflake(Date.now()), ["claude de daniel"])) + "\n");
+  assert.throws(() => deliver({ session_id: "s6", cwd: root }, file), /mode 0700/);
 });

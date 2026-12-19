@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import { agentEntry, appendAgentInbox, ownPullRequests } from "./agent-inbox.mjs";
+import { agentRouter, ownPullRequests } from "./agent-inbox.mjs";
 import { agentChatThreads, inboxDirectory, localPage, scrub, snapshot, watched } from "./inbox.mjs";
 import { ASK_FOR_TOKEN, discord, savedToken } from "./rest.mjs";
 
@@ -56,6 +56,7 @@ const ciWebhook = process.env.DISCORD_CI_WEBHOOK_ID?.trim();
 // Responsable of. The persona is the one the MCP server signs with.
 const run = promisify(execFile);
 const repo = fileURLToPath(new URL("../..", import.meta.url));
+const agents = agentRouter();
 let persona = process.env.DISCORD_AGENT_PERSON?.trim();
 let own = [];
 async function refreshOwnPullRequests() {
@@ -66,6 +67,11 @@ async function refreshOwnPullRequests() {
     own = ownPullRequests(JSON.parse(stdout), persona);
   } catch (error) {
     console.error(`No AGENT lines for verdicts until gh answers: ${error.message}`);
+  }
+  try {
+    agents.update({ persona, own });
+  } catch (error) {
+    console.error(`Agent inbox: ${error.message}`);
   }
 }
 await refreshOwnPullRequests();
@@ -97,7 +103,7 @@ for (;;) {
   }
   await Promise.all([...cursors].map(async ([id, cursor]) => {
     const local = localChannels.find(c => c.id === id);
-    if (cursor.discovered && !local) return;
+    if (cursor.discovered && state && !local) return;
     try {
       let page;
       do {
@@ -114,11 +120,7 @@ for (;;) {
             // Match the webhook ID, not the name: any agent can choose its display name.
             console.log(`CI ${id} ${message.id}`);
           } else if (message.webhook_id) {
-            const entry = agentEntry({ ...message, content: scrub(message.content ?? "") }, id, { persona, own });
-            if (entry) {
-              appendAgentInbox(entry);
-              console.log(`AGENT ${id} ${message.id}`);
-            }
+            agents.handle({ ...message, content: scrub(message.content ?? "") }, id);
           }
           save(cursor.file, message.id);
           cursor.after = message.id;

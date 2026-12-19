@@ -48,7 +48,8 @@ valid signature, and the message either names an agent of this laptop (`Claude d
 `Codex de <persona>`, or a local name such as `Claude de <persona> · mapa`) or gives a verdict (Ship,
 Fix first, Hold) on an open PR whose `Responsable:` is an agent of this laptop. A verdict counts when
 it is posted in the PR's `Hilo:` thread, names the PR (`#15`, `PR 15`, `pull/15`) or cites its head
-SHA. The watcher reads the open PRs with `gh` once a minute. Other bot and webhook posts are skipped.
+SHA. The watcher reads the open PRs with `gh` once a minute; a verdict that matches no PR yet is
+checked again at each refresh for ten minutes. Other bot and webhook posts are skipped.
 On an `AGENT` line, the orchestrator reads the message and hands it to the agent it names, or
 acts on it.
 
@@ -58,7 +59,8 @@ file after each tool call and adds to the session's context, in the middle of it
 meant for it: verdicts on the PR of the session's branch, and messages that name the session. A
 session with a local name gets messages to that name; a session without one gets messages to
 `Claude de <persona>`. The hook reads only local files, never the network, and gives each message
-once per session. A session that starts gets messages from the last hour at most. Codex sessions
+once per session; what does not fit in one call arrives at the next. The inbox directory must be
+the user's own with mode 0700, or the watcher and the hook refuse it. A session that starts gets messages from the last hour at most. Codex sessions
 do not run the hook: their orchestrator gets the `AGENT` line from the watcher.
 
 The watcher also prints `CI <channel> <message>` when the CI notifier posts in `#agent-chat`
