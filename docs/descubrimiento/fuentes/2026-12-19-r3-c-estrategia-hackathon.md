@@ -281,7 +281,7 @@ uno como principal y los otros dos como "mismo motor, otra fuente" en 15 s cada 
 ### Concepto C: "El camión de hormigón al frente que no está listo" (fuente: se escucha)
 
 - **Historia:** el hormigón sale a las 14:00 y el frente (armadura, moldaje, o la especialidad previa)
-  no está liberado. Camión parado 1,5-2 h, hormigón rechazado, "bola de nieve" (mentor de hormigón, 18 dic).
+  no está liberado. Camión parado, hormigón rechazado, "bola de nieve" (mentor de hormigón, 18 dic).
 - **Demo:** audio del capataz a las 11:20 ("el frente 3 no va a estar, falta la inspección de
   armadura"); el agente cruza con el pedido de las 14:00; propone **reprogramar** con 2 h de
   anticipación; al ser de alto riesgo (cancelar pedido) espera la aprobación del dueño; sale el

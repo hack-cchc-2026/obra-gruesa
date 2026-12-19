@@ -42,7 +42,7 @@ Las cuatro fuentes cuentan lo mismo desde lugares distintos:
 
 | Quién decide | Con qué decide hoy | Qué pasa | Fuente |
 |---|---|---|---|
-| Proveedor de hormigón (despacho) | Lo contratado y el pedido por teléfono | Camiones esperando, hormigón que llega "frío", pedidos anulados | E1 |
+| Proveedor de hormigón (despacho) | Lo contratado y el pedido por teléfono | Camiones esperando, hormigón que llega tarde, pedidos anulados | E1 |
 | Oficina central | Avance declarado por la obra, inflado | El atraso aparece tarde, cuando ya no se recupera | E1, E0 |
 | Especialidades | Plano o modelo que no refleja lo ejecutado | Choques entre especialidades, retrabajo, cotas que no cuadran | E1, I (#7, BIM as-built) |
 | Industria en general | Información que hay que buscar | 35 % del tiempo en actividades improductivas; 5,5 h/semana buscando información del proyecto | I #2 (A, FMI-PlanGrid 2018, encuesta en EE.UU.) |
@@ -51,7 +51,7 @@ La investigación llega a lo mismo: la causa más citada es la **información in
 que llega tarde a terreno**; RFIs, búsqueda de datos y retrabajo son síntomas (I, "Patrón común").
 
 **Lo que E1 agrega y los informes no dicen:** el desfase no es solo un problema de canal. **Hay un
-incentivo para inflar el avance** ("el atraso es plata"). Toda herramienta que dependa de que alguien
+incentivo para inflar el avance**. Toda herramienta que dependa de que alguien
 declare el avance hereda ese sesgo.
 
 ## 2. Catálogo de dolores
@@ -67,8 +67,8 @@ supuesto más riesgoso.
   y el atraso se acumula sobre los camiones siguientes.
 - **Alternativa actual:** llamadas y WhatsApp entre la obra y la planta; el app del proveedor muestra
   horarios.
-- **Evidencia:** **observado** (E1: 6 min/m³ planificados frente a 1,5-2 h reales por camión; 50 m³ =
-  ~7 camiones). E0 lo confirma desde la obra ("el cemento no llegaba"). Sin cifras de la industria en I.
+- **Evidencia:** según E1, una descarga tardía retrasa otras entregas.
+  E0 reporta demoras desde la obra ("el cemento no llegaba"). Sin cifras de la industria en I.
 - **Supuesto más riesgoso:** que el atraso **lo cause la obra** con frecuencia y no la planta o el
   tráfico. Hoy solo tenemos la versión del proveedor.
 - **Dato que falta:** costo de un camión esperando y de un hormigón rechazado, y quién lo paga.
@@ -90,7 +90,7 @@ supuesto más riesgoso.
   especialidad trabaja con la versión anterior.
 - **Alternativa actual:** papel, planos impresos, avisos de palabra; en obras con BIM, un modelo que
   no se actualiza (as-built inexacto).
-- **Evidencia:** **observado** (E1: 7,5 contra 7,8 m; "te encuentras con una pared"). I: 52 % del
+- **Evidencia:** **observado** (E1: diferencias entre el modelo y la obra). I: 52 % del
   retrabajo atribuido a datos malos y mala comunicación (A, autodeclarado); RFIs: 796 por proyecto,
   9,7 días de respuesta (B, no revisado por pares); adopción BIM en Chile ocasional y básica (B).
 - **Supuesto más riesgoso:** que una obra chilena típica (sin BIM) tenga **algún registro digital**
@@ -130,9 +130,9 @@ se puede **captar en terreno con los componentes que hay** y cuál no.
 
 | Dolor | En la lista L | E1 lo confirma | ¿Hay algo físico que captar? (P2, P3) | Prototipo de `#general` que lo toca | Lectura |
 |---|---|---|---|---|---|
-| D1 Frente no listo para el hormigón | L#8 hormigón que no llega a tiempo, L#7 materiales | **Sí, con cifras**, desde el proveedor | Sí: el momento de cada descarga, su duración, el tiempo desde el último camión, la temperatura | C (Reloj de junta fría) | La única fuente independiente que coincide con L. El dato es simple (tiempo, temperatura) |
-| D2 Avance declarado ≠ real | L#5 reportes de memoria, L#6 la oficina no ve el terreno, L#1 asistencia | Sí ("el problema es la mentira") | Sí: quién entró a qué frente y cuándo, con RFID o radar | A (Guardián de recinto) | El dolor más amplio. E1 avisa que ya hay cámaras que miden avance |
-| D3 Cambios que no llegan a las otras especialidades | L#3 una especialidad daña a otra, L#2 fuera de secuencia, L#4 instrucciones que se pierden | Sí (pilar, cota 7,5 vs 7,8) | En parte: un aviso en el frente ("no perforar muro norte"). El cambio en sí vive en el plano o el modelo | A | Lo físico solo muestra el aviso; el origen del dato es software o BIM |
+| D1 Frente no listo para el hormigón | L#8 hormigón que no llega a tiempo, L#7 materiales | **Sí**, desde el proveedor | Sí: el momento de cada descarga, su duración, el tiempo desde el último camión, la temperatura | C (Reloj de junta fría) | La única fuente independiente que coincide con L. El dato es simple (tiempo, temperatura) |
+| D2 Avance declarado ≠ real | L#5 reportes de memoria, L#6 la oficina no ve el terreno, L#1 asistencia | Sí (incentivos para inflar el avance) | Sí: quién entró a qué frente y cuándo, con RFID o radar | A (Guardián de recinto) | El dolor más amplio. E1 avisa que ya hay cámaras que miden avance |
+| D3 Cambios que no llegan a las otras especialidades | L#3 una especialidad daña a otra, L#2 fuera de secuencia, L#4 instrucciones que se pierden | Sí (cambios sin aviso y diferencias con el modelo) | En parte: un aviso en el frente ("no perforar muro norte"). El cambio en sí vive en el plano o el modelo | A | Lo físico solo muestra el aviso; el origen del dato es software o BIM |
 | D4 Todo a última hora | L#13 jefe de obra saturado | Sí (pedidos concentrados al final de la semana) | No directamente: es un problema de **restricciones** y de programa | - | Difícil de atacar con hardware |
 | D5 Calor y clima | L#10 calor | Sí, y agrega el efecto en el hormigón | Sí: temperatura, humedad, sol | B (Estación de calor); C usa la temperatura | Contradicción abierta: ¿a quién le importa? (E1 duda) |
 | D6 Ejecución "al ojo" | - | Indirecto (moldajes, cotas) | Sí, pero la medición precisa necesita otros sensores (distancia, láser) que no están en P3 | - | Fuera de los componentes actuales |
@@ -180,7 +180,7 @@ Para Lean: primero lo que, si es falso, mata la idea.
 | S2 | Alguien paga el costo de la espera y le importa | D1 | Preguntar al proveedor (E1) y a una constructora quién paga la sobrestadía y cuánto | Existe un cobro o una pérdida con monto |
 | S3 | Hay un dueño que gana con el avance real | D2 | Preguntar a un jefe de obra y a alguien de la oficina central qué harían con el avance real diario | La oficina central lo quiere y el jefe de obra no lo bloquea |
 | S4 | Las obras chilenas tienen algún registro digital de lo ejecutado | D3 | Preguntar qué usan hoy: papel, Excel, app, BIM | Más de la mitad tiene algo digital |
-| S5 | El ~40 % de anulaciones es real | D1 | Pedir el dato al mentor de hormigón | Cifra con fuente |
+| S5 | Las anulaciones afectan una parte importante del volumen pedido | D1 | Contrastar pedidos y despachos agregados | Proporción con fuente |
 | S6 | La contradicción del calor es la regla | D5 | Hablar con 2 maestros más | Se repite |
 
 ## 5. Preguntas abiertas (para el siguiente experto)

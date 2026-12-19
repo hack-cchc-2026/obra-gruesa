@@ -52,7 +52,7 @@ demo) da:
 | 3 | **Clasificar solas las causas de no cumplimiento** | Lee la reunión o el chat y propone la causa; el dueño corrige | Aprendizaje semana a semana | Coincidencia con la clasificación de un experto; tiempo ahorrado en el registro |
 | 4 | **Anticipar faltantes de materiales** | Cruza el lookahead con las órdenes de compra y las guías de despacho, y avisa al encargado de compras | Plazo | Faltantes detectados antes de la fecha; incumplimientos por abastecimiento (**14-21%**) |
 | 5 | **Avisar un cambio de plano a los afectados** | Detecta el cambio entre versiones y avisa en tres líneas a quien le afecta. Los avisos de alto riesgo esperan al dueño | Retrabajo y calidad | Minutos desde el cambio hasta que el afectado confirma recepción (**sin línea base publicada**) |
-| 5b | **Verificar el frente antes de hormigonar** | Cruza el protocolo, la foto y el clima, y le confirma o reprograma el despacho al proveedor | Espera del camión, hormigón rechazado | Minutos de espera (**1,5-2 h según el mentor de hormigón**); m³ rechazados o anulados |
+| 5b | **Verificar el frente antes de hormigonar** | Cruza el protocolo, la foto y el clima, y le confirma o reprograma el despacho al proveedor | Espera del camión, hormigón rechazado | Minutos de espera; m³ rechazados o anulados |
 
 **La idea clave:** los accionables 1, 2 y 3 son **un mismo ciclo**: detectar lo que no está listo,
 confirmar con quien tiene que llegar, registrar por qué falló y aprender. Se apoya en la mejor

@@ -36,7 +36,7 @@ Fecha: 18 dic 2026. Integra las cinco notas del 18 dic (`../fuentes/2026-12-18-a
   - La espera y el transporte de materiales son parte del 28% de tiempo de soporte (CDT 2025) [V].
 - **Quién lo ataca:**
   - iConstruye y Prevision (compras y bodega, registran después).
-  - Fraguando Lab (Melón, desde el proveedor).
+  - Fraguando Lab (desde el proveedor).
   - Obra Scan 360 (Reto Construye Academia 2026, pérdidas y excesos de stock).
 - **Hueco:** anticipar el faltante desde el programa de la obra, no desde la orden de compra.
 
