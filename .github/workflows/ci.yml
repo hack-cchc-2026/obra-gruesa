@@ -1,0 +1,49 @@
+# discord-notify.yml listens to this workflow by its name: keep `name: CI`.
+name: CI
+
+on:
+  pull_request:
+    # `edited`: a change to the `Archivos:` line of the body runs the clash check again.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test 'tools/**/*.test.{mjs,js,cjs}' '.agents/skills/**/*.test.{mjs,js,cjs}'
+
+  # Fails when an older open PR (drafts included) changes or reserves a path of this PR.
+  # Rules and tests: tools/choques/choques.mjs.
+  choques:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compare paths with the older open PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr view "$PR" -R "$REPO" --json number,baseRefName,headRefName,body,files > "$RUNNER_TEMP/self.json"
+          gh pr list -R "$REPO" --state open --limit 200 --json number,title,baseRefName,headRefName,isDraft,body,files > "$RUNNER_TEMP/open.json"
+          node tools/choques/choques.mjs "$RUNNER_TEMP/self.json" "$RUNNER_TEMP/open.json"

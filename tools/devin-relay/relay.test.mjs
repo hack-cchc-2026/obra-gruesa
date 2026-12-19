@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createRelay, createWaker, parseHooks, postWake, usableHooks } from "./relay.mjs";
+import { connectGateway, createRelay, createWaker, identifyWaitMs, parseHooks, postWake, reconnectDelay, seedThreads, usableHooks } from "./relay.mjs";
 import { AGENT_CHAT_ID, BOTS, TEAM_WEBHOOK_ID, agentNamePattern, snowflakeAt, timeOf } from "./rules.mjs";
 
 const NOW = Date.parse("2026-12-19T15:00:00Z");
@@ -20,6 +20,15 @@ const agent = (username, content, extra = {}) => ({
   id: at(0), channel_id: AGENT_CHAT_ID, webhook_id: TEAM_WEBHOOK_ID, author: { id: TEAM_WEBHOOK_ID, username, bot: true }, content, ...extra,
 });
 const reaction = (emoji, me = true) => ({ emoji: { name: emoji }, me, count: 1 });
+
+// Waits for a condition instead of a fixed time, so a loaded machine does not fail the tests.
+async function until(condition, message = "condition", timeoutMs = 5000) {
+  const end = Date.now() + timeoutMs;
+  while (!condition()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${message}`);
+    await sleep(5);
+  }
+}
 
 function setup() {
   const wakes = [];
@@ -125,33 +134,38 @@ test("a bot that was not woken (no webhook) can be woken later for the same mess
   const woken = new Map();
   let hook = false;
   const sent = [];
-  const waker = createWaker({ send: async (bot, orders) => (hook ? sent.push(orders[0].message_id) : false), woken, debounceMs: 5 });
+  let tries = 0;
+  const waker = createWaker({ send: async (bot, orders) => (++tries, hook ? sent.push(orders[0].message_id) : false), woken, debounceMs: 5, log: () => {} });
   waker.wake(BOTS[0], { kind: "pedido", message_id: "9" });
-  await sleep(30);
+  await until(() => tries === 1);
+  await sleep(10);
   assert.equal(woken.size, 0);
   hook = true;
   waker.wake(BOTS[0], { kind: "pedido", message_id: "9" });
-  await sleep(30);
+  await until(() => sent.length === 1);
   assert.deepEqual(sent, ["9"]);
 });
 
 test("the waker sends one wake per message, groups a burst and stops at the hourly cap", async () => {
   const sent = [];
   const woken = new Map();
-  const waker = createWaker({ send: async (bot, orders) => sent.push([bot.name, orders.map((o) => o.message_id)]), woken, debounceMs: 5, maxPerHour: 2 });
+  const lines = [];
+  const waker = createWaker({
+    send: async (bot, orders) => sent.push([bot.name, orders.map((o) => o.message_id)]), woken, debounceMs: 5, maxPerHour: 2, log: (l) => lines.push(l),
+  });
   const [analyst] = BOTS;
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
   waker.wake(analyst, { kind: "alto", message_id: "2" });
-  await sleep(30);
+  await until(() => woken.size === 2);
   assert.deepEqual(sent, [["Data Analyst OG", ["1", "2"]]]);
   assert.ok(woken.has("Data Analyst OG:1"));
 
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
   waker.wake(analyst, { kind: "pedido", message_id: "3" });
-  await sleep(30);
+  await until(() => woken.size === 3);
   waker.wake(analyst, { kind: "pedido", message_id: "4" });
-  await sleep(30);
+  await until(() => lines.some((l) => l.startsWith("Tope")), "the cap");
   assert.deepEqual(sent.map(([, ids]) => ids), [["1", "2"], ["3"]], "message 1 is not woken twice; message 4 is over the cap");
 });
 
@@ -209,19 +223,20 @@ test("a wake that fails uses no quota, and a re-read during its retries does not
   let calls = 0;
   const woken = new Map();
   const waker = createWaker({
-    send: async () => { calls++; if (fail) throw new Error("Devin respondió 503"); }, woken, debounceMs: 5, retryMs: 20, maxPerHour: 1,
+    send: async () => { calls++; if (fail) throw new Error("Devin respondió 503"); }, woken, debounceMs: 5, retryMs: 20, maxPerHour: 1, log: () => {},
   });
   const [analyst] = BOTS;
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
-  await sleep(15);
+  await until(() => calls === 1);
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
-  await sleep(120);
+  await until(() => calls === 3);
+  await sleep(50);
   assert.equal(calls, 3, "three tries of one wake, no second send from the re-read");
   assert.equal(woken.size, 0);
 
   fail = false;
   waker.wake(analyst, { kind: "pedido", message_id: "2" });
-  await sleep(30);
+  await until(() => woken.size === 1);
   assert.equal(calls, 4, "the failed wake did not use the only slot of the hour");
   assert.ok(woken.has("Data Analyst OG:2"));
 });
@@ -242,8 +257,7 @@ test("a webhook value that fetch would quote in its error is never used or logge
   const lines = [];
   const waker = createWaker({ send: (bot, orders) => postWake(badUrl, bot, orders), log: (line) => lines.push(line), debounceMs: 5, retryMs: 5 });
   waker.wake(BOTS[0], { kind: "pedido", message_id: "1" });
-  await sleep(80);
-  assert.equal(lines.length, 3);
+  await until(() => lines.length === 3);
   assert.ok(lines.every((line) => !line.includes("FAKEID") && line.endsWith("TypeError")), lines.join("\n"));
 });
 
@@ -255,10 +269,102 @@ test("a wake rejected by Devin is logged with its HTTP status only", async () =>
   const waker = createWaker({ send: (bot, orders) => postWake(hook, bot, orders), log: (line) => lines.push(line), debounceMs: 5, retryMs: 5 });
   try {
     waker.wake(BOTS[0], { kind: "pedido", message_id: "1" });
-    await sleep(100);
+    await until(() => lines.length === 3);
   } finally {
     server.close();
   }
   assert.equal(lines.length, 3);
   assert.ok(lines.every((line) => line.endsWith("HTTP 403") && !line.includes("FAKEID")), lines.join("\n"));
+});
+
+test("two wakes in flight at once both count toward the hourly cap", async () => {
+  const sent = [];
+  const lines = [];
+  let started = 0;
+  let release;
+  const gate = new Promise((r) => (release = r));
+  const waker = createWaker({
+    send: async (bot, orders) => { started++; await gate; sent.push(orders[0].message_id); }, debounceMs: 5, maxPerHour: 2, log: (l) => lines.push(l),
+  });
+  const [analyst] = BOTS;
+  waker.wake(analyst, { kind: "pedido", message_id: "1" });
+  await until(() => started === 1);
+  waker.wake(analyst, { kind: "pedido", message_id: "2" });
+  await until(() => started === 2);
+  release();
+  await until(() => sent.length === 2);
+  await sleep(10);
+  waker.wake(analyst, { kind: "pedido", message_id: "3" });
+  await until(() => lines.some((l) => l.startsWith("Tope")), "the cap");
+  assert.deepEqual(sent, ["1", "2"], "message 3 is over the cap of 2");
+});
+
+test("after reconnecting, ALTO and SIGUE missed in #agent-chat and in active threads wake their bot", () => {
+  const { relay, wakes } = setup();
+  const request = { ...human("Product Engineer OG: arma el mapa. " + HILO, { reactions: [reaction("🛠️")] }), id: at(60) };
+  const stop = { ...human("ALTO todos"), id: at(5) };
+  const old = { ...human("ALTO Code Reviewer OG"), id: at(45) };
+  relay.seed([stop, request, old]);
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), BOTS.map((b) => [b.name, "alto"]));
+  assert.deepEqual(relay.activeThreads(), [THREAD]);
+
+  wakes.length = 0;
+  relay.seedThread(THREAD, [
+    { ...human("SIGUE Product Engineer OG"), id: at(2) },
+    { ...human("ALTO Product Engineer OG"), id: at(3) },
+    { ...human("ALTO Product Engineer OG"), id: at(40) },
+  ]);
+  assert.deepEqual(wakes.map((w) => w.kind), ["alto", "sigue"], "oldest first, only the last 31 minutes");
+});
+
+test("reconnects back off up to 5 minutes and wait when the shared token has few IDENTIFY left", () => {
+  assert.equal(reconnectDelay(0, () => 1), 5000);
+  assert.equal(reconnectDelay(3, () => 1), 40_000);
+  assert.equal(reconnectDelay(20, () => 1), 300_000);
+  assert.equal(reconnectDelay(0, () => 0), 2500);
+  assert.equal(identifyWaitMs({ remaining: 999, reset_after: 5 }), 0);
+  assert.equal(identifyWaitMs({ remaining: 12, reset_after: 3_600_000 }), 3_600_000);
+});
+
+test("a half-open Gateway that never confirms the close makes the relay exit for a clean restart", async () => {
+  const sockets = [];
+  class HalfOpen {
+    constructor(url) { this.url = url; this.sent = []; this.listeners = {}; sockets.push(this); }
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+    send(data) { this.sent.push(JSON.parse(data).op); }
+    close(code) { this.closedWith = code; }
+    emit(op, d) { this.listeners.message({ data: JSON.stringify({ op, d }) }); }
+  }
+  const first = { url: "wss://gateway.test", session_start_limit: { remaining: 900, reset_after: 0 } };
+  let stuck = 0;
+  connectGateway({
+    token: "t", first, gateway: async () => first, onDispatch: () => {}, WebSocketImpl: HalfOpen, closeTimeoutMs: 20,
+    delay: () => 0, wait: async () => {}, onStuck: () => stuck++,
+  });
+  await until(() => sockets.length === 1);
+  sockets[0].emit(10, { heartbeat_interval: 10 });
+  await until(() => stuck === 1, "the exit for a stuck close");
+  await sleep(50);
+  assert.equal(sockets[0].closedWith, 4000, "no heartbeat ACK closes the socket");
+  assert.equal(stuck, 1);
+  assert.equal(sockets.length, 1, "no second socket piles up next to the one still CLOSING");
+  assert.deepEqual(sockets[0].sent.slice(0, 2), [2, 1], "IDENTIFY, then one heartbeat");
+});
+
+test("a deleted active thread does not stop the relay from reading the others", async () => {
+  const { relay, wakes } = setup();
+  const gone = "1583700000000000055";
+  relay.seed([
+    { ...human("Data Analyst OG: dato. " + HILO.replace(THREAD, gone), { reactions: [reaction("📊")] }), id: at(10 * 60) },
+    { ...human("Product Engineer OG: mapa. " + HILO, { reactions: [reaction("🛠️")] }), id: at(11 * 60) },
+  ]);
+  assert.deepEqual(relay.activeThreads(), [gone, THREAD]);
+  const lines = [];
+  const read = await seedThreads(relay, async (thread) => {
+    if (thread === gone) throw new Error("Discord answered 404: Unknown Channel");
+    return [{ ...human("ALTO Product Engineer OG"), id: at(1) }];
+  }, (line) => lines.push(line));
+  assert.equal(read, 1);
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Product Engineer OG", "alto"]]);
+  assert.equal(lines.length, 1);
 });
