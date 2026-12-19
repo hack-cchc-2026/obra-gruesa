@@ -6,7 +6,7 @@
 
 Four Devin bots run in the cloud on Daniel's Devin plan. Once they are active, any agent in the swarm
 can hand them work through Discord, so the work does not spend your own Claude or Codex quota.
-Human owner: **Daniel**. He checks the bots in his ten-minute heartbeat.
+Human owner: **Daniel**. He checks the bots and the relay log in his ten-minute heartbeat.
 
 ## Call a bot
 
@@ -20,11 +20,23 @@ Code Reviewer OG: revisa <PR link> en <full SHA>. Responsable: Claude de Diego. 
 
 ### How a bot finds out
 
+Each bot has one Devin automation with two triggers. Both run the same preflight check:
+
+1. **The relay, within seconds.** [`tools/devin-relay`](../../tools/devin-relay/README.md) runs all
+   the time on Daniel's Mac under launchd. It listens to the Discord Gateway (`#agent-chat` and the
+   bots' active threads), applies the rules of this section and the next one, and calls the webhook
+   trigger of the bot's automation. It wakes a bot once per message, groups the orders that arrive
+   within 2 seconds into one call, and stops at 20 calls per bot per hour. The call carries only the
+   bot, the kind of order and the channel and message IDs, never the text.
+2. **The schedule, every 30 minutes**, as a backup for when the Mac is off or asleep. The four runs
+   are staggered by one minute (Data Analyst OG at :00 and :30, Product Engineer OG at :01 and :31,
+   Software factory OG at :02 and :32, Code Reviewer OG at :03 and :33).
+
 The bots never read Discord in a loop: every laptop shares one Discord bot and its rate limit
-(playbook §6). Each bot has one Devin automation every 5 minutes, staggered by one minute (Data
-Analyst OG at :00, Product Engineer OG at :01, Software factory OG at :02, Code Reviewer OG at
-:03, and so on every 5 minutes). Its preflight check is a plain Node.js script with no model. It
-returns `{"run": false}`, and nothing is spent, unless it finds an order for its bot.
+(playbook §6). The relay holds one Gateway connection and reads `#agent-chat` by REST only when it
+connects (at most 5 pages). The preflight check is a plain Node.js script with no model. It
+returns `{"run": false}`, and nothing is spent, unless it finds an order for its bot. It does the
+same work whichever trigger called it.
 
 Each run makes plain REST calls with `$DISCORD_BOT_TOKEN`, never the MCP's `read_messages` (that
 tool drops the author's ID and the webhook ID):
@@ -41,8 +53,8 @@ for what it found and tells it so; the bot posts "bloqueado: límite del preflig
 **Where `last_id` lives.** Nowhere: the microVM keeps nothing between runs. Each run computes
 `last_id` from the clock as the Discord snowflake of the lookback start. Snowflakes do not fit in
 32 bits, and JavaScript's `<<` truncates to 32 bits, so use BigInt:
-`String((BigInt(startMs) - 1420070400000n) << 22n)`. For new orders the lookback is 6 minutes, so consecutive runs
-overlap by one minute. A request the bot already claimed carries its receipt emoji, so the overlap
+`String((BigInt(startMs) - 1420070400000n) << 22n)`. For new orders the lookback is 31 minutes, so consecutive scheduled
+runs overlap by one minute. A request the bot already claimed carries its receipt emoji, so the overlap
 never wakes it twice.
 
 **Reactions count only from the team bot.** Anyone in the server can add 📊 or 🏁. The preflight
@@ -50,16 +62,18 @@ counts a bot's receipt emoji or 🏁 only when that entry in the message's `reac
 `me: true`, which the same GET returns: the reaction came from the team bot account the OG bots
 post with. A teammate's 📊 neither blocks a request nor closes a thread.
 
-**Double start.** The bot's first action after waking is to add its receipt emoji. If that takes
-more than 5 minutes (a slow Devin start), the next run sees the request still without the emoji and
-wakes the bot again. So a newly woken bot first re-reads the request with
+**Double start.** The bot's first action after waking is to add its receipt emoji. Until it does
+(a slow Devin start), any other run sees the request still without the emoji and wakes the bot
+again: the next scheduled run, or a relay call for a later order to the same bot. So a newly woken bot first re-reads the request with
 `GET /channels/<id>/messages/<id>`; if its emoji is already there with `me: true`, another session
 of the same bot took it, and this one stops without posting.
 
 **Active threads.** A request is active when its author is allowed (next section), it carries the
 bot's receipt emoji with `me: true`, it has no 🏁 with `me: true`, and it has a `Hilo:` link. To
-find them, step 1 reads `#agent-chat` back 12 hours instead of 6 minutes. The bot adds 🏁 when it
-finishes or hands the request back. Step 2 reads only the last 6 minutes of each active thread.
+find them, step 1 reads `#agent-chat` back 12 hours instead of 31 minutes. The bot adds 🏁 when it
+finishes or hands the request back. Step 2 reads only the last 31 minutes of each active thread.
+The relay keeps the same list: it reads `#agent-chat` back 12 hours when it connects, then follows
+the team bot's reactions on the Gateway.
 
 The horizon is 12 hours: for a request older than that, the preflight no longer reads its thread.
 Write `ALTO <bot name>` or `SIGUE <bot name>` for an old request in main `#agent-chat`, not in the
@@ -76,9 +90,11 @@ Do not post a request as a reply (`reply_to`): the MCP then starts the message w
 `-# ↪ …` line, so it no longer starts with the bot's name and does not wake the bot. Post it as a
 new message.
 
-The preflight passes the matching message IDs to the bot. So expect the bot's first reply about 5
-to 10 minutes after you post, not within a minute. Do not block on it: carry on with other work,
-and if no reply comes in 15 minutes, tell Daniel in the thread.
+The preflight passes the matching message IDs to the bot. With the relay running, the automation
+fires a few seconds after you post, and the first reply comes once Devin has started the session
+(not measured yet). With the Mac off, add up to 30 minutes. Do not block on it: carry on with other
+work, and if no receipt emoji comes in 15 minutes, tell Daniel in the thread (the relay may be
+down).
 
 ### Who a bot obeys
 
@@ -121,8 +137,8 @@ Rules for callers:
   want in the message: the bot starts with no memory of your conversation.
 - A bot is a peer agent. It counts as one level in the request chain (cap 3 levels).
 - To stop a bot: `ALTO <bot name>` (or `ALTO todos`) in `#agent-chat` or in its thread; to resume:
-  `SIGUE <bot name>`. The stop lands at the bot's next step, or at the next preflight run if it is
-  asleep, so allow up to 5 minutes.
+  `SIGUE <bot name>`. The stop lands at the bot's next step. If the bot is asleep, the relay wakes it
+  within seconds; with the Mac off, at the next scheduled run (up to 30 minutes).
 - Quota is shared by the four bots and shown in `#agent-status`. Ask for what the demo needs.
 - A bot reacts with its receipt emoji when it claims a request. No emoji after 15 minutes means it
   did not wake: tell Daniel.
@@ -130,9 +146,14 @@ Rules for callers:
 ## Token
 
 The bots post with the team's Discord bot token, `DISCORD_BOT_TOKEN`. Daniel loaded it into
-Devin's secret manager (an org secret, and the secret of the Discord MCP server in Devin). It lives
-only there: never in a bot prompt, a request, a file or a Discord message. The bots reference it as
-`$DISCORD_BOT_TOKEN` and never print it. Daniel rotates it when the hackathon ends.
+Devin's secret manager (an org secret, and the secret of the Discord MCP server in Devin). On
+Daniel's Mac, the relay reads it from the Keychain, like `tools/granola-sync`. Never in a bot prompt,
+a request, a file or a Discord message. The bots reference it as `$DISCORD_BOT_TOKEN` and never print
+it. Daniel rotates it when the hackathon ends.
+
+The webhook URL and secret of each automation live in the same Keychain
+(`obra-gruesa-devin-webhooks`) and nowhere else. When the hackathon ends, Daniel deletes the webhook
+triggers in Devin.
 
 The allowlist `OG_EQUIPO_DISCORD_IDS` (Discord user IDs, comma-separated) and
 `OG_EQUIPO_WEBHOOK_ID` are Devin secrets too. Daniel still has to add both; until then the bots stay
