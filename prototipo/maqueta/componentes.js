@@ -1,0 +1,442 @@
+// Proposal mockups for the team meeting: one entry per item of each dolor (prototipo/dolor-features.md
+// and catalogo-wow.md). Each item renders a self-contained component at its real size.
+const E = window.ESCENA;
+const I = window.ICONOS;
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const foto = (f) => `../datos/fotos/${f}`;
+
+// Assumed HH value until the follow-up interview gives a real one (same as the panel's adicional).
+const VALOR_HH = E.fallas.find((f) => f.id === "adicional").evento.valorHH;
+const pesos = (n) => `$${Math.round(n).toLocaleString("es-CL")}`;
+const sup = (t = "supuesto") => `<span class="sup">${esc(t)}</span>`;
+
+/* ---------- Shared building blocks (same classes as panel.css) ---------- */
+
+const PILL = {
+  red: ["red", "Espera tu decisión"],
+  amber: ["amber", "El agente persigue"],
+  green: ["green", "Resuelto"],
+};
+
+function pill(estado, texto) {
+  const [cls, label] = PILL[estado];
+  return `<span class="pill ${cls}">${estado === "green" ? I("check", 12) : "<i></i>"}${esc(texto || label)}</span>`;
+}
+
+function tarjeta({ estado, icono, tipo, titulo, donde, cuerpo = "", evidencia = [], acciones = [], espera, propuesta, botones, extraTop = "", cls = "" }) {
+  const tl = acciones.map((a) => `<li class="${a.cls || ""}"><time>${esc(a.h)}</time><span>${a.html || esc(a.t)}</span></li>`).join("");
+  const ev = evidencia.map((e) => `<li><button type="button" class="ev">${I(e.icono, 14)}<span class="ev-body">${e.html || esc(e.t)}</span><span class="ev-go">${I("arrowRight", 12)}</span></button></li>`).join("");
+  return `
+  <article class="card ${PILL[estado][0]} ${cls}">
+    ${extraTop}
+    <div class="card-top"><span class="tipo">${I(icono, 14)}${esc(tipo)}</span>${pill(estado)}</div>
+    <h3>${esc(titulo)}</h3>
+    ${donde ? `<div class="donde">${esc(donde)}</div>` : ""}
+    ${ev ? `<ul class="evid">${ev}</ul>` : ""}
+    ${cuerpo}
+    ${tl ? `<div class="hizo"><div class="hizo-head"><span class="tc">${I("tower", 11)}</span>Lo que hizo el agente</div><ol class="tl">${tl}</ol>
+      ${espera ? `<div class="espera"><span class="dots"><i></i><i></i><i></i></span>${esc(espera)}</div>` : ""}</div>` : ""}
+    ${propuesta ? `<div class="prop"><div class="prop-head">Propuesta del agente</div><p class="prop-text">${esc(propuesta)}</p>
+      <div class="actions">${botones || `<button class="btn primary" type="button">${I("check", 14)}Aprobar</button><button class="btn" type="button">${I("edit", 13)}Editar</button><button class="btn ghost" type="button">Rechazar</button>`}</div></div>` : ""}
+  </article>`;
+}
+
+function waBurbuja(m) {
+  const cls = m.yo ? "out" : "in";
+  return `<div class="w-row ${cls}"><div class="w-stack">
+    <div class="w-bubble">${m.de ? `<b class="w-who" style="color:${m.color || "#0f6f86"}">${esc(m.de)}</b>` : ""}${m.html || esc(m.texto).replace(/\n/g, "<br>")}<span class="w-meta">${esc(m.h)}${m.yo ? `<svg width="16" height="11" viewBox="0 0 16 11"><path d="M11.07.65 5.2 7.9 2.6 5.5l-.9 1 3.6 3.3L12 1.5z" fill="#53bdeb"/><path d="M15.07.65 9.2 7.9l-.9-.8-.8 1 1.8 1.7L16 1.5z" fill="#53bdeb"/></svg>` : ""}</span></div>
+    ${m.botones ? `<div class="w-quick">${m.botones.map((b) => `<a href="#" class="w-qr">${esc(b)}</a>`).join("")}</div>` : ""}
+  </div></div>`;
+}
+
+function telefono({ hora, contacto, sub, mensajes, alto = 780 }) {
+  return `
+  <div class="ph" style="height:${alto}px">
+    <div class="ph-band">Simulación de WhatsApp para la demo</div>
+    <div class="ph-status"><span>${esc(hora)}</span><span class="ph-icons" aria-hidden="true"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="0.8" fill="#fff"/><rect x="4.5" y="5" width="3" height="6" rx="0.8" fill="#fff"/><rect x="9" y="2.5" width="3" height="8.5" rx="0.8" fill="#fff"/><rect x="13.5" y="0" width="3" height="11" rx="0.8" fill="#fff"/></svg><svg width="24" height="11" viewBox="0 0 24 11"><rect x="0.5" y="0.5" width="20" height="10" rx="2.5" fill="none" stroke="#fff" opacity="0.6"/><rect x="2" y="2" width="14" height="7" rx="1.5" fill="#fff"/><rect x="21.5" y="3.5" width="1.6" height="4" rx="0.8" fill="#fff" opacity="0.6"/></svg></span></div>
+    <header class="ph-head">
+      <a class="ph-btn" href="#" aria-label="Volver">${I("back", 22)}</a>
+      <span class="ph-ava">${I("tower", 22)}</span>
+      <div class="ph-title"><b>${esc(contacto)}</b><span>${esc(sub)}</span></div>
+      <a class="ph-btn" href="#" aria-label="Llamar">${I("phone", 19)}</a>
+      <a class="ph-btn" href="#" aria-label="Más opciones">${I("dots", 21)}</a>
+    </header>
+    <main class="ph-chat">${mensajes.map((m) => (m.dia ? `<div class="w-day"><span>${esc(m.dia)}</span></div>` : waBurbuja(m))).join("")}</main>
+    <footer class="ph-foot"><div class="ph-input"><span>Mensaje</span></div><a class="ph-mic" href="#" aria-label="Grabar audio">${I("mic", 22)}</a></footer>
+  </div>`;
+}
+
+/* ---------- D1. Comprometer trabajo que no se puede cumplir ---------- */
+
+const MANANA_REVISION = [
+  { partida: "Tabiquería, segunda cara", frente: "Oficina 7", hora: "08:00", icono: "alert", tipo: "Frente no listo",
+    causa: "La canalización no está recibida. Jorge Muñoz escribió a las 16:45 que faltaron cajas.", accion: "Llamar a Jorge Muñoz y, si no está a las 8, mover la tabiquería a la tarde", estado: "amber", estadoTxt: "Llamando" },
+  { partida: "Revestimiento madera", frente: "Escalera", hora: "08:00", icono: "users", tipo: "Cuadrilla incompleta",
+    causa: "La tarja del martes trae 1 de 3 carpinteros: Hugo Castro con licencia, Iván Torres trasladado.", accion: "Preguntarle a Luis Pérez si consigue 2 carpinteros", estado: "amber", estadoTxt: "Preguntó por chat" },
+  { partida: "Focos empotrados", frente: "Hall 2º piso", hora: "09:00", icono: "eyeoff", tipo: "Sin reporte",
+    causa: "Ninguno de los 12 mensajes de hoy es de esta partida y el programa la cierra mañana.", accion: "Preguntarlo en la misma llamada a Jorge Muñoz", estado: "amber", estadoTxt: "En cola" },
+];
+
+const D1 = {
+  id: "D1",
+  titulo: "Comprometer trabajo que no se puede cumplir",
+  cita: "\"Lo que importa es cuando se equivoca\" (mentor de producto); frente no listo cuando llega el hormigón (mentor de hormigón).",
+  items: [
+    {
+      id: "a", titulo: "Revisa mañana antes de comprometer", donde: "Panel de la oficina técnica · sección de las 16:45", ancho: 720,
+      marcas: [],
+      html: () => `
+      <section class="rev">
+        <header class="rev-head">
+          <div class="rev-ico">${I("sparkle", 16)}</div>
+          <div class="rev-t"><b>Mañana, martes 22: 5 partidas revisadas, 3 van a fallar</b>
+            <span>Revisión de las 16:45 · cruzó el programa, la tarja del martes, 11 restricciones y los 12 mensajes de hoy</span></div>
+          <span class="tag red"><i></i>3 van a fallar</span>
+        </header>
+        <ol class="rev-list">${MANANA_REVISION.map((r) => `
+          <li class="rev-row">
+            <span class="rev-type">${I(r.icono, 14)}</span>
+            <div class="rev-main">
+              <div class="rev-top"><b>${esc(r.partida)}</b><span>${esc(r.frente)} · ${esc(r.hora)}</span><span class="rev-kind">${esc(r.tipo)}</span></div>
+              <div class="rev-cause">${esc(r.causa)}</div>
+              <div class="rev-act">${I("arrowRight", 12)}<span><b>Propuesta:</b> ${esc(r.accion)}</span></div>
+            </div>
+            <span class="pill ${r.estado}"><i></i>${esc(r.estadoTxt)}</span>
+          </li>`).join("")}
+        </ol>
+        <button type="button" class="rev-ok">${I("check", 14)}<span><b>2 partidas sin problema</b> · Pintura puertas (2 de 2 en la tarja) y Aseo final (2 de 2, frente listo en la foto de las 12:10)</span>${I("arrowRight", 12)}</button>
+      </section>`,
+    },
+    {
+      id: "b", titulo: "Subcontrato sin confirmar", donde: "Panel de la oficina técnica · tarjeta de falla", ancho: 448,
+      marcas: ["variante simulada"],
+      nota: "En los datos de Clorinda el subcontrato sí confirmó el 18; aquí se muestra el caso en que no lo hizo.",
+      html: () => tarjeta({
+        estado: "red", icono: "users", tipo: "Subcontrato sin confirmar",
+        titulo: "La tabiquería de mañana (oficina 7) no tiene confirmado al subcontrato",
+        donde: "Tabiquería, segunda cara · Tabiques Sur · mar 08:00 · 2 personas",
+        evidencia: [
+          { icono: "chat", html: `<span class="ev-who">Pedro Vidal, vie 18, 17:20</span> <q>el lunes te confirmo si vamos el martes</q> <span class="ev-age">sin mensajes desde entonces</span>` },
+          { icono: "flag", t: "Restricción \"subcontrato de tabiquería confirmado para el 22\": pendiente, responsable Pedro Vidal" },
+        ],
+        acciones: [{ h: "16:45", t: "Lo encontré en la revisión de mañana. No le escribo sin tu visto bueno porque es un subcontrato." }],
+        cuerpo: `
+          <div class="draft">
+            <div class="draft-head">${I("chat", 13)}Mensaje que le mandaría a Pedro Vidal</div>
+            <div class="draft-wa"><div class="draft-bubble">Hola Pedro, te escribe la torre de control de la obra Clorinda. ¿Confirmas que mañana martes a las 8 entran 2 de Tabiques Sur a cerrar la oficina 7?</div>
+            <div class="draft-btns"><span>Sí, confirmo</span><span>No podemos</span></div></div>
+          </div>`,
+        propuesta: "Escribirle a Pedro Vidal ahora. Si no contesta a las 18:00, llamarlo.",
+        botones: `<button class="btn primary" type="button">${I("send", 14)}Escribirle al subcontrato</button><button class="btn" type="button">${I("edit", 13)}Editar</button><button class="btn ghost" type="button">Ahora no</button>`,
+      }),
+    },
+    {
+      id: "c", titulo: "Opciones con su costo", donde: "Teléfono del jefe de obra (Andrés Soto) y tarjeta compacta del panel", ancho: 880,
+      marcas: ["HH y montos supuestos"],
+      html: () => {
+        const op = OPCIONES_OFICINA7;
+        const panel = `
+          <article class="card red opts-card">
+            <div class="card-top"><span class="tipo">${I("alert", 14)}Frente no listo · Oficina 7</span>${pill("red")}</div>
+            <h3>La canalización queda a las 11 y la tabiquería entra a las 8. Elige cómo seguir</h3>
+            <div class="opts">${op.filter((o) => !o.bloqueada).map((o) => `
+              <div class="opt ${o.recomendada ? "rec" : ""}">
+                <div class="opt-head"><span class="opt-id">${o.id}</span>${o.recomendada ? `<span class="opt-rec">Recomendada</span>` : ""}</div>
+                <b class="opt-t">${esc(o.titulo)}</b>
+                <dl class="opt-kv">${o.kv.map(([k, v, s]) => `<dt>${esc(k)}</dt><dd>${esc(v)}${s ? "*" : ""}</dd>`).join("")}</dl>
+                <ul class="opt-cons">${o.consecuencias.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>
+                <button class="btn ${o.recomendada ? "primary" : ""}" type="button">Elegir ${o.id}</button>
+              </div>`).join("")}
+            </div>
+            ${op.filter((o) => o.bloqueada).map((o) => `<div class="opt-block">${I("x", 13)}<span><b>No la propongo:</b> ${esc(o.titulo)}. ${esc(o.consecuencias[0])}</span></div>`).join("")}
+            <div class="foot-sup">${sup()}<span>* Valor HH ${pesos(VALOR_HH)} y precios supuestos hasta tener los del contrato.</span></div>
+          </article>`;
+        const tel = telefono({
+          hora: "16:50", contacto: "Torre de control", sub: "en línea", alto: 820,
+          mensajes: [
+            { dia: "Hoy" },
+            { h: "16:49", texto: "Andrés, mañana la tabiquería entra a las 8 a la oficina 7, pero Jorge tiene la canalización lista recién a las 11. Te dejo dos opciones:" },
+            ...op.filter((o) => !o.bloqueada).map((o) => ({ h: "16:49", html: `<div class="w-opt"><b>${o.id}. ${esc(o.titulo)}</b>${o.kv.map(([k, v, s]) => `<span>${esc(k)}: <b>${esc(v)}${s ? "*" : ""}</b></span>`).join("")}<em>${esc(o.consecuencias[0])}</em></div>` })),
+            { h: "16:49", texto: "Yo iría por A. *Valores HH supuestos.", botones: ["Elegir A", "Elegir B", "Llámame"] },
+          ],
+        });
+        return `<div class="pair"><div class="pair-cap">Teléfono · 390 px</div>${tel}</div><div class="pair"><div class="pair-cap">Panel · tarjeta de 448 px</div>${panel}</div>`;
+      },
+    },
+    {
+      id: "d", titulo: "Cada falla en pesos", donde: "Panel · franja en cada tarjeta de falla", ancho: 448,
+      marcas: ["valor HH supuesto"],
+      nota: "La fórmula se abre al tocar el ícono ? de la franja; aquí se muestra abierta.",
+      html: () => tarjeta({
+        estado: "red", icono: "alert", tipo: "Frente no listo",
+        titulo: "Mañana la tabiquería cerraría la oficina 7 sobre una canalización sin recibir",
+        donde: "Tabiquería, segunda cara · Oficina 7 · mar 08:00",
+        cuerpo: `
+          <div class="costo">
+            <div class="costo-row">${I("money", 15)}<span><b>Si nadie hace nada:</b> 2 tabiqueros × 3 h parados = 6 HH ≈ <b>${pesos(6 * VALOR_HH)}</b></span><button type="button" class="costo-i" aria-label="Ver la fórmula">${I("question", 14)}</button></div>
+            <div class="costo-row sub"><span>Y si cierran igual y hay que abrir el tabique: +18 HH ≈ ${pesos(18 * VALOR_HH)}</span>${sup()}</div>
+            <div class="costo-pop">
+              <div class="src-lbl">Cómo lo calculo</div>
+              <table>
+                <tr><td>Personas</td><td>2</td><td>tarja del martes: Pedro Vidal y Matías Herrera</td></tr>
+                <tr><td>Horas paradas</td><td>3 h</td><td>de 08:00 a 11:00, cuando Jorge dice que está la canalización</td></tr>
+                <tr><td>Valor HH</td><td>${pesos(VALOR_HH)}</td><td>${sup()} hasta tener el del contrato</td></tr>
+                <tr class="tot"><td>Total</td><td colspan="2">2 × 3 × ${pesos(VALOR_HH)} = ${pesos(6 * VALOR_HH)}</td></tr>
+              </table>
+              <p>Rehacer: abrir y volver a cerrar 2 caras, 2 personas × 9 h = 18 HH.</p>
+            </div>
+          </div>`,
+        acciones: [{ h: "16:46", t: "Le escribí a Jorge Muñoz para saber a qué hora termina." }],
+      }),
+    },
+    {
+      id: "e", titulo: "Consigue reemplazo con el vecino", donde: "Panel de la oficina técnica · la misma tarjeta, antes y después de la llamada", ancho: 960,
+      marcas: ["escenario simulado"],
+      nota: "Supone que Pedro Vidal no contesta y que Matías Herrera, de Tabiques Sur, hoy trabaja en la oficina 6 del mismo lote.",
+      html: () => {
+        const base = { icono: "users", tipo: "Cuadrilla incompleta", titulo: "Mañana no hay tabiquero confirmado para la oficina 7", donde: "Tabiquería, segunda cara · Oficina 7 · mar 08:00 · pide 2" };
+        const antes = tarjeta({
+          ...base, estado: "amber",
+          acciones: [
+            { h: "16:46", t: "Le escribí a Pedro Vidal (Tabiques Sur). Sin respuesta." },
+            { h: "16:58", t: "Busqué quién está cerca: Matías Herrera, de Tabiques Sur, trabaja hoy en la oficina 6." },
+            { h: "17:00", cls: "vivo", html: `${I("phone", 12)}Llamando a Matías Herrera, tabiquero en oficina 6<span class="dots"><i></i><i></i><i></i></span>` },
+            { h: "", cls: "caption", html: `<b>Torre de control</b>Matías, mañana la oficina 7 necesita 2 tabiqueros desde temprano. ¿Puedes ir con alguien?` },
+          ],
+        });
+        const despues = tarjeta({
+          ...base, estado: "green",
+          cuerpo: `<div class="resumen">Tabiquería parte mañana a las 9 con 2 de Tabiques Sur.</div>`,
+          acciones: [
+            { h: "17:00", t: "Llamé a Matías Herrera (40 s)." },
+            { h: "17:01", cls: "respuesta", html: `${I("check", 12)}Matías respondió: "Sí, mañana a las 9 con dos."` },
+            { h: "17:02", t: "Camila Rojas aprobó. Avisé a Pedro Vidal y a Andrés Soto; programa movido a las 9:00." },
+          ],
+        });
+        return `<div class="seq"><div class="seq-col"><div class="seq-lbl">1 · Antes, 17:00</div>${antes}</div><div class="seq-arrow">${I("arrowRight", 22)}</div><div class="seq-col"><div class="seq-lbl">2 · Después, 17:02</div>${despues}</div></div>`;
+      },
+    },
+    {
+      id: "f", titulo: "Efecto dominó", donde: "Panel de la oficina técnica · Gantt con una falla seleccionada", ancho: 860,
+      marcas: ["escenario: +1 día", "valor HH supuesto"],
+      html: () => domino(),
+    },
+    {
+      id: "g", titulo: "Confiabilidad por subcontrato", donde: "Panel de la oficina técnica · tabla y chip en la tarjeta", ancho: 640,
+      marcas: ["historial simulado"],
+      html: () => {
+        const filas = CONFIABILIDAD.map((c) => {
+          const pct = Math.round((c.cumplio / c.total) * 100);
+          const nivel = pct < 60 ? ["red", "alto"] : pct < 80 ? ["amber", "medio"] : ["green", "bajo"];
+          return `<tr><td><b>${esc(c.empresa)}</b><small>${esc(c.especialidad)}</small></td><td class="num">${c.cumplio} de ${c.total}</td>
+            <td><div class="bar-pct"><span class="${nivel[0]}" style="width:${pct}%"></span></div></td><td class="num">${pct}%</td>
+            <td><span class="tag ${nivel[0]}"><i></i>riesgo ${nivel[1]}</span></td><td class="mañana">${esc(c.manana || "")}</td></tr>`;
+        }).join("");
+        return `
+        <section class="conf">
+          <header class="conf-head"><b>Cumplimiento de compromisos por subcontrato · diciembre</b><span>Cuenta lo que cada empresa prometió en la reunión semanal y cumplió. Solo por empresa, nunca por persona.</span></header>
+          <table class="conf-t"><thead><tr><th>Empresa</th><th>Cumplió</th><th></th><th></th><th>Riesgo</th><th>Mañana</th></tr></thead><tbody>${filas}</tbody></table>
+          <div class="conf-chip-demo"><span class="conf-cap">Así se ve en la tarjeta de mañana:</span>
+            <span class="rel-chip">${I("flag", 12)}Tabiques Sur cumplió 4 de 9 compromisos este mes (44%) · riesgo alto</span></div>
+        </section>`;
+      },
+    },
+    {
+      id: "h", titulo: "Restricciones sin dueño", donde: "Panel de la oficina técnica · lookahead de 3 semanas", ancho: 900,
+      marcas: ["3 filas simuladas"],
+      html: () => {
+        const filas = RESTRICCIONES_LOOKAHEAD.map((r, i) => `
+          <tr class="${r.responsable ? "" : "huerfana"}">
+            <td>${r.responsable ? "" : `<span class="flag red">${I("flag", 10)}</span>`}<b>${esc(r.descripcion)}</b>${r.simulada ? ` ${sup("simulada")}` : ""}<small>${esc(r.partida)}</small></td>
+            <td>${esc(r.necesaria)}</td>
+            <td class="resp">${r.responsable ? esc(r.responsable) : `
+              <div class="asignar ${i === 2 ? "open" : ""}"><button type="button" class="asignar-btn">¿A quién se la asigno?${I("arrowRight", 11, "rot")}</button>
+              ${i === 2 ? `<div class="menu"><div class="menu-sug">${I("sparkle", 12)}Sugerencia del agente</div>
+                <a href="#" class="menu-it sel"><b>Camila Rojas</b><span>Oficina técnica · ve los temas con el mandante</span></a>
+                <a href="#" class="menu-it"><b>Andrés Soto</b><span>Jefe de obra</span></a>
+                <a href="#" class="menu-it"><b>Marcela Díaz</b><span>Capataz de pintura · la partida es suya</span></a></div>` : ""}</div>`}</td>
+            <td><span class="tag ${r.estado === "pendiente" ? (r.responsable ? "amber" : "red") : "green"}"><i></i>${r.responsable ? esc(r.estado) : "sin dueño"}</span></td>
+          </tr>`).join("");
+        return `
+        <section class="lk">
+          <header class="lk-head"><div><b>Restricciones de las próximas 3 semanas</b><span>21 de diciembre al 8 de enero · 5 abiertas</span></div><span class="tag red"><i></i>3 sin dueño</span></header>
+          <table class="lk-t"><thead><tr><th>Restricción</th><th>Se necesita</th><th>Responsable</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table>
+        </section>`;
+      },
+    },
+    {
+      id: "i", titulo: "Pantalla dividida", donde: "Pitch y panel · el mismo día con y sin torre de control", ancho: 900,
+      marcas: ["contrafactual simulado"],
+      html: () => {
+        const col = (t, cls, eventos, fin) => `
+          <div class="split-col ${cls}">
+            <div class="split-head">${cls === "con" ? `<span class="tc">${I("tower", 12)}</span>` : I("x", 14)}<b>${esc(t)}</b></div>
+            <ol class="split-tl">${eventos.map((e) => `<li class="${e.cls || ""}"><time>${esc(e.h)}</time><span>${esc(e.t)}</span></li>`).join("")}</ol>
+            <div class="split-end">${fin}</div>
+          </div>`;
+        return `<div class="split">
+          ${col("Sin torre", "sin", SPLIT.sin, `${I("alert", 16)}<span><b>09:00 mar: cuadrilla parada en oficina 7</b><small>2 tabiqueros × 3 h = 6 HH ≈ ${pesos(6 * VALOR_HH)} ${sup()}</small></span>`)}
+          ${col("Con torre", "con", SPLIT.con, `${I("check", 16)}<span><b>16:52 lun: resuelto, tabiquería a las 14:00</b><small>0 HH paradas · Pedro Vidal avisado la tarde anterior</small></span>`)}
+        </div>`;
+      },
+    },
+    {
+      id: "j", titulo: "Hormigón contra frente", donde: "Panel de la oficina técnica · tarjeta de falla", ancho: 448,
+      marcas: ["visión", "no aplica a Clorinda"],
+      nota: "Clorinda es una remodelación sin hormigón; la tarjeta muestra el caso del mentor de hormigón en una obra con losas.",
+      html: () => tarjeta({
+        estado: "red", icono: "alert", tipo: "Frente no listo · hormigón",
+        titulo: "Pedido de hormigón 14:00 (8 m³) y el frente sin inspección de armadura",
+        donde: "Losa piso 3, eje C · hoy 14:00 · planta hormigonera",
+        evidencia: [
+          { icono: "doc", t: "Pedido a la planta: 8 m³ H-30, camión a las 14:00, confirmado ayer" },
+          { icono: "mic", html: `<span class="ev-who">Audio del capataz, 11:20</span> <q>falta que pase calidad a ver la armadura</q>` },
+          { icono: "flag", t: "Protocolo de inspección de armadura: pendiente (Paula Fuentes, calidad)" },
+        ],
+        cuerpo: `<div class="costo"><div class="costo-row">${I("money", 15)}<span><b>Si llega y no se puede vaciar:</b> 8 m³ perdidos ≈ <b>${pesos(8 * 120000)}</b></span>${sup()}</div></div>`,
+        acciones: [{ h: "11:22", t: "Le pregunté a Paula Fuentes si alcanza a inspeccionar antes de las 13:00. Sin respuesta." }],
+        propuesta: "Proponer a la planta reprogramar el camión a las 16:00 y avisar a Andrés Soto.",
+        botones: `<button class="btn primary" type="button">${I("send", 14)}Proponer reprogramar a la planta</button><button class="btn ghost" type="button">Esperar a calidad</button>`,
+      }),
+    },
+  ],
+};
+
+const OPCIONES_OFICINA7 = [
+  { id: "A", recomendada: true, titulo: "Mover la tabiquería a las 14:00",
+    kv: [["HH extra", "0"], ["Atraso", "6 h"], ["Costo", "$0"]],
+    consecuencias: ["La tabiquería termina el jueves 24 a mediodía en vez del miércoles 23.", "La pintura de la oficina 7 no se mueve: parte el lunes 28."] },
+  { id: "B", titulo: "Adelantar la canalización a las 9",
+    kv: [["HH extra", "4 eléctricas", true], ["Atraso", "1 h"], ["Costo", pesos(4 * VALOR_HH), true]],
+    consecuencias: ["Jorge compra las cajas a las 7:30 y suma un ayudante de Eléctrica Andes.", "Depende de que la ferretería tenga las cajas a esa hora."] },
+  { id: "C", bloqueada: true, titulo: "cerrar a las 8 sin recibir la canalización",
+    consecuencias: ["Rompe el protocolo de calidad y, si algo falla, hay que abrir el tabique."] },
+];
+
+const CONFIABILIDAD = [
+  { empresa: "Tabiques Sur", especialidad: "Tabiquería", cumplio: 4, total: 9, manana: "Oficina 7, 08:00" },
+  { empresa: "Eléctrica Andes", especialidad: "Electricidad", cumplio: 6, total: 8, manana: "Focos del hall" },
+  { empresa: "Maderas del Valle", especialidad: "Carpintería", cumplio: 7, total: 8, manana: "Escalera, 08:00" },
+  { empresa: "Pisos Centro", especialidad: "Pisos", cumplio: 3, total: 3, manana: "" },
+];
+
+const RESTRICCIONES_LOOKAHEAD = [
+  { descripcion: "Protocolo de recepción de la canalización firmado", partida: "Tabiquería oficina 7", necesaria: "mar 22", responsable: "Paula Fuentes", estado: "pendiente" },
+  { descripcion: "Piso flotante y zócalos en obra", partida: "Piso flotante dormitorio 3", necesaria: "lun 28", responsable: "Rodrigo Silva", estado: "pendiente" },
+  { descripcion: "Color de la oficina 7 aprobado por el mandante", partida: "Pintura oficina 7", necesaria: "lun 28", responsable: "", estado: "pendiente", simulada: true },
+  { descripcion: "Modelo de guardapolvo definido", partida: "Guardapolvos dormitorio 1", necesaria: "mar 29", responsable: "", estado: "pendiente", simulada: true },
+  { descripcion: "Lista de observaciones del mandante", partida: "Recepción final con el mandante", necesaria: "jue 7 ene", responsable: "", estado: "pendiente", simulada: true },
+];
+
+const SPLIT = {
+  sin: [
+    { h: "16:45", t: "Jorge Muñoz escribe en el grupo que faltaron cajas. Nadie lo cruza con el programa." },
+    { h: "17:30", t: "Camila Rojas arma el reporte del día. Marca con ✗ los focos del hall." },
+    { h: "18:30", t: "Se cierra el día. Tabiques Sur sigue citado a las 8." },
+    { h: "08:00", t: "Martes: llegan Pedro Vidal y Matías Herrera a la oficina 7." },
+    { h: "08:20", t: "Ven la canalización abierta. Llaman a Jorge, que está comprando cajas.", cls: "bad" },
+  ],
+  con: [
+    { h: "16:45", t: "Llega el mensaje de Jorge Muñoz al grupo." },
+    { h: "16:46", t: "La torre lo cruza: la tabiquería cierra esa oficina mañana a las 8." },
+    { h: "16:47", t: "Le escribe a Jorge. Sin respuesta en 2 minutos, lo llama." },
+    { h: "16:50", t: "Jorge: \"compro las cajas a las 8 y a las 11 está lista\"." },
+    { h: "16:51", t: "Camila Rojas aprueba mover la tabiquería a las 14:00.", cls: "good" },
+  ],
+};
+
+function domino() {
+  const dias = [
+    { d: 21, n: "L" }, { d: 22, n: "M" }, { d: 23, n: "M" }, { d: 24, n: "J" }, { d: 25, n: "V", libre: true }, { d: 26, n: "S" },
+    { d: 27, n: "D", libre: true }, { d: 28, n: "L" }, { d: 29, n: "M" }, { d: 30, n: "M" },
+  ];
+  const n = dias.length;
+  const pct = (x) => `${(x / n) * 100}%`;
+  const filas = [
+    { nombre: "Canalización eléctrica", sub: "Oficina 7 · Eléctrica Andes", plan: [-4, 1], nuevo: [-4, 2], rol: "origen", nota: "+1 día" },
+    { nombre: "Tabiquería, segunda cara", sub: "Oficina 7 · Tabiques Sur", plan: [1, 3], nuevo: [2, 4], rol: "arrastra", nota: "+1 día" },
+    { nombre: "Pintura oficina 7", sub: "Oficina 7 · Marcela Díaz", plan: [7, 10], nuevo: [7, 10], rol: "holgura", nota: "holgura: 1 día (era 2)" },
+    { nombre: "Revestimiento madera", sub: "Escalera · Luis Pérez", plan: [1, 4], rol: "nada" },
+    { nombre: "Piso flotante", sub: "Dormitorio 3 · Pisos Centro", plan: [7, 10], rol: "nada" },
+  ];
+  const barra = (f) => {
+    const [a, b] = f.plan.map((x) => Math.max(x, 0));
+    let h = `<div class="g-bar plan ${f.rol}" style="left:${pct(a)};width:${pct(b - a)}"></div>`;
+    if (f.nuevo && f.rol !== "holgura") {
+      const [c, d] = f.nuevo.map((x) => Math.max(x, 0));
+      h = `<div class="g-bar ghost" style="left:${pct(a)};width:${pct(b - a)}"></div><div class="g-bar plan ${f.rol}" style="left:${pct(c)};width:${pct(d - c)}"></div>`;
+    }
+    // Working days between the tabiquería and the pintura: Thu 24 (now taken by the delay) and Sat 26.
+    if (f.rol === "holgura") {
+      h += `<div class="g-bar slack lost" style="left:${pct(3)};width:${pct(1)}"></div><div class="g-bar slack" style="left:${pct(5)};width:${pct(1)}"></div>`;
+      h += `<span class="dom-note holgura" style="left:${pct(3)};width:${pct(4)}">${esc(f.nota)}</span>`;
+    } else if (f.nota) {
+      const [c, d] = f.nuevo.map((x) => Math.max(x, 0));
+      h += `<span class="dom-note" style="left:${pct(c)};width:${pct(d - c)}">${esc(f.nota)}</span>`;
+    }
+    return h;
+  };
+  return `
+  <section class="dom">
+    <header class="dom-head">
+      <div><span class="tipo">${I("alert", 14)}Falla seleccionada</span><b>Canalización eléctrica · oficina 7</b></div>
+      <div class="dom-sum"><b>+1 día de atraso arrastra la tabiquería y deja a la pintura con 1 día de holgura (era 2)</b><span>≈ ${pesos(18 * VALOR_HH)} si Tabiques Sur llega igual: 2 × 9 h esperando ${sup()}</span></div>
+    </header>
+    <div class="gantt dom-g" style="--lw: 210px">
+      <div class="g-row g-head"><div class="g-label">Partida</div><div class="g-track" style="grid-template-columns:repeat(${n},1fr)">${dias.map((d, i) => `<div class="g-day ${i === 0 ? "today" : ""} ${d.libre ? "libre" : ""}"><span>${i === 0 ? "Hoy" : d.n}</span>${d.d}</div>`).join("")}</div></div>
+      <div class="g-body">${filas.map((f, k) => `
+        <div class="g-row dom-row ${f.rol}">
+          <div class="g-label"><div class="g-name">${f.rol === "origen" ? `<span class="flag red">${I("flag", 11)}</span>` : f.rol !== "nada" ? `<span class="dom-n">${k}</span>` : ""}<span>${esc(f.nombre)}</span></div><div class="g-sub">${esc(f.sub)}</div></div>
+          <div class="g-track" style="grid-template-columns:repeat(${n},1fr)">${dias.map((d) => `<div class="g-cell ${d.libre ? "libre" : ""}"></div>`).join("")}${barra(f)}</div>
+        </div>`).join("")}
+        <svg class="dom-arrows" viewBox="0 0 1000 235" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <footer class="dom-foot">${I("arrowRight", 12)}Canalización → tabiquería → pintura oficina 7. La pintura parte igual el lunes 28, pero solo queda el sábado 26 de colchón (el 25 es feriado). Las partidas en gris no dependen de esta falla.</footer>
+  </section>`;
+}
+
+window.DOLORES = { D1 };
+
+/* ---------- Page ---------- */
+
+function render() {
+  const d = new URLSearchParams(location.search).get("d") || "D1";
+  const dolor = window.DOLORES[d] || D1;
+  document.title = `${dolor.id} · Propuestas en la UI · Torre de control`;
+  document.getElementById("dolor").innerHTML = `
+    <span class="c-id">${esc(dolor.id)}</span><div><h1>${esc(dolor.titulo)}</h1><p>${esc(dolor.cita)}</p></div>`;
+  document.getElementById("lista").innerHTML = dolor.items.map((it) => `
+    <section class="frame" id="${dolor.id}-${it.id}" data-id="${dolor.id}-${it.id}" style="width:${Math.max(it.ancho + 46, 640)}px">
+      <div class="f-label">
+        <span class="f-id">${dolor.id}.${it.id}</span>
+        <div class="f-t"><b>${esc(it.titulo)}</b><span>${esc(it.donde)}</span></div>
+        <div class="f-marks">${(it.marcas || []).map((m) => sup(m)).join("")}<span class="f-prop">Propuesta</span></div>
+      </div>
+      ${it.nota ? `<p class="f-nota">${esc(it.nota)}</p>` : ""}
+      <div class="f-stage"><div class="f-comp" style="width:${it.ancho}px">${it.html()}</div></div>
+    </section>`).join("");
+  document.querySelectorAll(".dom").forEach(flechas);
+}
+
+// Draws the dependency arrows of the dominó Gantt from bar ends to the next bar starts.
+function flechas(dom) {
+  const body = dom.querySelector(".g-body");
+  const svg = dom.querySelector(".dom-arrows");
+  const r0 = body.getBoundingClientRect();
+  svg.setAttribute("viewBox", `0 0 ${r0.width} ${r0.height}`);
+  const barras = [...dom.querySelectorAll(".dom-row:not(.nada) .g-bar.plan")];
+  let html = `<defs><marker id="pt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c4320a"/></marker></defs>`;
+  for (let i = 0; i < barras.length - 1; i++) {
+    const a = barras[i].getBoundingClientRect();
+    const b = barras[i + 1].getBoundingClientRect();
+    const x1 = a.right - r0.left, y1 = a.top + a.height / 2 - r0.top;
+    const x2 = b.left - r0.left, y2 = b.top + b.height / 2 - r0.top;
+    // Next bar starts further right: elbow into its left end. Starts at the same place: drop onto its top.
+    const d = x2 > x1 + 20 ? `M${x1} ${y1} H${x1 + 10} V${y2} H${x2 - 3}` : `M${x1 - 10} ${a.bottom - r0.top} V${b.top - r0.top - 3}`;
+    html += `<path d="${d}" fill="none" stroke="#c4320a" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#pt)"/>`;
+  }
+  svg.innerHTML = html;
+}
+
+render();
