@@ -78,8 +78,8 @@ no se muestra funcionando). "Hardware" usa el kit de Daniel.
 
 | Feature | Lo que ve el jurado | Quién más lo hace | Nivel |
 |---|---|---|---|
-| Adicional con la carta lista | Del audio "el barniz venía malo" sale la carta al mandante: 9 HH, pesos, foto y audio, con el reloj del plazo de aviso | TrunkChange (desde documentos) | núcleo |
-| Reclamo al proveedor en borrador | Correo al proveedor del barniz con la evidencia, esperando Aprobar | Document Crunch | wow |
+| Adicional con la carta lista | Del audio "el dueño pidió otro color" sale la carta al mandante: 9 HH, foto y audio, con el reloj del plazo de aviso | TrunkChange (desde documentos) | núcleo |
+| Reclamo al proveedor en borrador | Cuando la causa es un material defectuoso, correo al proveedor con la evidencia, esperando Aprobar | Document Crunch | wow |
 | Cada dato con su cita | Cada número abre la foto, la fila de la tarja o el audio exacto | Trunk Tools | núcleo · en maqueta |
 
 ## D8. No hay tiempo para ver el futuro (medio)

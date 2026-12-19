@@ -76,12 +76,9 @@ el audio, la foto y la fila de la tarja → llamada al jefe de obra → "regíst
 contador en 0. La tabla completa de las cinco preguntas (sección 3) queda como lámina de respaldo
 para las preguntas del jurado.
 
-Nota del paso 4 `[DEPENDE: causa del adicional]`. En `escena.js` el audio dice que "el barniz del
-proveedor venía malo". Eso no es un adicional al mandante. Es un costo que se le reclama al
-proveedor del barniz. Un jurado de obra lo va a notar. Yo cambiaría la causa del audio por una que
-sí sea del mandante (por ejemplo, la inspección pidió cambiar el tono de las puertas y hubo que
-lijar y repintar) o, si se queda el barniz, la pregunta de la llamada pasa a ser "¿le mando el
-reclamo al proveedor con el respaldo?".
+Nota del paso 4, resuelta el 19 dic con Diego L.: el audio decía que "el barniz del proveedor
+venía malo", y eso es un reclamo al proveedor, no un adicional al mandante. Ahora dice que el dueño
+pidió otro color después de la primera mano: es trabajo no contemplado, cobrable al mandante.
 
 Cambios que pide la restricción de no mostrar pesos: la tarjeta y el KPI de `escena.js` muestran
 "≈ $108.000" (con un valor de HH supuesto, `valorHH: 12000`). Hay que sacar ese texto de la maqueta
