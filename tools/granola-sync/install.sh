@@ -13,6 +13,7 @@ cp "$(dirname "$0")/sync.mjs" "$(dirname "$0")/clasificar.md" "$HOME_DIR/"
 security find-generic-password -s obra-gruesa-granola >/dev/null 2>&1 || { echo "Falta la API key de Granola en el llavero (ver README)."; exit 1; }
 security find-generic-password -s obra-gruesa-discord-meetings >/dev/null 2>&1 || { echo "Falta el webhook de Discord en el llavero (ver README)."; exit 1; }
 security find-generic-password -s obra-gruesa-discord-bot >/dev/null 2>&1 || { echo "Falta el token del bot de Discord en el llavero (ver README)."; exit 1; }
+[ -f "$HOME_DIR/equipo.json" ] || echo "Aviso: falta $HOME_DIR/equipo.json; ninguna reacción va a contar (ver README)."
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

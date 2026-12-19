@@ -3,21 +3,25 @@
 Las conversaciones que el equipo graba en Granola llegan solas a los agentes, clasificadas. Corre en
 un Mac que está prendido todo el día (hoy, el de Daniel), sin GitHub Actions ni servidores.
 
-Cada 10 minutos, `sync.mjs` mira la carpeta **Obra Gruesa** de Granola y, por cada nota nueva:
+Cada 10 minutos, `sync.mjs` mira la carpeta **Obra Gruesa** de Granola y, por cada nota nueva que
+Granola ya resumió (o sea, la reunión terminó):
 
 1. Claude (`claude -p`, con el plan del dueño del Mac) lee la transcripción con `clasificar.md` y
    saca **decisiones**, **ideas**, **aprendizajes**, **preguntas abiertas** y **tareas**;
-2. abre un PR con `docs/meetings/<fecha>-<título>.md` (lo clasificado y el resumen de Granola);
+2. abre un PR con `docs/meetings/<fecha>-<título>-<nota>.md` con lo clasificado. Los externos van
+   por rol: no se suben nombres ni emails de asistentes, ni el resumen de Granola, ni la transcripción;
 3. publica en #reuniones un resumen y **un mensaje por cada decisión propuesta**.
 
 En cada pasada también lee las reacciones de esos mensajes:
 
-- ✅ de un humano: la decisión pasa a **vigente**;
+- ✅ de alguien del equipo: la decisión pasa a **vigente**;
 - ❌: pasa a **rechazada**;
 - ✅ y ❌ a la vez: queda **en disputa**;
 - sin reacción: sigue como **propuesta**.
 
-Las reacciones de bots no cuentan. Si se quita la reacción, la decisión vuelve a su estado anterior.
+Solo cuentan las reacciones de las cuentas en `equipo.json` (ver Instalar): bots, mentores u otras
+personas del servidor no cambian nada. Si se quita la reacción, la decisión vuelve a su estado anterior.
+Si alguien borra el mensaje de una decisión, queda en su último estado.
 
 Con eso reescribe `docs/RUMBO.md`:
 
@@ -60,7 +64,14 @@ Lo publica en la rama `agente/daniel/rumbo`, que tiene su propio PR, y en un men
    ```
 
 4. Prueba sin publicar nada: `node tools/granola-sync/sync.mjs --dry-run`.
-5. Instala: `tools/granola-sync/install.sh`. Log en `~/Library/Logs/obra-gruesa-granola.log`.
+5. Lista del equipo (IDs de Discord cuyas reacciones cuentan), fuera del repo:
+
+   ```sh
+   echo '{"discord_ids": ["<id1>", "<id2>"]}' > ~/Library/Application\ Support/obra-gruesa-granola/equipo.json
+   ```
+
+   Sin esta lista ninguna reacción cuenta.
+6. Instala: `tools/granola-sync/install.sh`. Log en `~/Library/Logs/obra-gruesa-granola.log`.
 
 Para clasificar una reunión que ya está en el repo (por ejemplo, una grabada en otra cuenta):
 `node tools/granola-sync/sync.mjs --import docs/meetings/<archivo>.md`. No abre PR de la reunión.
@@ -73,6 +84,8 @@ Para clasificar una reunión que ya está en el repo (por ejemplo, una grabada e
 | `GRANOLA_MODEL` | `opus` | modelo de Claude que clasifica |
 | `GRANOLA_TRANSCRIPT` | apagado | `1` agrega la transcripción completa al archivo del repo |
 | `GRANOLA_PERSON` | `daniel` | persona en el nombre de las ramas (`agente/<persona>/…`) |
+| `GRANOLA_RESPONSABLE` | `Claude de Daniel` | agente en la línea `Responsable:` de los PRs |
+| `GRANOLA_HILO` | hilo del sync en `#agent-chat` | link de Discord en la línea `Hilo:` de los PRs |
 
 ## Reglas
 
@@ -82,5 +95,8 @@ Para clasificar una reunión que ya está en el repo (por ejemplo, una grabada e
   clasificado, sin la transcripción, salvo con `GRANOLA_TRANSCRIPT=1`.
 - Las claves viven en el llavero; el script no las imprime. Al terminar la hack, revoca la API key
   en Granola, borra el webhook en Discord y resetea el token del bot.
-- Una nota se publica una vez. El estado (decisiones, reacciones, mensaje fijado) vive en
-  `~/Library/Application Support/obra-gruesa-granola/state.json`.
+- Una nota se publica una vez. Cada paso (clasificación, PR, mensajes) se guarda apenas ocurre: si
+  una pasada falla, la siguiente sigue desde ahí sin clasificar ni publicar dos veces. Tras 5 fallos
+  la nota se salta y queda en el log. El estado vive en
+  `~/Library/Application Support/obra-gruesa-granola/state.json`; un lock evita dos pasadas a la vez
+  (por ejemplo, `--import` mientras corre launchd).
