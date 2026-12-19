@@ -645,3 +645,81 @@ body.comp { overflow: auto; height: auto; }
 .va-ev { font-size: 12.5px; color: var(--ink-2); }
 .va-pide { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--amber); background: var(--amber-bg); border-radius: 6px; padding: 3px 8px; }
 .va-h { font-size: 12px; color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* D6.b new restriction row inside the card */
+.art-t { margin: 10px 0 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.art-t th, .art-t td { padding-left: 10px; padding-right: 10px; }
+.art-t td { white-space: nowrap; } .art-t td:first-child { white-space: normal; }
+.art-t td .tag { margin-left: 4px; }
+.art-t tr.nueva td { background: #fffaf0; }
+.art-t tr.nueva td:first-child { box-shadow: inset 3px 0 0 var(--amber-dot); }
+
+/* D6.c acknowledgment with a clock */
+.acuse { width: 100%; display: grid; grid-template-columns: 1fr 260px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.ac-main { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.ac-msg { margin: 0; font-size: 14.5px; line-height: 1.5; background: #f4f3ef; border-radius: 8px; padding: 10px 12px; }
+.ac-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+.ac-pasos::before { content: ""; position: absolute; left: 10px; right: 30px; top: 10px; height: 2px; background: repeating-linear-gradient(90deg, #d9d6cf 0 4px, transparent 4px 8px); }
+.ac-pasos li { position: relative; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-3); }
+.ac-pasos i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px dashed #c9c5bc; margin-bottom: 6px; z-index: 1; }
+.ac-pasos li.ok i { background: var(--green-dot); border: 0; color: #fff; }
+.ac-pasos li.ok::after { content: ""; position: absolute; left: 10px; right: -10px; top: 10px; height: 2px; background: var(--green-dot); }
+.ac-pasos li.ok:nth-child(2)::after { right: 50%; }
+.ac-pasos b { font-size: 13px; color: var(--ink); }
+.ac-pasos li:not(.ok) b { color: var(--ink-3); font-weight: 550; }
+.ac-side { background: #faf9f6; border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.ac-reloj { position: relative; display: grid; place-items: center; }
+.ac-reloj svg { transform: rotate(-90deg); }
+.r-bg { fill: none; stroke: #ecebe6; stroke-width: 8; } .r-fg { fill: none; stroke: var(--amber-dot); stroke-width: 8; stroke-linecap: round; }
+.ac-reloj > div { position: absolute; text-align: center; } .ac-reloj b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; } .ac-reloj span { font-size: 11.5px; color: var(--ink-3); }
+.ac-esc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+.ac-esc li { display: grid; grid-template-columns: 42px 1fr; gap: 6px; }
+.ac-esc time { font-weight: 650; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ac-esc li.now time { color: var(--amber); }
+
+/* D6.d change reaches everyone */
+.propaga { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.pr-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pr-list li { display: grid; grid-template-columns: 70px 1fr 330px; gap: 14px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--line-2); }
+.pr-thumb { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: grid; place-items: center; background: #fbfaf8; }
+.pr-thumb svg { display: block; }
+.pr-who b { display: block; font-size: 13.5px; } .pr-who span { font-size: 12px; color: var(--ink-3); }
+.pr-est { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; }
+.pr-est time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.pr-dot { width: 8px; height: 8px; border-radius: 50%; }
+.acuso .pr-dot { background: var(--green-dot); } .acuso .pr-est span:nth-child(2) { color: var(--green); font-weight: 600; }
+.leido .pr-dot { background: #2e90fa; }
+.entregado .pr-dot { background: var(--amber-dot); } .entregado .pr-est span:nth-child(2) { color: var(--amber); }
+
+/* D6.e work-book folio */
+.folio { width: 100%; background: #fffdf7; border: 1px solid #e6dfc8; border-radius: 6px; box-shadow: var(--shadow); padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+.folio header { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #1c1b19; padding-bottom: 8px; }
+.folio header span:first-child { font-size: 12px; color: var(--ink-3); flex: 1; } .folio header b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.fo-kv { display: grid; grid-template-columns: 70px 1fr; gap: 4px 12px; margin: 0; font-size: 13px; } .fo-kv dt { color: var(--ink-3); } .fo-kv dd { margin: 0; font-weight: 600; }
+.fo-txt { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.6; }
+.fo-resp { display: flex; flex-wrap: wrap; gap: 6px; }
+.fo-firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }
+.fo-firmas div { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; } .fo-firmas span:last-child { color: var(--ink-3); font-size: 11.5px; }
+.fo-linea { height: 34px; border-bottom: 1.5px dashed #b9b5ac; margin-bottom: 4px; }
+.folio footer { display: flex; gap: 6px; }
+
+/* D6.f RFID card on the totem */
+.tt-ring.green { background: #22d17a; box-shadow: 0 0 18px 3px rgba(34, 209, 122, 0.55); }
+.tt-screen.ok b { color: #22d17a; }
+.tt-rfid { position: relative; width: 150px; height: 110px; border-radius: 12px; border: 2px dashed #5a554d; display: grid; place-items: center; }
+.tt-card { width: 120px; height: 76px; border-radius: 8px; background: linear-gradient(135deg, #f2b705, #d99b00); color: #1c1b19; padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between; transform: rotate(-6deg) translateY(-6px); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45); }
+.tt-card b { font-size: 16px; letter-spacing: 0.08em; } .tt-card span { font-size: 10.5px; font-weight: 600; }
+.tt-wave { position: absolute; inset: -10px; border-radius: 16px; border: 2px solid rgba(34, 209, 122, 0.5); }
+.tt-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; }
+.tt-pasos li { display: grid; grid-template-columns: 46px 1fr; gap: 8px; } .tt-pasos time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tt-priv { color: var(--ink-3); }
+
+/* D6.g DIAT draft with a 24 h clock */
+.diat { width: 100%; background: var(--surface); border: 1px solid var(--red-line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.di-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; }
+.di-head .tipo { color: var(--red-ink); } .di-head b { display: block; font-size: 15px; margin-top: 4px; }
+.di-reloj { text-align: right; background: var(--red-bg); border-radius: 8px; padding: 6px 10px; } .di-reloj b { display: block; font-size: 17px; color: var(--red-ink); font-variant-numeric: tabular-nums; } .di-reloj span { font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.di-audio { display: flex; gap: 10px; margin: 0 18px; padding: 10px 12px; background: #f4f3ef; border-radius: 8px; }
+.di-audio b { display: block; font-size: 12px; color: var(--ink-3); font-weight: 600; } .di-audio q { font-size: 14px; font-style: italic; }
+.di-kv { margin: 12px 18px 14px; border-top: 0; padding-top: 0; grid-template-columns: 96px 1fr; }
+.di-kv dd.vacio { color: var(--ink-3); font-weight: 400; font-style: italic; border: 1px dashed var(--line); border-radius: 6px; padding: 3px 8px; }
