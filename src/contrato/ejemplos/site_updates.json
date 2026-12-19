@@ -1,0 +1,327 @@
+[
+  {
+    "id": "U-M01",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F03",
+    "item_id": "P01",
+    "role": "avance",
+    "what_happened": "Retiro del revestimiento de la escalera en curso",
+    "useful_for_decisions": true,
+    "author_id": "A03",
+    "occurred_at": "2026-12-14T12:10:00Z",
+    "received_at": "2026-12-14T12:10:00Z",
+    "message_id": "M01",
+    "raw": {
+      "photo": "foto-11.jpg"
+    },
+    "confidence": 0.8,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M02",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F02",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Acopio de materiales en el patio",
+    "useful_for_decisions": false,
+    "author_id": "A08",
+    "occurred_at": "2026-12-14T13:30:00Z",
+    "received_at": "2026-12-14T13:30:00Z",
+    "message_id": "M02",
+    "raw": {
+      "photo": "foto-10.jpg"
+    },
+    "confidence": 0.7,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M03",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F07",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Dormitorio 2 sin trabajos visibles",
+    "useful_for_decisions": false,
+    "author_id": "A04",
+    "occurred_at": "2026-12-14T19:00:00Z",
+    "received_at": "2026-12-14T19:00:00Z",
+    "message_id": "M03",
+    "raw": {
+      "photo": "foto-12.jpg"
+    },
+    "confidence": 0.5,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M04",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F02",
+    "item_id": "P02",
+    "role": "material",
+    "what_happened": "Llegó la madera para el revestimiento de la escalera",
+    "useful_for_decisions": true,
+    "author_id": "A08",
+    "occurred_at": "2026-12-21T11:05:00Z",
+    "received_at": "2026-12-21T11:05:00Z",
+    "message_id": "M04",
+    "raw": {
+      "text": "Llegó la madera para la escalera",
+      "photo": "foto-02.jpg"
+    },
+    "confidence": 0.95,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M05",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F03",
+    "item_id": "P01",
+    "role": "avance",
+    "what_happened": "Escalera sin revestimiento antiguo: retiro terminado",
+    "useful_for_decisions": true,
+    "author_id": "A03",
+    "occurred_at": "2026-12-21T11:40:00Z",
+    "received_at": "2026-12-21T11:40:00Z",
+    "message_id": "M05",
+    "raw": {
+      "photo": "foto-03.jpg"
+    },
+    "confidence": 0.85,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M06",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F01",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Acceso del primer piso, sin trabajos en curso",
+    "useful_for_decisions": false,
+    "author_id": "A09",
+    "occurred_at": "2026-12-21T11:50:00Z",
+    "received_at": "2026-12-21T11:50:00Z",
+    "message_id": "M06",
+    "raw": {
+      "photo": "foto-01.jpg"
+    },
+    "confidence": 0.75,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M07",
+    "source": "whatsapp",
+    "source_kind": "entered",
+    "front_id": null,
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Saludo en el grupo",
+    "useful_for_decisions": false,
+    "author_id": "A09",
+    "occurred_at": "2026-12-21T12:30:00Z",
+    "received_at": "2026-12-21T12:30:00Z",
+    "message_id": "M07",
+    "raw": {
+      "text": "buenos días a todos"
+    },
+    "confidence": 1,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M08",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F07",
+    "item_id": "P05",
+    "role": "avance",
+    "what_happened": "Dormitorio 2 con aseo grueso; falta el aseo final",
+    "useful_for_decisions": true,
+    "author_id": "A09",
+    "occurred_at": "2026-12-21T15:10:00Z",
+    "received_at": "2026-12-21T15:10:00Z",
+    "message_id": "M08",
+    "raw": {
+      "photo": "foto-06.jpg"
+    },
+    "confidence": 0.55,
+    "question": "¿La foto de las 12:10 es del dormitorio 2? ¿Ya partió el aseo final?",
+    "extra": null
+  },
+  {
+    "id": "U-M09",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F05",
+    "item_id": "P03",
+    "role": "avance",
+    "what_happened": "Puertas del hall del 2º piso con primera mano de pintura",
+    "useful_for_decisions": true,
+    "author_id": "A04",
+    "occurred_at": "2026-12-21T17:20:00Z",
+    "received_at": "2026-12-21T17:20:00Z",
+    "message_id": "M09",
+    "raw": {
+      "photo": "foto-09.jpg"
+    },
+    "confidence": 0.8,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M10",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F04",
+    "item_id": "P11",
+    "role": "avance",
+    "what_happened": "Pasarela con la protección del piso de vidrio todavía puesta",
+    "useful_for_decisions": true,
+    "author_id": "A09",
+    "occurred_at": "2026-12-21T18:00:00Z",
+    "received_at": "2026-12-21T18:00:00Z",
+    "message_id": "M10",
+    "raw": {
+      "photo": "foto-04.jpg"
+    },
+    "confidence": 0.75,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M11",
+    "source": "whatsapp",
+    "source_kind": "entered",
+    "front_id": "F09",
+    "item_id": "P06",
+    "role": "problema",
+    "what_happened": "Canalización de la oficina 7 sin terminar: faltaron cajas de derivación",
+    "useful_for_decisions": true,
+    "author_id": "A05",
+    "occurred_at": "2026-12-21T19:45:00Z",
+    "received_at": "2026-12-21T19:45:00Z",
+    "message_id": "M11",
+    "raw": {
+      "text": "Oficina 7: no alcanzamos a terminar la canalización, faltaron cajas de derivación. Mañana temprano las compro"
+    },
+    "confidence": 0.95,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M16",
+    "source": "audio",
+    "source_kind": "heard",
+    "front_id": "F05",
+    "item_id": "P03",
+    "role": "adicional",
+    "what_happened": "Pintura volvió a lijar las puertas del hall porque el dueño pidió otro color después de la primera mano",
+    "useful_for_decisions": true,
+    "author_id": "A04",
+    "occurred_at": "2026-12-21T20:40:00Z",
+    "received_at": "2026-12-21T20:40:00Z",
+    "message_id": "M16",
+    "raw": {
+      "audio": "Tuvimos que lijar de nuevo las puertas del hall, el dueño pidió otro color después de la primera mano. Los dos toda la tarde, desde la una y media."
+    },
+    "confidence": 0.85,
+    "question": null,
+    "extra": {
+      "people": 2,
+      "hours": 4.5,
+      "hh": 9
+    }
+  },
+  {
+    "id": "U-M12",
+    "source": "whatsapp",
+    "source_kind": "entered",
+    "front_id": "F05",
+    "item_id": "P03",
+    "role": "avance",
+    "what_happened": "Puertas del hall con primera mano; mañana la segunda",
+    "useful_for_decisions": true,
+    "author_id": "A04",
+    "occurred_at": "2026-12-21T20:50:00Z",
+    "received_at": "2026-12-21T20:50:00Z",
+    "message_id": "M12",
+    "raw": {
+      "text": "Puertas del hall con primera mano, mañana segunda"
+    },
+    "confidence": 0.95,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M13",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F06",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Recorrido del jefe de obra por el dormitorio 1",
+    "useful_for_decisions": false,
+    "author_id": "A02",
+    "occurred_at": "2026-12-21T21:00:00Z",
+    "received_at": "2026-12-21T21:00:00Z",
+    "message_id": "M13",
+    "raw": {
+      "photo": "foto-05.jpg"
+    },
+    "confidence": 0.6,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M14",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F08",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Recorrido del jefe de obra por el dormitorio 3",
+    "useful_for_decisions": false,
+    "author_id": "A02",
+    "occurred_at": "2026-12-21T21:02:00Z",
+    "received_at": "2026-12-21T21:02:00Z",
+    "message_id": "M14",
+    "raw": {
+      "photo": "foto-08.jpg"
+    },
+    "confidence": 0.6,
+    "question": null,
+    "extra": null
+  },
+  {
+    "id": "U-M15",
+    "source": "whatsapp",
+    "source_kind": "seen",
+    "front_id": "F05",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Recorrido del jefe de obra por el hall del 2º piso",
+    "useful_for_decisions": false,
+    "author_id": "A02",
+    "occurred_at": "2026-12-21T21:05:00Z",
+    "received_at": "2026-12-21T21:05:00Z",
+    "message_id": "M15",
+    "raw": {
+      "photo": "foto-07.jpg"
+    },
+    "confidence": 0.6,
+    "question": null,
+    "extra": null
+  }
+]

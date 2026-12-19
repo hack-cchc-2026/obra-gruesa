@@ -1,0 +1,14 @@
+{
+  "key": "causa-bd6f8e7ea35e",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2546,
+    "cost_usd": 0.0048845,
+    "created_at": "2026-12-19T19:21:20.542Z"
+  },
+  "answer": {
+    "category": "clima",
+    "reason": "La lluvia durante toda la tarde impidió trabajar en la partida."
+  }
+}

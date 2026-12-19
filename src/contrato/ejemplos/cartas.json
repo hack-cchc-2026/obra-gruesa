@@ -1,0 +1,245 @@
+[
+  {
+    "id": "C-oficina7",
+    "item_id": "P07",
+    "commitment_id": "K02",
+    "front_id": "F09",
+    "status": "en_riesgo",
+    "blocked_by": null,
+    "severity": 1,
+    "reasons": [
+      {
+        "type": "frente_no_listo",
+        "text": "La canalización de la oficina 7 no quedó: faltaron cajas de derivación",
+        "refs": [
+          "M11",
+          "P06"
+        ]
+      },
+      {
+        "type": "restriccion_pendiente",
+        "text": "Protocolo de recepción de la canalización sin firmar",
+        "refs": [
+          "R07"
+        ]
+      }
+    ],
+    "title": "Se cierra el tabique sobre una canalización sin terminar",
+    "face_evidence": {
+      "kind": "mensaje",
+      "text": "Jorge Muñoz, 16:45: \"no alcanzamos a terminar la canalización, faltaron cajas de derivación\"",
+      "ref": "M11"
+    },
+    "evidence": [
+      {
+        "kind": "mensaje",
+        "text": "Jorge Muñoz, 16:45: \"no alcanzamos a terminar la canalización, faltaron cajas de derivación. Mañana temprano las compro\"",
+        "ref": "M11"
+      },
+      {
+        "kind": "restriccion",
+        "text": "Protocolo de recepción de la canalización: pendiente, lo firma Paula Fuentes",
+        "ref": "R07"
+      },
+      {
+        "kind": "programa",
+        "text": "Tabiquería oficina 7, segunda cara · mañana 08:00 · Pedro Vidal · 2 personas",
+        "ref": "K02"
+      }
+    ],
+    "action": {
+      "kind": "whatsapp",
+      "to_id": "A05",
+      "label": "WhatsApp a Jorge",
+      "text": "Jorge, Pedro cierra el tabique de la oficina 7 mañana a las 08:00. ¿A qué hora quedan instaladas las cajas? Si es después de las 10, muevo el tabique a la tarde."
+    },
+    "options": [
+      {
+        "text": "Mover el tabique a las 14:00",
+        "pro": "Jorge alcanza a terminar y Paula a firmar",
+        "contra": "Pedro pierde la mañana en la oficina 7",
+        "recommended": true
+      },
+      {
+        "text": "Mantener 08:00 y cerrar solo la primera mitad",
+        "pro": "Pedro parte a la hora",
+        "contra": "Hay que volver a abrir si falta una caja",
+        "recommended": false
+      }
+    ],
+    "state": "pendiente",
+    "history": []
+  },
+  {
+    "id": "C-escalera",
+    "item_id": "P02",
+    "commitment_id": "K01",
+    "front_id": "F03",
+    "status": "en_riesgo",
+    "blocked_by": null,
+    "severity": 2,
+    "reasons": [
+      {
+        "type": "cuadrilla_incompleta",
+        "text": "Llega 1 de 3 carpinteros: Hugo Castro con licencia, Iván Torres trasladado",
+        "refs": [
+          "T02",
+          "T03"
+        ]
+      },
+      {
+        "type": "acceso_bloqueado",
+        "text": "La escalera es la única subida al 2º piso y arriba trabajan pintura, focos y aseo",
+        "refs": [
+          "P03",
+          "P04",
+          "P05"
+        ]
+      }
+    ],
+    "title": "Llega 1 de 3 carpinteros a la única subida",
+    "face_evidence": {
+      "kind": "tarja",
+      "text": "Tarja de mañana: Luis Pérez P · Hugo Castro L · Iván Torres TR",
+      "ref": "tarja"
+    },
+    "evidence": [
+      {
+        "kind": "tarja",
+        "text": "Tarja de mañana: Luis Pérez P · Hugo Castro L (licencia) · Iván Torres TR (trasladado)",
+        "ref": "tarja"
+      },
+      {
+        "kind": "foto",
+        "text": "Frente despejado: revestimiento antiguo retirado",
+        "ref": "M05",
+        "photo": "foto-03.jpg"
+      },
+      {
+        "kind": "foto",
+        "text": "Madera para peldaños en obra",
+        "ref": "M04",
+        "photo": "foto-02.jpg"
+      }
+    ],
+    "action": {
+      "kind": "whatsapp",
+      "to_id": "A03",
+      "label": "WhatsApp a Luis",
+      "text": "Luis, mañana la tarja muestra solo a ti en la escalera (Hugo con licencia, Iván trasladado). ¿Con quién completas la cuadrilla? Ojo que arriba trabajan pintura, focos y aseo: deja paso hasta las 10:00."
+    },
+    "options": [
+      {
+        "text": "Completar con 2 carpinteros de otro frente",
+        "pro": "La escalera parte el martes",
+        "contra": "Se atrasa el frente de donde salen",
+        "recommended": true
+      },
+      {
+        "text": "Partir el miércoles con la cuadrilla completa",
+        "pro": "Arriba trabajan sin cruce",
+        "contra": "La escalera pierde un día",
+        "recommended": false
+      }
+    ],
+    "state": "pendiente",
+    "history": []
+  },
+  {
+    "id": "C-focos",
+    "item_id": "P04",
+    "commitment_id": "K04",
+    "front_id": "F05",
+    "status": "en_riesgo",
+    "blocked_by": null,
+    "severity": 3,
+    "reasons": [
+      {
+        "type": "sin_reporte",
+        "text": "Los focos del hall debían avanzar hoy y no hay ninguna novedad",
+        "refs": [
+          "P04"
+        ]
+      },
+      {
+        "type": "acceso_bloqueado",
+        "text": "Sube por la escalera, que mañana se reviste",
+        "refs": [
+          "P02"
+        ]
+      }
+    ],
+    "title": "Los focos del hall no reportaron hoy",
+    "face_evidence": {
+      "kind": "programa",
+      "text": "Focos empotrados hall 2º piso · lun 21 a mar 22 · sin mensajes hoy",
+      "ref": "P04"
+    },
+    "evidence": [
+      {
+        "kind": "programa",
+        "text": "Focos empotrados hall 2º piso · lun 21 a mar 22 · Jorge Muñoz · 1 persona",
+        "ref": "P04"
+      }
+    ],
+    "action": {
+      "kind": "whatsapp",
+      "to_id": "A05",
+      "label": "WhatsApp a Jorge",
+      "text": "Jorge, ¿cómo quedaron hoy los focos del hall? Mándame una foto para cerrar el día."
+    },
+    "options": [],
+    "state": "pendiente",
+    "history": []
+  },
+  {
+    "id": "C-pintura",
+    "item_id": "P03",
+    "commitment_id": "K03",
+    "front_id": "F05",
+    "status": "depende",
+    "blocked_by": "C-escalera",
+    "severity": 3,
+    "reasons": [
+      {
+        "type": "acceso_bloqueado",
+        "text": "Sube por la escalera, que mañana se reviste",
+        "refs": [
+          "P02"
+        ]
+      }
+    ],
+    "title": "Pintura puertas hall depende de la escalera",
+    "face_evidence": null,
+    "evidence": [],
+    "action": null,
+    "options": [],
+    "state": "pendiente",
+    "history": []
+  },
+  {
+    "id": "C-aseo",
+    "item_id": "P05",
+    "commitment_id": "K05",
+    "front_id": "F07",
+    "status": "depende",
+    "blocked_by": "C-escalera",
+    "severity": 3,
+    "reasons": [
+      {
+        "type": "acceso_bloqueado",
+        "text": "Sube por la escalera, que mañana se reviste",
+        "refs": [
+          "P02"
+        ]
+      }
+    ],
+    "title": "Aseo dormitorio 2 depende de la escalera",
+    "face_evidence": null,
+    "evidence": [],
+    "action": null,
+    "options": [],
+    "state": "pendiente",
+    "history": []
+  }
+]

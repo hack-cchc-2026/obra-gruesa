@@ -1,0 +1,129 @@
+import { createServer } from "node:http";
+import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
+import { dirname, join, extname, normalize } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { createStore } from "../store/store.mjs";
+import { buildSeed, PHOTO_DIR } from "../store/seed.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const SRC = join(HERE, "..");
+const WEB = join(SRC, "web");
+const PORT = Number(process.env.PORT || 4100);
+
+loadEnv(join(SRC, ".env"));
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".mp3": "audio/mpeg",
+  ".webm": "audio/webm", ".ogg": "audio/ogg", ".woff2": "font/woff2",
+};
+
+// Pages: a path prefix and the folder in src/web/ that serves it.
+const PAGES = [
+  { prefix: "/panel", dir: "panel" },
+  { prefix: "/wsp", dir: "chat" },
+  { prefix: "/llamada", dir: "llamada" },
+  { prefix: "/reporte", dir: "reporte" },
+];
+
+export async function start({ port = PORT, store = createStore() } = {}) {
+  if (!store.meta().now) store.replace(buildSeed());
+  const routes = await loadRoutes();
+
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    try {
+      if (url.pathname === "/") return redirect(res, "/panel");
+      if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) {
+        const match = matchRoute(routes, req.method, url.pathname);
+        if (!match) return sendJson(res, 404, { error: "not found" });
+        const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req) : null;
+        const ctx = {
+          store, params: match.params, body, query: Object.fromEntries(url.searchParams), req, res,
+          send: (status, json) => sendJson(res, status, json),
+        };
+        return await match.route.handler(req, res, ctx);
+      }
+      if (url.pathname.startsWith("/shared/")) return serveFile(res, join(WEB, normalize(url.pathname)));
+      const page = PAGES.find((p) => url.pathname === p.prefix || url.pathname.startsWith(p.prefix + "/"));
+      if (page) {
+        const rest = url.pathname.slice(page.prefix.length).replace(/^\//, "");
+        const dir = join(WEB, page.dir);
+        const asset = rest && join(dir, normalize(rest));
+        if (asset && existsSync(asset) && statSync(asset).isFile()) return serveFile(res, asset);
+        return serveFile(res, join(dir, "index.html"));
+      }
+      sendJson(res, 404, { error: "not found" });
+    } catch (err) {
+      console.error(err);
+      if (!res.headersSent) sendJson(res, 500, { error: err.message });
+    }
+  });
+
+  await new Promise((resolve) => server.listen(port, resolve));
+  console.log(`Torre de control en http://localhost:${port}/panel`);
+  return { server, store };
+}
+
+async function loadRoutes() {
+  const dir = join(HERE, "routes");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs")).sort();
+  const all = [];
+  for (const f of files) {
+    const mod = await import(pathToFileURL(join(dir, f)).href);
+    for (const r of mod.routes || []) all.push({ ...r, file: f, parts: r.path.split("/").filter(Boolean) });
+  }
+  all.push({ method: "GET", path: "/media/fotos/:file", parts: ["media", "fotos", ":file"],
+    handler: (req, res, ctx) => serveFile(res, join(PHOTO_DIR, normalize(ctx.params.file))) });
+  return all;
+}
+
+function matchRoute(routes, method, pathname) {
+  const parts = pathname.split("/").filter(Boolean);
+  for (const route of routes) {
+    if (route.method !== method || route.parts.length !== parts.length) continue;
+    const params = {};
+    const ok = route.parts.every((p, i) => {
+      if (p.startsWith(":")) { params[p.slice(1)] = decodeURIComponent(parts[i]); return true; }
+      return p === parts[i];
+    });
+    if (ok) return { route, params };
+  }
+  return null;
+}
+
+async function readBody(req) {
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  const raw = Buffer.concat(chunks).toString("utf8");
+  if (!raw) return {};
+  return (req.headers["content-type"] || "").includes("application/json") ? JSON.parse(raw) : { raw };
+}
+
+export function sendJson(res, status, json) {
+  res.writeHead(status, { "content-type": TYPES[".json"], "cache-control": "no-store" });
+  res.end(JSON.stringify(json));
+}
+
+function serveFile(res, file) {
+  if (!existsSync(file) || !statSync(file).isFile()) return sendJson(res, 404, { error: "not found" });
+  res.writeHead(200, { "content-type": TYPES[extname(file).toLowerCase()] || "application/octet-stream", "cache-control": "no-store" });
+  res.end(readFileSync(file));
+}
+
+function redirect(res, to) {
+  res.writeHead(302, { location: to });
+  res.end();
+}
+
+function loadEnv(file) {
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) start();

@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-04-d7f135bcdfee",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 7727,
+    "cost_usd": 0.0243525,
+    "created_at": "2026-12-19T19:23:43.007Z"
+  },
+  "answer": {
+    "seen": "Pasarela con piso de vidrio sobre el vacío, barandas metálicas, ventanal de doble altura al fondo y lámparas colgantes. Vidrio a la vista, sin protección salvo un resto de plástico en la esquina inferior derecha.",
+    "front_id": "F04",
+    "item_id": "P11",
+    "role": "avance",
+    "what_happened": "Pasarela con el piso de vidrio descubierto, casi sin protección, lista para la limpieza final.",
+    "confidence": 0.9,
+    "question": null
+  }
+}

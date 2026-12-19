@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-05-ff717c04fc2e",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 4669,
+    "cost_usd": 0.0179413,
+    "created_at": "2026-12-19T19:23:45.823Z"
+  },
+  "answer": {
+    "seen": "Dormitorio amoblado y terminado: cama con cabecera tapizada, velador con lámpara, clóset empotrado blanco, split de aire acondicionado en el muro, piso de madera. No hay trabajo, herramientas ni material de obra.",
+    "front_id": "F06",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Dormitorio terminado y amoblado, sin trabajo de ninguna partida a la vista.",
+    "confidence": 0.3,
+    "question": "¿Esta foto es del dormitorio 1? ¿Se hizo algo ahí hoy, o es de otra pieza?"
+  }
+}
