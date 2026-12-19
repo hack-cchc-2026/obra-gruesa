@@ -131,7 +131,7 @@ const KEY = secret("obra-gruesa-granola", "GRANOLA_API_KEY");
 mkdirSync(HOME, { recursive: true });
 const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : { done: {} };
 
-const folders = await all("/folders?page_size=100", "folders");
+const folders = await all("/folders?page_size=30", "folders");
 const folder = folders.find((f) => f.name.trim().toLowerCase() === FOLDER.toLowerCase());
 if (!folder) throw new Error(`No Granola folder named "${FOLDER}" visible to this key.`);
 
