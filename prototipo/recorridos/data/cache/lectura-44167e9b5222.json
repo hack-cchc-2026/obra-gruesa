@@ -1,0 +1,128 @@
+{
+  "key": "lectura-44167e9b5222",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 19276,
+    "cost_usd": 0.0902454,
+    "created_at": "2026-12-19T22:00:52.419Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 0,
+        "seen": "Patio con piso de pizarra frente a la puerta vidriada; se ve el acceso con piso cubierto con diarios y un bulto envuelto en plástico. Tarros de pintura y trozos de tablero en primer plano.",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 2,
+        "seen": "Puerta vidriada del acceso; adentro el piso está cubierto con diarios y hay un bulto envuelto en plástico.",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 4,
+        "seen": "Interior del acceso: muro pintado verde claro, piso de hormigón con diarios y papeles, cajas eléctricas sin terminar.",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 6,
+        "seen": "Cuadro movido: puerta de madera con ojos de buey y piso claro del acceso.",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 8,
+        "seen": "Cuadro movido, solo una superficie clara.",
+        "front_id": null,
+        "private": false
+      },
+      {
+        "t": 10,
+        "seen": "Puerta de madera con dos ojos de buey, vista de cerca.",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 12,
+        "seen": "Cuadro muy movido: cerradura de la puerta de madera.",
+        "front_id": null,
+        "private": false
+      },
+      {
+        "t": 14,
+        "seen": "Cuadro muy movido: vano de la puerta con el patio al fondo.",
+        "front_id": null,
+        "private": false
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 0,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con diarios y un bulto envuelto en plástico",
+        "box": [
+          0.3,
+          0.55,
+          0.15,
+          0.17
+        ],
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 2,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con diarios y bulto envuelto en plástico",
+        "box": [
+          0.3,
+          0.4,
+          0.25,
+          0.55
+        ],
+        "confidence": 0.8
+      },
+      {
+        "frame_t": 3,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso con diarios y papeles sobre el hormigón",
+        "box": [
+          0,
+          0.75,
+          1,
+          0.25
+        ],
+        "confidence": 0.75
+      },
+      {
+        "frame_t": 0,
+        "kind": "restriccion",
+        "front_id": "F02",
+        "item_id": "P02",
+        "constraint_id": "R01",
+        "state": "pendiente",
+        "observed": "Solo trozos de tablero y restos junto a tarros; sin pila de madera nueva",
+        "box": [
+          0,
+          0.7,
+          0.35,
+          0.3
+        ],
+        "confidence": 0.35
+      }
+    ]
+  }
+}
