@@ -215,7 +215,7 @@ function renderRail() {
     { s: S.extracted ? "done" : S.run ? "live" : "", t: S.extracted ? `${n} cuadros` : S.run ? `${n} de ${S.total || "…"}` : "esperando video" },
     { s: read, t: S.front_states ? `${S.obs.length} lecturas` : S.batches ? `${S.readIdx} de ${n} leídos` : "" },
     { s: S.changes ? "done" : "", t: S.changes ? `${S.changes.filter((c) => c.verdict !== "no_visto").length} cambios` : "" },
-    { s: S.plan_update ? (S.aceptado ? "done" : "live") : "", t: S.plan_update ? (S.aceptado ? "aceptado" : `${S.plan_update.items.length + S.plan_update.unplanned.length} sellos`) : "" },
+    { s: S.plan_update ? (S.aceptado ? "done" : "live") : "", t: S.plan_update ? (S.aceptado ? "aceptado" : `${S.plan_update.items.filter((i) => i.mark).length + S.plan_update.unplanned.length} sellos`) : "" },
     { s: S.manana ? "done" : "", t: S.manana ? `${S.manana.filter((m) => ["en_riesgo", "confirmar"].includes(m.status)).length} riesgos` : "" },
     { s: S.seguimiento.length ? (S.seguimiento.every((m) => m.reply) ? "done" : "live") : "", t: S.seguimiento.length ? `${S.seguimiento.length} ${S.seguimiento.length === 1 ? "enviado" : "enviados"}` : "" },
   ];
@@ -469,7 +469,7 @@ function impactHtml(c) {
   if (pi) {
     const m = MARK[pi.mark];
     const due = { debia_terminar: "debía terminar hoy", en_ventana: "está en su ventana", futura: `estaba programada para el ${dayLabel(item(pi.id).start)}` }[pi.window];
-    return `<div class="impact"><span class="im ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span><div><small>En el programa</small><p>${esc(item(pi.id).name)} ${due}: <b>${m.word}</b></p></div></div>`;
+    return `<div class="impact">${m ? `<span class="im ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span>` : ""}<div><small>En el programa</small><p>${esc(item(pi.id).name)} ${due}: <b>${m?.word ?? "(sin sello)"}</b></p></div></div>`;
   }
   const lib = pu.constraints.find((x) => x.evidence_change_id === c.id);
   if (lib) return `<div class="impact"><span class="im" style="--sc:var(--green)">${icon("check", 22)}</span><div><small>En el programa</small><p>Libera una restricción de <b>${esc(item(constraint(lib.id).item_id).name.toLowerCase())}</b></p></div></div>`;
@@ -547,10 +547,12 @@ function renderGantt(animate) {
     let after = x1 + 6;
     if (pi) {
       const m = MARK[pi.mark];
-      const sx = ti >= diffDays(G_START, it.start) && ti <= diffDays(G_START, it.end) ? todayX : clamp(todayX, x0 + 20, x1 - 20);
-      stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
-      after = Math.max(sx + 26, x1 + 8);
-      let tail = `<span class="sw-word" style="color:${m.color}">${m.word}</span>`;
+      if (m) {
+        const sx = ti >= diffDays(G_START, it.start) && ti <= diffDays(G_START, it.end) ? todayX : clamp(todayX, x0 + 20, x1 - 20);
+        stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
+        after = Math.max(sx + 26, x1 + 8);
+      }
+      let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : `<span class="disc none">(sin sello)</span>`;
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
@@ -730,7 +732,7 @@ function renderDeck(animate = true) {
 function fitTitle(el) {
   if (!el) return;
   for (let size = 38; size >= 28; size -= 2) {
-    el.style.fontSize = `${size}px`;
+    el.style.setProperty("--card-title-size", `${size}px`);
     if (el.scrollHeight <= size * 1.2 + 2) return;
   }
 }
@@ -858,7 +860,7 @@ function renderAccept() {
   const lines = pu.items.map((i) => {
     const m = MARK[i.mark];
     const disc = i.discrepancy === "sobre_informado" ? "informado de más" : i.discrepancy === "sub_informado" ? "informado de menos" : "";
-    return `<div class="acc"><i class="${i.mark}" style="--sc:${m.color}">${m.glyph}</i><span>${esc(item(i.id).name)}</span><em>${m.word}${disc ? ` · ${disc}` : ""}</em></div>`;
+    return `<div class="acc">${m ? `<i class="${i.mark}" style="--sc:${m.color}">${m.glyph}</i>` : `<span aria-hidden="true"></span>`}<span>${esc(item(i.id).name)}</span><em>${m?.word ?? "(sin sello)"}${disc ? ` · ${disc}` : ""}</em></div>`;
   });
   for (const c of pu.constraints) lines.push(`<div class="acc"><i style="--sc:var(--green)">${icon("check", 15)}</i><span>${esc(constraint(c.id).description)}</span><em>liberada</em></div>`);
   for (const u of pu.unplanned) lines.push(`<div class="acc"><i style="--sc:var(--hazard)">★</i><span>Piso nuevo en el ${esc(front(u.front_id).name.replace("Hall", "hall"))}</span><em>fuera de programa</em></div>`);
