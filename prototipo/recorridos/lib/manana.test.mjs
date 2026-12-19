@@ -7,22 +7,21 @@ import { tomorrowRisks } from './manana.mjs';
 
 const data = name => JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url)));
 
-function project({ id, item_id, status, reasons }) {
-  return { id, item_id, status, reasons: reasons.map(({ type }) => type) };
+function project({ id, item_id, commitment_id, date, status, blocked_by, reasons }) {
+  return {
+    id, item_id, commitment_id, date, status, blocked_by,
+    reasons: reasons.map(({ type, refs }) => ({ type, refs })),
+  };
 }
 
-test('matches the four reference risk cards and includes both additional scheduled items', () => {
+test('matches the reference risk cards and links affected items to the blocker', () => {
   const obra = data('obra');
   const changes = compareWalkthroughs(data('fixtures/front_states.r1'), data('fixtures/front_states.r2'));
   const plan_update = applyToPlan({ obra, changes });
   const cards = tomorrowRisks({ obra, changes, plan_update });
 
-  assert.deepEqual(cards.map(project), [
-    ...data('fixtures/manana').map(project),
-    { id: 'M5', item_id: 'P03', status: 'listo', reasons: [] },
-    { id: 'M6', item_id: 'P04', status: 'listo', reasons: [] },
-  ]);
-  assert.deepEqual(cards[0].reasons[0].refs, ['P03', 'P04', 'P05', 'P07']);
+  assert.deepEqual(cards.map(project), data('fixtures/manana').map(project));
+  assert.deepEqual(cards[0].reasons[0].refs, ['P03', 'P04', 'P05']);
   assert.ok(cards[0].ready.some(({ change_id }) => change_id === 'C02'));
   assert.equal(cards[2].commitment_id, 'K05');
 });

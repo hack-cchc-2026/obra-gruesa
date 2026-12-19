@@ -15,6 +15,7 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
   const releases = new Map(plan_update.constraints.map(entry => [entry.id, entry.evidence_change_id]));
   const accessVia = new Map(obra.fronts.map(front => [front.id, front.access_via]));
   const active = obra.items.filter(item => isActive(item, date));
+  const activeBlockers = active.filter(item => item.blocks_access);
   const scheduled = new Set([...commitments.keys(), ...active.map(item => item.id)]);
   const assigned = obra.items.filter(item => scheduled.has(item.id) ||
     updates.get(item.id)?.mark === 'no_cumplido' && updates.get(item.id)?.window === 'debia_terminar');
@@ -22,6 +23,7 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
     .map(change => [change.id, change]));
   const candidateIds = new Set([...scheduled, ...updates.keys()]);
   const cards = [];
+  const blockerByItem = new Map();
 
   for (const id of candidateIds) {
     const item = itemsById.get(id);
@@ -89,14 +91,30 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
       follow(item.responsible_id, `${text} ¿Me mandas una foto para confirmar el avance?`);
     }
 
-    const status = uncertain ? 'confirmar' : reasons.length ? 'en_riesgo' : 'listo';
+    let status = uncertain ? 'confirmar' : reasons.length ? 'en_riesgo' : 'listo';
+    if (isActive(item, date)) {
+      for (const blocker of activeBlockers) {
+        if (blocker.id === id || accessVia.get(item.front_id) !== blocker.front_id) continue;
+        reasons.push({
+          type: 'acceso_bloqueado',
+          text: `«${blocker.name}» deja sin paso a «${item.name}».`,
+          refs: [blocker.id],
+        });
+        if (!blockerByItem.has(id)) blockerByItem.set(id, blocker.id);
+      }
+      if (status === 'listo' && blockerByItem.has(id)) status = 'depende';
+    }
     const followups = [...messages].map(([to_id, texts]) => ({
       to_id, channel: 'whatsapp', text: texts.join(' '),
     }));
     cards.push({ item_id: id, commitment_id: commitments.get(id) ?? null, date, status, reasons, ready, follow: followups });
   }
 
-  const priority = { en_riesgo: 0, confirmar: 1, listo: 2 };
-  return cards.sort((a, b) => priority[a.status] - priority[b.status])
+  const priority = { en_riesgo: 0, confirmar: 1, listo: 2, depende: 3 };
+  const numberedCards = cards.sort((a, b) => priority[a.status] - priority[b.status])
     .map((card, index) => ({ id: `M${index + 1}`, ...card }));
+  const cardIds = new Map(numberedCards.map(card => [card.item_id, card.id]));
+  return numberedCards.map(card => ({
+    ...card, blocked_by: cardIds.get(blockerByItem.get(card.item_id)) ?? null,
+  }));
 }

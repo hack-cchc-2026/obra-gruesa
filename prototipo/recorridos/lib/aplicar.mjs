@@ -54,11 +54,16 @@ export function applyToPlan({ obra, changes }) {
     if (!readings) continue;
     const strongest = readings.reduce((best, change) => change.confidence > best.confidence ? change : best);
     const seen_state = strongest.to;
+    const seen_progress = progress[seen_state] ?? null;
+    const reported_progress = item.reported_progress ?? null;
+    const gap = seen_progress === null || reported_progress === null ? null : seen_progress - reported_progress;
+    const discrepancy = gap <= -40 ? 'sobre_informado' : gap >= 40 ? 'sub_informado' : null;
     const window = planWindow(item, obra.today);
     const mark = marks[window][seen_state] ?? null;
     items.push({
-      id: item.id, window, seen_state, seen_progress: progress[seen_state] ?? null, mark,
+      id: item.id, window, seen_state, seen_progress, mark,
       evidence_change_ids: readings.map(change => change.id),
+      reported_progress, gap, discrepancy,
     });
     if (window === 'debia_terminar' && deviations[mark]) {
       deviations[mark].push({ item_id: item.id, planned: `terminado el ${item.end}`, seen: seen_state });
