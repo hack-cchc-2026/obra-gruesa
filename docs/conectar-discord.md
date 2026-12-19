@@ -15,8 +15,8 @@ Detalles técnicos en [`tools/discord-mcp/README.md`](../tools/discord-mcp/READM
 ## 2. Clona o actualiza el repo
 
 ```sh
-git clone git@github.com:Larraguibel/obra-gruesa-equipo.git   # o: git pull
-cd obra-gruesa-equipo
+git clone git@github.com:obra-gruesa-equipo/obra-gruesa.git   # o: git pull
+cd obra-gruesa
 ```
 
 Hace falta aunque uses solo el chat de Desktop: el servidor corre desde tu copia del repo.
@@ -27,7 +27,9 @@ Hace falta aunque uses solo el chat de Desktop: el servidor corre desde tu copia
 git config core.hooksPath .githooks
 ```
 
-Bloquea cualquier `git push` directo a `main`: los cambios entran solo por PR.
+Bloquea cualquier `git push` directo a `main`, salvo al repo oficial `hack-cchc-2026` que recibe la
+entrega: los cambios entran solo por PR. Si tu clon es anterior al cambio de repo, apúntalo al nuevo:
+`git remote set-url origin git@github.com:obra-gruesa-equipo/obra-gruesa.git`.
 
 ## 3b. Crea tu `.env`
 
@@ -58,7 +60,7 @@ El chat no lee `.mcp.json`. En Claude Desktop ve a **Settings → Developer → 
   "mcpServers": {
     "discord": {
       "command": "/opt/homebrew/bin/node",
-      "args": ["/RUTA/A/TU/CLON/obra-gruesa-equipo/tools/discord-mcp/server.mjs"],
+      "args": ["/RUTA/A/TU/CLON/obra-gruesa/tools/discord-mcp/server.mjs"],
       "env": { "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }
     }
   }
@@ -66,7 +68,7 @@ El chat no lee `.mcp.json`. En Claude Desktop ve a **Settings → Developer → 
 ```
 
 - Saca tus rutas con `which node`, `which gh` y `pwd` (dentro del repo). Si `node` o `gh` están en otra carpeta, agrégala al `PATH`.
-- En Windows usa rutas como `C:\\Program Files\\nodejs\\node.exe` y `C:\\...\\obra-gruesa-equipo\\tools\\discord-mcp\\server.mjs`.
+- En Windows usa rutas como `C:\\Program Files\\nodejs\\node.exe` y `C:\\...\\obra-gruesa\\tools\\discord-mcp\\server.mjs`.
 - Si ya tienes otros servidores en `mcpServers`, agrega `discord` junto a ellos.
 - Cierra Claude Desktop por completo y ábrelo de nuevo.
 
