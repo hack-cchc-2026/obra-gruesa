@@ -73,6 +73,7 @@ async function previousStates({ modules, sources, obra }) {
 export async function runPipeline({ walkthrough, video, framesDir, outDir, obra, emit, paceMs, modules, sources }) {
   const framePace = paceMs / 5;
   const batchPace = paceMs * 4;
+  const simulation = (file) => sources[file] === "fixtures" ? { simulado: true } : {};
   try {
     emit("recorrido.creado", { id: walkthrough.id, label: walkthrough.label, date: walkthrough.date, file: walkthrough.file });
 
@@ -114,15 +115,15 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, obra,
 
     await sleep(paceMs);
     const changes = await modules.compareWalkthroughs(before, after);
-    emit("comparacion.listo", { changes });
+    emit("comparacion.listo", { changes, ...simulation("comparar.mjs") });
 
     await sleep(paceMs);
     const plan_update = await modules.applyToPlan({ obra, changes });
-    emit("plan.propuesto", { plan_update });
+    emit("plan.propuesto", { plan_update, ...simulation("aplicar.mjs") });
 
     await sleep(paceMs);
     const manana = await modules.tomorrowRisks({ obra, changes, plan_update });
-    emit("manana.listo", { manana });
+    emit("manana.listo", { manana, ...simulation("manana.mjs") });
     return { front_states: after, changes, plan_update, manana };
   } catch (e) {
     emit("error", { mensaje: e.message });

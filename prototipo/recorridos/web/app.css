@@ -73,6 +73,33 @@ button { font: inherit; color: inherit; }
 .sim { font-size: 12px; font-weight: 600; color: var(--ink-2); border: 1px dashed var(--ink-4); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
 .sim b { color: var(--hazard); font-weight: 650; }
 
+@media (max-width: 1200px) {
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .topbar {
+    position: relative; inset: auto; height: auto; padding: 10px 12px 6px;
+    display: grid; grid-template-columns: 1fr auto; gap: 6px 12px;
+  }
+  .brand, .labels { min-width: 0; }
+  .rail { grid-column: 1 / -1; grid-row: 2; }
+  body > .flow { position: relative; inset: auto; }
+  .flow > .beat { height: 100%; }
+}
+
+@media (max-width: 640px) {
+  .topbar { grid-template-columns: minmax(0, 1fr); }
+  .labels { flex-direction: row; align-items: stretch; flex-wrap: wrap; }
+  .sim { white-space: normal; }
+  .rail { grid-row: 3; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .step { gap: 5px; padding: 0 4px; }
+  .step .n { flex-shrink: 0; }
+  .step small { white-space: normal; text-align: left; }
+  .step:nth-child(4)::before { content: none; }
+  .flow > .beat { isolation: isolate; }
+  .beat .beat-head { position: relative; z-index: 1; flex-wrap: wrap; gap: 8px; }
+  .beat .beat-head > div:first-of-type { flex-basis: calc(100% - 52px); }
+  .beat .beat-head .tally, .beat .beat-head .counters { flex-wrap: wrap; }
+}
+
 /* ---------- Flow ---------- */
 .flow { position: absolute; inset: var(--head-h) 0 0 0; overflow-y: auto; scroll-snap-type: y mandatory; scroll-behavior: smooth; scrollbar-width: none; }
 .flow::-webkit-scrollbar { display: none; }

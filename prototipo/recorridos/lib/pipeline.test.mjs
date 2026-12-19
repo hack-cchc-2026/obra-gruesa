@@ -23,6 +23,18 @@ test("the pipeline emits the SSE events of the spec in order, one frames.extraid
   assert.equal(batches.reduce((a, b) => a + b, 0), walkthrough.frames.length);
 });
 
+test("comparison, plan and tomorrow events identify fixture output as simulated", async () => {
+  const walkthrough = await readJson("recorridos/r2/meta.json");
+  const obra = await readJson("obra.json");
+  const { modules, sources } = await loadModules({ forceFixtures: true });
+  const events = new Map();
+  await runPipeline({ walkthrough, framesDir: path.join(DATA, "recorridos/r2/frames"), obra, emit: (e, d) => events.set(e, d), paceMs: 0, modules, sources });
+
+  for (const name of ["comparacion.listo", "plan.propuesto", "manana.listo"]) {
+    assert.equal(events.get(name)?.simulado, true, name);
+  }
+});
+
 test("a missing frame stops the run with an error event instead of a silent gap", async () => {
   const walkthrough = { ...(await readJson("recorridos/r2/meta.json")), frames: [{ t: 0, file: "t999.jpg" }] };
   const { modules, sources } = await loadModules({ forceFixtures: true });

@@ -892,6 +892,9 @@ function onEnter(n) {
 /* ---------- Events ---------- */
 function resetRun() {
   clearInterval(scanTimer);
+  for (const id of ["mode-comparar", "mode-aplicar", "mode-manana"]) {
+    document.getElementById(id).hidden = true;
+  }
   Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, cmpSel: null, cardIdx: 0, phone: null, entered: {} });
   $("#film-today").innerHTML = `<div class="film-empty">Los cuadros caen aquí mientras ffmpeg los corta</div>`;
   $("#today-meta").textContent = "esperando el video";
@@ -947,6 +950,7 @@ const HANDLERS = {
   },
   "comparacion.listo": (d, live) => {
     S.changes = d.changes;
+    $("#mode-comparar").hidden = d.simulado !== true;
     renderCompare();
     if (live && AUTO_ADVANCE) setTimeout(() => goto(3), 2200);
     else if (S.here === 3) onEnter(3);
@@ -954,12 +958,14 @@ const HANDLERS = {
   },
   "plan.propuesto": (d) => {
     S.plan_update = d.plan_update;
+    $("#mode-aplicar").hidden = d.simulado !== true;
     if (S.here === 4) onEnter(4); else renderGantt(false);
     renderAccept();
     renderRail();
   },
   "manana.listo": (d) => {
     S.manana = d.manana;
+    $("#mode-manana").hidden = d.simulado !== true;
     if (S.here === 5) onEnter(5); else renderDeck(false);
     renderTrack();
     renderRail();
