@@ -5,7 +5,7 @@
 # Enable once per clone: git config core.hooksPath .githooks
 url=$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')
 case "$url" in
-  *hack-cchc-2026/obra-gruesa*) exit 0 ;;
+  *github.com[:/]hack-cchc-2026/obra-gruesa|*github.com[:/]hack-cchc-2026/obra-gruesa.git) exit 0 ;;
 esac
 while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "$remote_ref" = "refs/heads/main" ]; then

@@ -45,7 +45,8 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (add the term with the format below, or ask a human in the work thread).
+If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (propose it in the **📖 glosario** thread with the format below; only the
+glosarista edits `GLOSSARY.md`, after a human approves: `docs/agents/discord-swarm.md` §4b).
 
 ## Flag ADR conflicts
 

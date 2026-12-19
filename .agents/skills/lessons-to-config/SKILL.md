@@ -62,7 +62,9 @@ Pick the first destination that fits:
 4. **Inline comment.** Only for a rule about one specific symbol that code and types cannot
    express, and that no test already protects. Put it on the symbol's declaration, in plain words.
 5. **`GLOSSARY.md`.** Domain knowledge that is not a coding rule, such as a construction term or
-   how a process works on site. Keep its format (`docs/agents/domain.md`).
+   how a process works on site. Do not edit it here: post the entry (format in
+   `docs/agents/domain.md`) in the **📖 glosario** thread for the glosarista, who writes it
+   (`docs/agents/discord-swarm.md` §4b). The human's answer to the plan counts as the approval.
 6. **`docs/rules/<topic>.md`.** The default home for a coding or workflow rule that matters only in
    some tasks. A new file needs one line in the rules index of `AGENTS.md`, with its trigger written
    as the concrete actions that should open it. If the rule falls outside the trigger of an
