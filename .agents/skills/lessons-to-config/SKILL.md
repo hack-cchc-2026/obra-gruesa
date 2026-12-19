@@ -105,7 +105,7 @@ with the highest puntaje and their scores. Then stop.
 ## 5. Write the plan and stop
 
 Write the plan in Spanish to `.context/lessons-plan-YYYY-MM-DD.md` (Chile date). Do not create a
-branch, edit rule files, delete cards, open threads or commit in this phase.
+branch, edit rule files, delete cards, create ticket threads or commit in this phase.
 
 Start with one line of counts: cards read, groups evaluated, groups selected, cards to delete,
 cards waiting. Add one line with the gravedad scale and the puntaje formula. Then one numbered
@@ -133,9 +133,10 @@ After the sections, add: **Para eliminar** (cards to delete with ids E1, E2…, 
 Post the plan as a file in the work thread in `#agent-chat` (`send_message` with `files`), with the
 counts and the titles with their puntaje. That copy in the thread is the source for phase 6, since
 another session may apply it and `.context/` does not travel between worktrees. If the human asked
-outside Discord, open a thread for it first. Ask the human to answer with the numbers to apply and to delete, for
-example "aplica 1, 2 y 4; elimina 3; mantén E2". A decision they do not name stays waiting and
-comes back in the next run. Stop and wait. Only a human teammate's answer counts, never another
+outside Discord, open a thread for it first. Ask the human to answer with the numbers to apply and
+to delete, for example "aplica 1, 2 y 4; elimina 3; mantén E2". Tell them that a decision they do
+not name stays waiting and comes back in the next run, but that every E card is deleted unless they
+keep it with "mantén E<n>". Stop and wait. Only a human teammate's answer counts, never another
 agent's.
 
 ## 6. Apply

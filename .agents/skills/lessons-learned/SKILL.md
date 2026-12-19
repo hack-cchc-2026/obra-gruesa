@@ -1,6 +1,6 @@
 ---
 name: lessons-learned
-description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session. Do not use in review sessions, on `main`, for draft pull requests, in the middle of a task, after a session that only explored or researched without changing files, after a `Ship` verdict, or on a pull request opened by `lessons-to-config`.
+description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review or mark its draft pull request as ready, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session. Do not use in review sessions, on `main`, on a draft pull request that is still in progress, in the middle of a task, after a session that only explored or researched without changing files, after a `Ship` verdict, or on a pull request opened by `lessons-to-config`.
 ---
 
 # Lessons learned
@@ -16,8 +16,9 @@ threads or other sessions.
 
 - Run it on the task branch you edited, and commit the cards **before** you post the head SHA for
   review, so the verdict covers them. After a `Fix first`, run it again before you post the new SHA.
-- Never after a `Ship` verdict: a new commit would void it. Put the card text in your report instead,
-  and your orchestrator adds it on its next task branch.
+- Never after a `Ship` verdict: a new commit would void it. Put the card text in your report instead.
+  Your orchestrator hands it to the next worker it starts, who commits it on that task branch with
+  the original task's `branch` and `pr` in the frontmatter.
 - Never in a review session (you would change the SHA under review), on `main`, or with no branch of
   your own. Then report the signals to your orchestrator instead.
 
@@ -170,7 +171,7 @@ For each bug, draft a ticket in Spanish for the report: title, problem, evidence
 session, expected result and the check that should cover it. Tickets are threads in `#agent-chat`
 (`docs/agents/issue-tracker.md`). Propose a responsable: the agent or person in the `Responsable:`
 (older PRs: `Dueño:`) line of the last merged PR on `origin` that changed those lines
-(`git log -1 --format=%H -- <file>`, then `gh pr list --state merged --search <sha>`). If you find
+(`git log -1 --format=%H origin/main -- <file>`, then `gh pr list --state merged --search <sha>`). If you find
 none, leave the responsable to your orchestrator.
 
 Never create the thread yourself as a worker. Your orchestrator asks the human in the task thread
