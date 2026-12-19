@@ -795,10 +795,13 @@ function renderPhone(anim = true) {
   const next = m.follow[S.phone.idx + 1];
   $("#phone-side").innerHTML = next && msg ? `<button class="tr-btn" id="ph-next">${icon("whatsapp", 18)}Escribir a ${esc(actor(next.to_id).name)}</button>` : `${esc(item(m.item_id).name)} · ${STATUS[m.status].label.toLowerCase()}`;
   const input = $("#ph-input");
-  if (input) input.style.height = `${input.scrollHeight + 2}px`;
-  requestAnimationFrame(() => el.classList.add("in"));
   const chatEl = $("#ph-chat");
-  chatEl.scrollTop = chatEl.scrollHeight;
+  requestAnimationFrame(() => {
+    if (!chatEl.isConnected) return;
+    el.classList.add("in");
+    if (input) input.style.height = `${input.scrollHeight + 2}px`;
+    chatEl.scrollTop = chatEl.scrollHeight;
+  });
 }
 async function sendPhone() {
   const m = S.manana.find((x) => x.id === S.phone.mananaId);

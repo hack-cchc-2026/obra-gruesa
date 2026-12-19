@@ -51,3 +51,32 @@ test("future readings without a mark render without a stamp", () => {
   assert.match(impact, /Pintura.*\(sin sello\)/);
   assert.doesNotMatch(impact, /class="im /);
 });
+
+test("the follow-up draft measures its height after the phone is shown", () => {
+  let visible = false;
+  let frame;
+  const input = { style: {}, get scrollHeight() { return visible ? 150 : 0; } };
+  const elements = {
+    "#phone": { classList: { add: () => { visible = true; } } },
+    "#phone-side": {},
+    "#ph-input": input,
+    "#ph-chat": { isConnected: true, scrollHeight: 300 },
+  };
+  const context = createContext({
+    URLSearchParams,
+    location: { search: "" },
+    document: { querySelectorAll: () => [], querySelector: (selector) => elements[selector] },
+    fetch: () => new Promise(() => {}),
+    requestAnimationFrame: (fn) => { frame = fn; },
+  });
+  runInContext(app, context);
+  runInContext(`
+    S.phone = { mananaId: "M1", idx: 0 };
+    S.manana = [{ id: "M1", item_id: "I1", status: "en_riesgo", follow: [{ to_id: "A1", text: "Confirma el acceso" }] }];
+    byId = { items: { I1: { name: "Pintura" } }, actors: { A1: { name: "Luis", role: "Capataz" } } };
+    renderPhone();
+  `, context);
+
+  frame();
+  assert.equal(input.style.height, "152px");
+});
