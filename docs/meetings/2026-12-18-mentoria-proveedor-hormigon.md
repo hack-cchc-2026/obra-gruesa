@@ -1,6 +1,6 @@
 # Mentoría sobre despacho de hormigón, avance real y BIM
 
-- Fecha: 2026-12-18 18:00 (Chile)
+- Fecha: 2026-12-18 18:00 (Chile, hora genérica para la importación)
 - Asistentes: equipo Obra Gruesa y un proveedor de hormigón premezclado
 - Fuente: transcripción de Granola grabada en otra cuenta (no se puede importar por API), con resumen anonimizado en el formato de Granola
 
