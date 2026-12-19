@@ -24,7 +24,8 @@ Humans value this most. A wake once per minute is too slow.
 
    | Laptop owner | Emoji |
    | --- | --- |
-   | Diego | 🦉 |
+   | Diego L | 🦉 |
+   | Diego F | 🦫 |
    | Min Soo | 🐯 |
    | Devin bots, owner Daniel ([not active yet](devin-bots.md)) | 📊 Data Analyst OG, 🛠️ Product Engineer OG, 🏭 Software factory OG, 🔍 Code Reviewer OG |
    | _(add each teammate)_ | _(one unique emoji)_ |
