@@ -21,6 +21,15 @@ const agent = (username, content, extra = {}) => ({
 });
 const reaction = (emoji, me = true) => ({ emoji: { name: emoji }, me, count: 1 });
 
+// Waits for a condition instead of a fixed time, so a loaded machine does not fail the tests.
+async function until(condition, message = "condition", timeoutMs = 5000) {
+  const end = Date.now() + timeoutMs;
+  while (!condition()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${message}`);
+    await sleep(5);
+  }
+}
+
 function setup() {
   const wakes = [];
   const relay = createRelay({ team, now: () => NOW, wake: (bot, order) => wakes.push({ bot: bot.name, ...order }) });
@@ -125,33 +134,38 @@ test("a bot that was not woken (no webhook) can be woken later for the same mess
   const woken = new Map();
   let hook = false;
   const sent = [];
-  const waker = createWaker({ send: async (bot, orders) => (hook ? sent.push(orders[0].message_id) : false), woken, debounceMs: 5 });
+  let tries = 0;
+  const waker = createWaker({ send: async (bot, orders) => (++tries, hook ? sent.push(orders[0].message_id) : false), woken, debounceMs: 5, log: () => {} });
   waker.wake(BOTS[0], { kind: "pedido", message_id: "9" });
-  await sleep(30);
+  await until(() => tries === 1);
+  await sleep(10);
   assert.equal(woken.size, 0);
   hook = true;
   waker.wake(BOTS[0], { kind: "pedido", message_id: "9" });
-  await sleep(30);
+  await until(() => sent.length === 1);
   assert.deepEqual(sent, ["9"]);
 });
 
 test("the waker sends one wake per message, groups a burst and stops at the hourly cap", async () => {
   const sent = [];
   const woken = new Map();
-  const waker = createWaker({ send: async (bot, orders) => sent.push([bot.name, orders.map((o) => o.message_id)]), woken, debounceMs: 5, maxPerHour: 2 });
+  const lines = [];
+  const waker = createWaker({
+    send: async (bot, orders) => sent.push([bot.name, orders.map((o) => o.message_id)]), woken, debounceMs: 5, maxPerHour: 2, log: (l) => lines.push(l),
+  });
   const [analyst] = BOTS;
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
   waker.wake(analyst, { kind: "alto", message_id: "2" });
-  await sleep(30);
+  await until(() => woken.size === 2);
   assert.deepEqual(sent, [["Data Analyst OG", ["1", "2"]]]);
   assert.ok(woken.has("Data Analyst OG:1"));
 
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
   waker.wake(analyst, { kind: "pedido", message_id: "3" });
-  await sleep(30);
+  await until(() => woken.size === 3);
   waker.wake(analyst, { kind: "pedido", message_id: "4" });
-  await sleep(30);
+  await until(() => lines.some((l) => l.startsWith("Tope")), "the cap");
   assert.deepEqual(sent.map(([, ids]) => ids), [["1", "2"], ["3"]], "message 1 is not woken twice; message 4 is over the cap");
 });
 
@@ -209,19 +223,20 @@ test("a wake that fails uses no quota, and a re-read during its retries does not
   let calls = 0;
   const woken = new Map();
   const waker = createWaker({
-    send: async () => { calls++; if (fail) throw new Error("Devin respondió 503"); }, woken, debounceMs: 5, retryMs: 20, maxPerHour: 1,
+    send: async () => { calls++; if (fail) throw new Error("Devin respondió 503"); }, woken, debounceMs: 5, retryMs: 20, maxPerHour: 1, log: () => {},
   });
   const [analyst] = BOTS;
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
-  await sleep(15);
+  await until(() => calls === 1);
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
-  await sleep(120);
+  await until(() => calls === 3);
+  await sleep(50);
   assert.equal(calls, 3, "three tries of one wake, no second send from the re-read");
   assert.equal(woken.size, 0);
 
   fail = false;
   waker.wake(analyst, { kind: "pedido", message_id: "2" });
-  await sleep(30);
+  await until(() => woken.size === 1);
   assert.equal(calls, 4, "the failed wake did not use the only slot of the hour");
   assert.ok(woken.has("Data Analyst OG:2"));
 });
@@ -242,8 +257,7 @@ test("a webhook value that fetch would quote in its error is never used or logge
   const lines = [];
   const waker = createWaker({ send: (bot, orders) => postWake(badUrl, bot, orders), log: (line) => lines.push(line), debounceMs: 5, retryMs: 5 });
   waker.wake(BOTS[0], { kind: "pedido", message_id: "1" });
-  await sleep(80);
-  assert.equal(lines.length, 3);
+  await until(() => lines.length === 3);
   assert.ok(lines.every((line) => !line.includes("FAKEID") && line.endsWith("TypeError")), lines.join("\n"));
 });
 
@@ -255,7 +269,7 @@ test("a wake rejected by Devin is logged with its HTTP status only", async () =>
   const waker = createWaker({ send: (bot, orders) => postWake(hook, bot, orders), log: (line) => lines.push(line), debounceMs: 5, retryMs: 5 });
   try {
     waker.wake(BOTS[0], { kind: "pedido", message_id: "1" });
-    await sleep(100);
+    await until(() => lines.length === 3);
   } finally {
     server.close();
   }
@@ -265,16 +279,23 @@ test("a wake rejected by Devin is logged with its HTTP status only", async () =>
 
 test("two wakes in flight at once both count toward the hourly cap", async () => {
   const sent = [];
+  const lines = [];
+  let started = 0;
+  let release;
+  const gate = new Promise((r) => (release = r));
   const waker = createWaker({
-    send: async (bot, orders) => { await sleep(100); sent.push(orders[0].message_id); }, debounceMs: 5, maxPerHour: 2, log: () => {},
+    send: async (bot, orders) => { started++; await gate; sent.push(orders[0].message_id); }, debounceMs: 5, maxPerHour: 2, log: (l) => lines.push(l),
   });
   const [analyst] = BOTS;
   waker.wake(analyst, { kind: "pedido", message_id: "1" });
-  await sleep(40);
+  await until(() => started === 1);
   waker.wake(analyst, { kind: "pedido", message_id: "2" });
-  await sleep(250);
+  await until(() => started === 2);
+  release();
+  await until(() => sent.length === 2);
+  await sleep(10);
   waker.wake(analyst, { kind: "pedido", message_id: "3" });
-  await sleep(250);
+  await until(() => lines.some((l) => l.startsWith("Tope")), "the cap");
   assert.deepEqual(sent, ["1", "2"], "message 3 is over the cap of 2");
 });
 
@@ -320,9 +341,9 @@ test("a half-open Gateway that never confirms the close is replaced", async () =
     token: "t", first, gateway: async () => first, onDispatch: () => {}, WebSocketImpl: HalfOpen, closeTimeoutMs: 20,
     delay: () => 0, wait: async (ms) => { waits.push(ms); },
   });
-  await sleep(5);
+  await until(() => sockets.length === 1);
   sockets[0].emit(10, { heartbeat_interval: 10 });
-  await sleep(200);
+  await until(() => sockets.length >= 2, "a second socket");
   assert.equal(sockets[0].closedWith, 4000, "no heartbeat ACK closes the socket");
   assert.ok(sockets.length >= 2, "a new connection opens even though the old one never fired close");
   assert.deepEqual(sockets[0].sent.slice(0, 2), [2, 1], "IDENTIFY, then one heartbeat");
