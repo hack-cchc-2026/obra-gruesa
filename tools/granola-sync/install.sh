@@ -11,6 +11,7 @@ gh auth status >/dev/null 2>&1 || { echo "gh no tiene sesión iniciada (gh auth 
 NODE="$(command -v node)"
 GH_DIR="$(dirname "$(command -v gh)")"
 CLAUDE_DIR="$(dirname "$(command -v claude)")"
+GIT_DIR="$(dirname "$(command -v git)")"
 NODE_DIR="$(dirname "$NODE")"
 mkdir -p "$HOME_DIR" "$HOME/Library/LaunchAgents"
 cp "$(dirname "$0")/sync.mjs" "$(dirname "$0")/clasificar.md" "$HOME_DIR/"
@@ -24,7 +25,7 @@ cat > "$PLIST" <<PL
 <plist version="1.0"><dict>
   <key>Label</key><string>cl.obragruesa.granola-sync</string>
   <key>ProgramArguments</key><array><string>$NODE</string><string>$HOME_DIR/sync.mjs</string></array>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$CLAUDE_DIR:$NODE_DIR:$GH_DIR:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$CLAUDE_DIR:$NODE_DIR:$GH_DIR:$GIT_DIR:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
   <key>StartInterval</key><integer>600</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>$HOME/Library/Logs/obra-gruesa-granola.log</string>
