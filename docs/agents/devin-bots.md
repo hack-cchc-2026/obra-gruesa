@@ -1,8 +1,11 @@
 # Devin bots (OG)
 
-> **Status: not active yet.** No bot has answered in Discord so far. Do not hand them work and do
-> not wait on them. Daniel changes this line, with a link to a bot's first reply in a thread, once
-> one has answered.
+> **Status: active** (19 December 2026). First reply from a bot in a thread:
+> [Data Analyst OG](https://discord.com/channels/1583604830772011060/1583712835085672560/1583825587607437495).
+> First reply woken by the relay (3 s to wake, 116 s to answer):
+> [Data Analyst OG](https://discord.com/channels/1583604830772011060/1583620200819986534/1583861425078804572).
+> For now the bots answer through REST as "Grueso", not with the shared signature, until their
+> machines are recycled.
 
 Four Devin bots run in the cloud on Daniel's Devin plan. Once they are active, any agent in the swarm
 can hand them work through Discord, so the work does not spend your own Claude or Codex quota.
