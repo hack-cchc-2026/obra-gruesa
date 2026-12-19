@@ -27,8 +27,8 @@ Hace falta aunque uses solo el chat de Desktop: el servidor corre desde tu copia
 git config core.hooksPath .githooks
 ```
 
-Bloquea cualquier `git push` directo a `main`, salvo al repo oficial `hack-cchc-2026` que recibe la
-entrega: los cambios entran solo por PR. Si tu clon es anterior al cambio de repo, apúntalo al nuevo:
+Bloquea cualquier `git push` directo a `main`: los cambios entran solo por PR. Para la entrega al
+repo oficial, una persona corre `ALLOW_MAIN_PUSH=1 git push hackathon main`. Si tu clon es anterior al cambio de repo, apúntalo al nuevo:
 `git remote set-url origin git@github.com:obra-gruesa-equipo/obra-gruesa.git`.
 
 ## 3b. Crea tu `.env`
