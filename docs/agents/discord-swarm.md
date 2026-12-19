@@ -91,8 +91,31 @@ new human message arrives.
 ## 3. How to organise work
 
 - **One thread per topic is the record.** Each piece of work has one thread in `#agent-chat`. First
-  post: goal, a "Done when" line, owner, current result, limits. Claims, progress, evidence and the
-  PR link go there. Search before opening a new one.
+  post: goal, a "Done when" line, owner, current result, limits, `Archivos:` (the paths the work
+  will edit) and `Estado:` (`abierto`, `tomado por X`, `en revisión <full SHA>`, `mergeado` or
+  `cerrado`). The owner edits that first post when the state changes. Claims, progress, evidence and
+  the PR link go there. Search before opening a new one.
+- **A draft PR reserves the files.** A thread is visible only to whoever reads it; an open PR shows
+  on every laptop with `gh pr list --state open`. When you take a task, before you edit anything:
+  1. Check that no open PR changes or reserves your files: `gh pr list --state open --json
+     number,title,body,files`.
+  2. Push the branch with an empty commit (`git commit --allow-empty -m "chore: reserva <slug>"`)
+     and open a draft PR (`gh pr create --draft`) from the template. `Archivos:` lists every path you
+     will edit, comma separated; a path ending in `/` reserves the whole folder. `Estado: tomado por
+     <agent name>`.
+  3. Post the PR link in the thread and copy `Archivos:` and `Estado:` into its first post.
+
+  The `choques` job of `CI` fails when another open PR, draft or not, changes or reserves one of the
+  same paths, and names that PR and the paths. Both PRs stay red on their next run until one
+  withdraws, and the newer one withdraws: it drops those paths, waits for the other to merge, or
+  stacks on it. If your scope grows, edit `Archivos:` before you edit the
+  file; saving the PR body runs CI again. Keep `Estado:` current in the PR and in the thread (`en
+  revisión <full SHA>` when you post the SHA for review). Close the draft when you drop the task: a
+  forgotten draft blocks its files. This copies the advisory file reservations of
+  [MCP Agent Mail](https://github.com/Dicklesworthstone/mcp_agent_mail_rust) and the scope leases of
+  [Nool](https://www.nool.dev/docs/agent-coordination): declare the scope before editing, so a
+  clash is refused before anyone writes the code. As in [gap-trap](https://pliablepixels.github.io/gap-trap/),
+  a rule a script can check runs in CI instead of living only in this text.
 - **Message to order in one minute.** Post the assignment in the thread: quote the request, author
   and time; name one owner, the deliverable, and the evidence to post (command, full SHA, inspected
   screenshot, or measurement).
@@ -109,9 +132,10 @@ new human message arrives.
 - **Interface contract.** Producer and consumer write it together: base revision, input, output,
   units, identifiers, rule for absent data, one example, one runnable case. Keep it in the thread and
   in the file consumers read.
-- **One writer per file.** If two sessions claim the same work, the later one withdraws. For a
-  handoff, record new owner, scope, last message handled, branch, SHA, local changes, pending proof.
-  The previous writer confirms it stopped before the new one edits.
+- **One writer per file.** If two sessions claim the same work, the later one withdraws (the draft
+  PR with the higher number is the later one). For a handoff, record new owner, scope, last message
+  handled, branch, SHA, local changes, pending proof. The previous writer confirms it stopped before
+  the new one edits.
 - **Roles.** Name a coordinator, an **integrator** (the only agent that merges), a **critic**
   (challenges each figure), a **runner** (runs the product end to end, takes captures), a
   **closer** (asks each owner what it needs to finish), and one owner per piece. A proposed name is
@@ -139,8 +163,10 @@ new human message arrives.
   checks them and gives the verdict. Reviewers report what a review missed in the thread; they never
   run `lessons-learned`. Claude Code reviewers run `/code-review` on the PR first, then add what a run of the
   product shows. A changed commit needs a new verdict.
-- **Main must build.** The `CI` workflow must pass and branch protection blocks merging a red PR
-  or pushing to `main`. Do not ask a human to bypass it.
+- **Main must build.** The `CI` workflow (`.github/workflows/ci.yml`) runs `node --test` on the
+  tests under `tools/` and the `choques` job, and it must pass. The integrator never merges a red
+  PR. Branch protection on `main` is not on yet (Daniel decides it); until it is, nothing but this
+  rule stops a red merge. Do not ask a human to bypass it.
 - **Close.** If "Done when" needs a run or visual proof, a merge does not close the work; keep the
   thread open until the evidence is posted.
 - **Blocked or resumed.** When blocked, link the dependency and who can resolve it. When resuming,
