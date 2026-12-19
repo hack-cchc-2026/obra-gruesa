@@ -723,3 +723,46 @@ body.comp { overflow: auto; height: auto; }
 .di-audio b { display: block; font-size: 12px; color: var(--ink-3); font-weight: 600; } .di-audio q { font-size: 14px; font-style: italic; }
 .di-kv { margin: 12px 18px 14px; border-top: 0; padding-top: 0; grid-template-columns: 96px 1fr; }
 .di-kv dd.vacio { color: var(--ink-3); font-weight: 400; font-style: italic; border: 1px dashed var(--line); border-radius: 6px; padding: 3px 8px; }
+
+/* D7.a letter and notice clock */
+.carta-sc { width: 100%; display: grid; grid-template-columns: 1fr 260px; gap: 18px; align-items: start; }
+.folio.carta header span:first-child { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+.folio.carta .fo-txt { font-size: 14.5px; }
+.folio.carta .fo-firmas { grid-template-columns: 1fr; max-width: 240px; }
+.plazo { background: var(--surface); border: 1px solid var(--amber-line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+.pz-big { display: flex; align-items: center; gap: 8px; color: var(--amber); } .pz-big b { font-size: 26px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pz-sub { font-size: 12.5px; color: var(--ink-2); }
+.pz-bar { height: 6px; border-radius: 3px; background: #ecebe6; overflow: hidden; margin-top: 4px; } .pz-bar span { display: block; height: 100%; background: var(--amber-dot); }
+.pz-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-3); }
+.pz-src { margin: 4px 0; font-size: 11.5px; color: var(--ink-3); display: flex; gap: 5px; align-items: center; }
+
+/* D7.b reconstructed HH */
+.sala, .frases { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.sala-list { list-style: none; margin: 0; padding: 4px 0; border-top: 1px solid var(--line); }
+.sala-list li { display: grid; grid-template-columns: 64px 1fr 66px 62px 250px; gap: 12px; align-items: center; padding: 8px 18px; font-size: 13px; }
+.sala-list time { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sala-list b { text-align: right; font-variant-numeric: tabular-nums; }
+.sala-bar { position: relative; height: 14px; background: #f4f3ef; border-radius: 4px; overflow: hidden; display: flex; }
+.sala-bar span { height: 100%; background: #8b5cf6; } .sala-bar .sala-sin { background: repeating-linear-gradient(135deg, var(--amber-dot) 0 4px, #fde3b0 4px 8px); }
+.sala-list li.sin .sala-bar span:first-child { border-radius: 4px 0 0 4px; }
+.sala-p { color: var(--ink-3); font-variant-numeric: tabular-nums; } .sala-f { color: var(--ink-3); font-size: 12px; } .sala-f em { color: var(--amber); font-style: normal; }
+.sala-list li.feriado { color: var(--ink-3); font-size: 12px; padding-top: 4px; padding-bottom: 4px; } .sala-list li.feriado span { grid-column: 2 / -1; font-style: italic; }
+
+/* D7.c phrases that sound like a claim */
+.fr-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.fr-list li { display: grid; grid-template-columns: 130px 1fr auto; gap: 14px; align-items: center; padding: 11px 18px; border-bottom: 1px solid var(--line-2); }
+.fr-list li:last-child { border-bottom: 0; }
+.fr-who b { display: block; font-size: 13px; } .fr-who span { font-size: 11.5px; color: var(--ink-3); }
+.fr-list q { font-size: 14px; font-style: italic; }
+.fr-list li.gris q { color: var(--ink-3); }
+.fr-est { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.fr-list li.gris .tag { background: #efeee9; color: var(--ink-3); } .fr-list li.gris .tag i { background: #b9b5ac; }
+
+/* D7.f jury approves */
+.ju-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px 26px 28px; text-align: center; }
+.ju-hh { font-size: 56px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ju-t { margin: 0; font-size: 16px; line-height: 1.45; text-wrap: balance; }
+.ju-ev { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.ju-reloj { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--amber); font-weight: 600; background: var(--amber-bg); border-radius: 999px; padding: 4px 12px; }
+.ju-btn { margin-top: 8px; width: 100%; height: 56px; border-radius: 14px; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 650; text-decoration: none; }
+.ju-no { height: 44px; display: flex; align-items: center; color: var(--ink-2); font-size: 14px; text-decoration: none; }

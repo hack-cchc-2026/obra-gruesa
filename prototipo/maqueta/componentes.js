@@ -1279,7 +1279,140 @@ const D6 = {
   ],
 };
 
-window.DOLORES = { D1, D2, D3, D4, D5, D6 };
+/* ---------- D7. Adicionales que no se cobran ---------- */
+
+// Five working days of the "sala de cambio" change (simulated). Tuesday 8 Dec is a holiday in Chile.
+const SALA = [
+  { d: "lun 7", p: 8, hh: 72, f: "tarja, 4 fotos" },
+  { d: "mar 8", feriado: true },
+  { d: "mié 9", p: 12, hh: 108, f: "tarja, 6 fotos, 1 audio" },
+  { d: "jue 10", p: 13, hh: 117, f: "tarja, 2 fotos", sin: 9 },
+  { d: "vie 11", p: 11, hh: 99, f: "tarja, 5 fotos, 2 audios" },
+  { d: "lun 14", p: 10, hh: 90, f: "tarja, 3 fotos" },
+];
+
+const FRASES = [
+  { h: "lun 21 · 17:40", de: "Marcela Díaz", q: "el dueño pidió otro color después de la primera mano", est: "green", t: "Adicional de 9 HH" },
+  { h: "vie 18 · 12:05", de: "Sofía Navarro", q: "limpiamos de nuevo el acceso, pasó gente del mandante con barro", est: "amber", t: "Sin respaldo", sim: true, btn: "Pedir foto" },
+  { h: "jue 17 · 16:20", de: "Luis Pérez", q: "hubo que rehacer dos peldaños, cambiaron la altura", est: "amber", t: "Sin abrir", sim: true, btn: "Abrir adicional" },
+  { h: "mar 15 · 10:30", de: "Jorge Muñoz", q: "rehicimos la canaleta, la habíamos puesto mal", est: "gris", t: "No es adicional: error propio", sim: true },
+];
+
+const D7 = {
+  id: "D7",
+  titulo: "Adicionales que no se cobran",
+  cita: "\"Estamos peleando\" por unas 500 HH sin saber cuánto pedir; \"pasa a cada rato\" (OT 24:39).",
+  items: [
+    {
+      id: "a", titulo: "La carta lista con su reloj", donde: "Panel · al aprobar el posible adicional", ancho: 880,
+      marcas: ["usa D2.c", "plazo de bases simuladas"],
+      html: () => `
+        <div class="carta-sc">
+          <section class="folio carta">
+            <header><span>Borrador · Carta al mandante</span><span class="tag amber"><i></i>Sin enviar</span></header>
+            <p class="fo-txt"><b>Asunto: aviso de trabajo adicional en las puertas del hall</b></p>
+            <p class="fo-txt">El lunes 21 de diciembre, después de la primera mano de pintura de las puertas del hall del 2º piso, el mandante pidió otro color. Hubo que lijar de nuevo las puertas: 2 personas de 13:30 a 18:00, <b>9 HH</b>.</p>
+            <p class="fo-txt">Avisamos dentro del plazo del Art. 14.2 de las bases y adjuntamos el respaldo.</p>
+            <div class="fo-resp"><span class="chip">${I("mic", 11)}Audio de Marcela Díaz, 17:40</span><span class="chip">${I("camera", 11)}Foto de las puertas, 14:20</span><span class="chip">${I("table", 11)}Tarja del lunes 21</span></div>
+            <div class="fo-firmas"><div><span class="fo-linea"></span><b>Andrés Soto</b><span>Jefe de obra</span></div></div>
+          </section>
+          <aside class="plazo">
+            <div class="jg-lbl">Plazo de aviso</div>
+            <div class="pz-big">${I("clock", 22)}<b>1 día 23 h</b></div>
+            <span class="pz-sub">vence el miércoles 23 a las 17:40</span>
+            <div class="pz-bar"><span style="width:2%"></span></div>
+            <div class="pz-row"><span>lun 17:40</span><span>mié 17:40</span></div>
+            <p class="pz-src">${I("doc", 12)} 2 días hábiles desde el hecho · Art. 14.2, p. 37</p>
+            <button class="btn primary" type="button">${I("send", 13)}Mandar a Andrés para firmar</button>
+          </aside>
+        </div>`,
+    },
+    {
+      id: "b", titulo: "Las 500 HH reconstruidas", donde: "Panel · respaldo de un adicional en disputa", ancho: 860,
+      marcas: ["datos simulados"],
+      nota: "La cita habla de unas 500 HH en disputa. Aquí la torre arma una cifra de ese tamaño para un caso inventado: la sala de cambio en contenedores.",
+      html: () => {
+        const max = 117;
+        return `
+        <section class="sala">
+          <header class="cr-head"><div><b>Sala de cambio en contenedores · 486 HH reconstruidas</b><span>5 días hábiles, del lunes 7 al lunes 14 de diciembre · cada día con su fuente</span></div>
+            <div class="cr-stats"><span class="cr-stat"><b>477</b> HH con respaldo</span><span class="cr-stat amber"><b>9</b> HH sin respaldo</span></div></header>
+          <ol class="sala-list">${SALA.map((r) => r.feriado ? `<li class="feriado"><time>${r.d}</time><span>Feriado</span></li>` : `
+            <li class="${r.sin ? "sin" : ""}"><time>${r.d}</time>
+              <div class="sala-bar"><span style="width:${(r.hh / max) * 100}%"></span>${r.sin ? `<span class="sala-sin" style="width:${(r.sin / max) * 100}%"></span>` : ""}</div>
+              <b>${r.hh} HH</b><span class="sala-p">${r.p} × 9 h</span><span class="sala-f">${esc(r.f)}${r.sin ? ` · <em>1 persona sin foto ese día</em>` : ""}</span></li>`).join("")}
+          </ol>
+          <footer class="cr-foot">Las 9 HH sin respaldo quedan fuera de la carta hasta tener una foto o un audio de ese día.</footer>
+        </section>`;
+      },
+    },
+    {
+      id: "c", titulo: "Lo que suena a adicional", donde: "Panel · resumen del chat de la semana", ancho: 820,
+      marcas: ["3 frases simuladas"],
+      html: () => `
+        <section class="frases">
+          <header class="cr-head"><div><b>En los últimos 7 días, 4 frases del grupo suenan a cobro</b><span>"el dueño pidió", "hubo que rehacer", "de nuevo": la torre las junta y decide cuál es adicional</span></div></header>
+          <ul class="fr-list">${FRASES.map((f) => `
+            <li class="${f.est}"><div class="fr-who"><b>${esc(f.de)}</b><span>${esc(f.h)}</span></div>
+              <q>${esc(f.q)}</q>
+              <div class="fr-est"><span class="tag ${f.est === "gris" ? "" : f.est}"><i></i>${esc(f.t)}</span>${f.btn ? `<button class="btn sm" type="button">${esc(f.btn)}</button>` : ""}</div></li>`).join("")}
+          </ul>
+        </section>`,
+    },
+    {
+      id: "d", titulo: "Equipo parado con causa", donde: "Panel · registro de equipos arrendados", ancho: 470,
+      marcas: ["simulado"],
+      html: () => tarjeta({
+        estado: "red", icono: "clock", tipo: "Equipo parado",
+        titulo: "La plataforma del hall estuvo 4,5 h sin uso mientras se lijaban las puertas",
+        donde: "Plataforma tijera arrendada · Hall 2º piso · lunes 21",
+        evidencia: [
+          { icono: "table", t: "Registro del equipo: sin movimiento de 13:30 a 18:00" },
+          { icono: "mic", t: "Audio de Marcela Díaz, 17:40: lijado por el cambio de color" },
+        ],
+        cuerpo: `<div class="dif-kv"><span>Equipo sin uso por el cambio</span><b>4,5 h de plataforma</b></div>`,
+        propuesta: "Sumar las 4,5 h de plataforma al adicional del cambio de color, en la misma carta.",
+        botones: `<button class="btn primary" type="button">${I("check", 14)}Sumar al adicional</button><button class="btn" type="button">Era otra cosa</button>`,
+      }),
+    },
+    {
+      id: "e", titulo: "F30-1 antes del pago", donde: "Panel · subcontratos", ancho: 470,
+      marcas: ["simulado", "no validado con la OT"],
+      nota: "Ley 20.123: la empresa principal puede retener el pago al subcontrato que no acredita sus obligaciones laborales (DT). Hay que hablarlo antes con la persona: es más de administración de contrato que de oficina técnica.",
+      html: () => tarjeta({
+        estado: "amber", icono: "doc", tipo: "Documento que falta",
+        titulo: "El estado de pago de Tabiques Sur es el lunes 28 y falta su F30‑1 de diciembre",
+        donde: "Subcontratos · Tabiques Sur · estado de pago de diciembre",
+        evidencia: [
+          { icono: "doc", t: "Carpeta de Tabiques Sur: F30-1 de noviembre, el de diciembre no está" },
+          { icono: "users", t: "Directorio: Tabiques Sur no tiene contacto de administración, solo Pedro Vidal" },
+        ],
+        acciones: [{ h: "18:30", t: "Le pedí a Pedro Vidal el contacto de administración de Tabiques Sur." }],
+        espera: "Esperando a Pedro; vuelvo a preguntar el miércoles",
+      }),
+    },
+    {
+      id: "f", titulo: "El jurado es el jefe de obra", donde: "Celular de un jurado · cierre de la demo", ancho: 406,
+      marcas: ["en vivo con el jurado"],
+      html: () => `
+        <div class="ph pwa" style="height:620px">
+          <div class="ph-band">App de la demo · Torre de control</div>
+          <div class="pwa-top"><span class="ph-ava sm">${I("tower", 18)}</span><div><b>Aprueba el adicional</b><span>Obra Clorinda · jefe de obra invitado</span></div></div>
+          <div class="ju-body">
+            <span class="tag amber"><i></i>Posible adicional</span>
+            <b class="ju-hh">9 HH</b>
+            <p class="ju-t">Lijar de nuevo las puertas del hall porque el mandante pidió otro color.</p>
+            <div class="ju-ev"><span class="chip">${I("mic", 11)}Audio 0:18</span><span class="chip">${I("camera", 11)}Foto 14:20</span><span class="chip">${I("table", 11)}Tarja</span></div>
+            <div class="ju-reloj">${I("clock", 14)}Quedan 1 día 23 h para avisar</div>
+            <a class="ju-btn" href="#">${I("check", 22)}Aprobar y mandar la carta</a>
+            <a class="ju-no" href="#">No es adicional</a>
+          </div>
+        </div>`,
+    },
+  ],
+};
+
+window.DOLORES = { D1, D2, D3, D4, D5, D6, D7 };
 
 /* ---------- Page ---------- */
 
