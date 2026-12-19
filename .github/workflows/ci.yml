@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
@@ -26,50 +26,24 @@ jobs:
           node-version: 24
       - run: node --test 'tools/**/*.test.{mjs,js,cjs}' '.agents/skills/**/*.test.{mjs,js,cjs}'
 
-  # Fails when an older open PR (lower number, drafts included) changes or reserves a file of this
-  # PR: the older PR holds the reservation, so a newer PR never turns it red.
-  # A PR stacked on the other (one's base branch is the other's head branch) is not a clash.
-  # A PR reserves files with its `Archivos:` line; a path ending in `/` covers the whole folder.
+  # Fails when an older open PR (drafts included) changes or reserves a path of this PR.
+  # Rules and tests: tools/choques/choques.mjs.
   choques:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Compare files with the other open PRs
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compare paths with the older open PRs
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          gh pr view "$PR" -R "$REPO" --json number,baseRefName,headRefName,body,files > self.json
-          gh pr list -R "$REPO" --state open --limit 200 --json number,title,baseRefName,headRefName,isDraft,body,files > open.json
-          CLASHES=$(jq -r --slurpfile self self.json '
-            def declared: [(.body // "") | splits("\r?\n")
-              | select(test("^\\s*Archivos:"; "i")) | sub("^\\s*Archivos:\\s*"; ""; "i") | gsub("`"; "")
-              | splits("[,\\s]+") | select(test("^[A-Za-z0-9._/@+-]+$") and test("[./]"))];
-            def paths: ([.files[]?.path] + declared) | unique;
-            def hit($a; $b): $a == $b
-              or (($a | endswith("/")) and ($b | startswith($a)))
-              or (($b | endswith("/")) and ($a | startswith($b)));
-            $self[0] as $s | ($s | paths) as $mine
-            | .[] | select(.number < $s.number)
-            | select(.headRefName != $s.baseRefName and .baseRefName != $s.headRefName)
-            | . as $o
-            | [($o | paths)[] as $b | $mine[] as $a | select(hit($a; $b)) | if $a == $b then $a else "\($a) ~ \($b)" end]
-            | unique | select(length > 0)
-            | "PR #\($o.number)\(if $o.isDraft then " (borrador)" else "" end) «\($o.title)» [\($o.headRefName)]: \(join(", "))"
-          ' open.json)
-          echo "Archivos de este PR: $(jq -r '[.files[].path] | join(", ")' self.json)"
-          if [ -z "$CLASHES" ]; then
-            echo "Sin choques con PRs abiertos anteriores."
-            exit 0
-          fi
-          echo "$CLASHES" | while IFS= read -r line; do
-            echo "::error title=Choque de archivos::Este PR #$PR toca archivos que reservó un PR abierto anterior. $line"
-          done
-          {
-            echo "### Choque de archivos"
-            echo "Un PR abierto anterior ya toca o reservó estos archivos. Este PR se retira: quita esos archivos, espera el merge del otro o se apila sobre él (playbook §3)."
-            echo
-            echo "$CLASHES" | sed 's/^/- /'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit 1
+          gh pr view "$PR" -R "$REPO" --json number,baseRefName,headRefName,body,files > "$RUNNER_TEMP/self.json"
+          gh pr list -R "$REPO" --state open --limit 200 --json number,title,baseRefName,headRefName,isDraft,body,files > "$RUNNER_TEMP/open.json"
+          node tools/choques/choques.mjs "$RUNNER_TEMP/self.json" "$RUNNER_TEMP/open.json"
