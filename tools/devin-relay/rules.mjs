@@ -9,6 +9,8 @@ export const DONE = "🏁";
 export const AGENT_CHAT_ID = "1583620200819986534";
 export const TEAM_WEBHOOK_ID = "1583630136501342408";
 export const HORIZON_MS = 12 * 60 * 60 * 1000;
+// The four OG bots share one Discord MCP in Devin, so all of them sign with this persona.
+export const OG_PERSONA = "Devin OG";
 
 const DISCORD_EPOCH = 1420070400000n;
 export const snowflakeAt = (ms) => String((BigInt(ms) - DISCORD_EPOCH) << 22n);
@@ -18,7 +20,7 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // The MCP signs "Claude de <persona> (<model>@<github>)"; a local worker adds " · <name>".
 export function agentNamePattern(teamNames) {
-  const names = [...teamNames, ...BOTS.map((b) => b.name)].map(escape).join("|");
+  const names = [...teamNames, OG_PERSONA].map(escape).join("|");
   return new RegExp(`^(Claude|Codex) de (${names})( · [^()]+)? \\([^()]+@[^()]+\\)$`);
 }
 
@@ -49,6 +51,8 @@ export function requestedBot(content) {
 // this channel is; in #agent-chat pass inAgentChat. Returns [{ bot, kind: "pedido"|"alto"|"sigue" }].
 export function ordersIn(message, { inAgentChat = false, threadBots = [] } = {}) {
   const text = (message.content ?? "").trimStart();
+  // An OG bot starts every message it posts with "[<bot name>] ", so its own replies never wake a bot.
+  if (text.startsWith("[")) return [];
   if (inAgentChat) {
     const bot = requestedBot(text);
     if (bot && !hasOwnReaction(message, bot.emoji)) return [{ bot, kind: "pedido" }];

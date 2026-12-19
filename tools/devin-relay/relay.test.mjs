@@ -37,13 +37,14 @@ test("only teammates and the team webhook signed as an agent are obeyed", () => 
   relay.onMessage(human(ask));
   relay.onMessage(agent("Claude de Daniel (opus-5.5@Hellonston)", ask));
   relay.onMessage(agent("Claude de Diego · mapa (opus-5.5@Diegofpdt)", ask));
-  relay.onMessage(agent("Claude de Code Reviewer OG (devin@obra)", ask));
+  relay.onMessage(agent("Claude de Devin OG (devin@obra)", ask));
   assert.equal(wakes.length, 4);
 
   relay.onMessage(human(ask, { author: { id: "999", username: "Claude de Diego (opus@x)" } }));
   relay.onMessage(agent("Claude de Diego (opus-5.5@Diegofpdt)", ask, { webhook_id: "1583699999999999999" }));
   relay.onMessage(agent("Claude de Mentor (opus@x)", ask));
   relay.onMessage(agent("Claude de Diego", ask));
+  relay.onMessage(agent("Claude de Code Reviewer OG (devin@obra)", ask));
   relay.onMessage(human(ask, { author: { id: BOT_USER, username: "Grueso", bot: true } }));
   assert.equal(wakes.length, 4);
 });
@@ -176,4 +177,21 @@ test("postWake sends the webhook secret in the header and fails on an error stat
   assert.deepEqual(received[0].body, {
     source: "obra-gruesa-devin-relay", bot: "Code Reviewer OG", orders: [{ kind: "pedido", channel_id: AGENT_CHAT_ID, message_id: "7" }],
   });
+});
+
+test("an OG bot can ask another bot, but its bracketed replies never wake one", () => {
+  const { relay, wakes } = setup();
+  const og = (content, extra) => agent("Claude de Devin OG (devin@obra)", content, extra);
+  relay.onMessage(og("Code Reviewer OG: revisa el PR del mapa. " + HILO));
+  relay.onMessage(og("[Data Analyst OG] Code Reviewer OG: revisa el PR"));
+  relay.onMessage(og("[Data Analyst OG] ALTO todos"));
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Code Reviewer OG", "pedido"]]);
+
+  const request = human("Data Analyst OG: dato. " + HILO);
+  relay.onMessage(request);
+  relay.onReaction(true, { message_id: request.id, user_id: BOT_USER, emoji: { name: "📊" } }, BOT_USER);
+  wakes.length = 0;
+  relay.onMessage(og("[Data Analyst OG] ALTO Data Analyst OG", { channel_id: THREAD }));
+  relay.onMessage(og("SIGUE Data Analyst OG", { channel_id: THREAD }));
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Data Analyst OG", "sigue"]]);
 });
