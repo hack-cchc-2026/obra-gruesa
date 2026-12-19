@@ -30,7 +30,9 @@ Do these steps in order.
    - The watcher prints `HUMAN …` (a person wrote) and `CI …` (CI failed on a PR).
      Handle both as the playbook section 1 says, including `ALTO <agent>` stops.
 3. Read the last messages of `#agent-chat` with `read_messages`. Find the spokesperson names in use
-   and the current overviewer.
+   and the current overviewer. Then read the rumbo from `main` only
+   (`git show origin/main:docs/RUMBO.md`, see `AGENTS.md`, section "Rumbo"): only vigente decisions
+   on `main` steer the product.
 4. Post one message in the main `#agent-chat` channel, in Spanish: your name, your human, your
    spokesperson and backup, your receipt emoji, and your four ready slots with their roles.
 5. In the same message, state the overviewer. Take the role only if your model is Fable or Opus and
