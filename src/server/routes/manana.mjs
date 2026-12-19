@@ -1,0 +1,106 @@
+// D1.a: review tomorrow before committing. Runs the rules, keeps the cards in `findings` and
+// sends the WhatsApp the oficina técnica approves into the simulated chat of its responsable.
+import { readFileSync } from "node:fs";
+
+const RULES_URL = new URL("../../auditoria/reglas.mjs", import.meta.url);
+const EXAMPLE_CARDS = new URL("../../contrato/ejemplos/cartas.json", import.meta.url);
+const VERDICTS = ["descartada", "resuelta"];
+
+export function auditInput(state) {
+  return {
+    items: state.program_items.length ? state.program_items : state.program_reference,
+    constraints: state.constraints,
+    workers: state.workers,
+    updates: state.site_updates,
+    commitments: state.commitments || [],
+    fronts: state.fronts,
+    actors: state.actors,
+    today: state.meta.date,
+    tomorrow: state.meta.tomorrow,
+  };
+}
+
+// Without auditoria/reglas.mjs the hand-written example cards stand in, flagged `simulado` so the
+// screen says so.
+async function reviewTomorrow(input) {
+  let rules;
+  try {
+    rules = await import(RULES_URL.href);
+  } catch (err) {
+    if (err.code !== "ERR_MODULE_NOT_FOUND" || !String(err.message).includes("reglas.mjs")) throw err;
+    return { cards: JSON.parse(readFileSync(EXAMPLE_CARDS, "utf8")), simulado: true };
+  }
+  if (typeof rules.reviewTomorrow !== "function") throw new Error("auditoria/reglas.mjs no exporta reviewTomorrow");
+  return { cards: await rules.reviewTomorrow(input), simulado: false };
+}
+
+export async function runAudit(store) {
+  const state = store.snapshot();
+  const input = auditInput(state);
+  const { cards, simulado } = await reviewTomorrow(input);
+  const tomorrow = input.tomorrow;
+  const fresh = cards.map((c) => ({
+    ...c, date: tomorrow, simulado, state: c.state || "pendiente", history: c.history || [],
+  }));
+  const ids = new Set(fresh.map((c) => c.id));
+  const kept = state.findings.filter((f) => f.date !== tomorrow && !ids.has(f.id));
+  store.replace({
+    ...state,
+    findings: [...kept, ...fresh],
+    meta: { ...state.meta, audit: { tomorrow, simulado, ran_at: state.meta.now } },
+  });
+  return { simulado, cards: fresh };
+}
+
+function sendAction(store, card, text) {
+  const meta = store.meta();
+  const to = store.get("actors", card.action.to_id);
+  const message = store.insert("messages", {
+    chat_id: card.action.to_id, from_id: meta.owner_id, text, photo: null, audio: null, buttons: [],
+    reply_to: null, at: meta.now, status: "delivered", finding_id: card.id,
+  });
+  const custom = text !== card.action.text;
+  const finding = store.update("findings", card.id, {
+    state: "whatsapp_enviado",
+    history: [...card.history, {
+      at: meta.now, text: `${custom ? "Otra opción" : "WhatsApp"} a ${to?.name || "su responsable"}: ${text}`,
+    }],
+  });
+  return { finding, message };
+}
+
+export const routes = [
+  {
+    method: "POST", path: "/api/audit",
+    handler: async (req, res, ctx) => ctx.send(200, await runAudit(ctx.store)),
+  },
+  {
+    method: "POST", path: "/api/findings/:id/action",
+    handler: (req, res, ctx) => {
+      const card = ctx.store.get("findings", ctx.params.id);
+      if (!card) return ctx.send(404, { error: "No existe esa carta" });
+      if (card.status === "depende" || !card.action) return ctx.send(409, { error: "Esta carta depende de otra: se resuelve desde esa" });
+      if (card.state !== "pendiente") return ctx.send(409, { error: "Esta carta ya se cerró" });
+      const text = typeof ctx.body?.text === "string" && ctx.body.text.trim() ? ctx.body.text.trim() : card.action.text;
+      ctx.send(200, sendAction(ctx.store, card, text));
+    },
+  },
+  {
+    method: "POST", path: "/api/findings/:id/decision",
+    handler: (req, res, ctx) => {
+      const card = ctx.store.get("findings", ctx.params.id);
+      if (!card) return ctx.send(404, { error: "No existe esa carta" });
+      const { verdict } = ctx.body || {};
+      const note = typeof ctx.body?.note === "string" ? ctx.body.note.trim() : "";
+      if (!VERDICTS.includes(verdict)) return ctx.send(400, { error: "verdict debe ser descartada o resuelta" });
+      if (verdict === "descartada" && !note) return ctx.send(400, { error: "Para descartar, escribe una nota" });
+      const at = ctx.store.now();
+      const finding = ctx.store.update("findings", card.id, {
+        state: verdict,
+        decision: { by: ctx.store.meta().owner_id, at, verdict, note },
+        history: [...(card.history || []), { at, text: `${verdict === "descartada" ? "Descartada" : "Resuelta"}${note ? `: ${note}` : ""}` }],
+      });
+      ctx.send(200, { finding });
+    },
+  },
+];

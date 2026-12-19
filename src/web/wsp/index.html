@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhatsApp simulado · Torre de control</title>
+  <link rel="stylesheet" href="/wsp/wsp.css">
+</head>
+<body>
+  <div class="phone">
+    <div class="sim">Simulación para la demo: nada sale a un WhatsApp real</div>
+    <header class="top">
+      <a class="back" href="/manana" aria-label="Volver a mañana"></a>
+      <span class="ava" id="ava"></span>
+      <span class="who"><b id="name">Chat</b><span id="role"></span></span>
+    </header>
+    <main class="chat" id="chat" aria-live="polite"></main>
+    <footer class="input"><span>Mensaje</span></footer>
+  </div>
+  <script src="/shared/live.js"></script>
+  <script src="/shared/iconos.js"></script>
+  <script src="/wsp/wsp.js"></script>
+</body>
+</html>
