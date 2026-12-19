@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { approvers, teamIds } from "./aprobaciones.mjs";
+import { approvers, teamIds, verdict } from "./aprobaciones.mjs";
 import { gravedad, isCard, ocurrencias, score } from "./puntaje.mjs";
 
 const card = (fm, occ) => `---\ndate: 2026-12-19\n${fm}---\n\n# T\n\n## Lección\n\n- not an occurrence\n\n## Ocurrencias\n\n${occ.map((o) => `- ${o}\n`).join("")}`;
@@ -47,4 +47,11 @@ test("the team list joins OG_EQUIPO_DISCORD_IDS and equipo.json, and is empty wi
   assert.equal(teamIds({ GRANOLA_HOME: home }).size, 0);
   writeFileSync(join(home, "equipo.json"), JSON.stringify({ discord_ids: ["9"] }));
   assert.deepEqual([...teamIds({ GRANOLA_HOME: home, OG_EQUIPO_DISCORD_IDS: "7, 8" })].sort(), ["7", "8", "9"]);
+});
+
+test("an edited decision is never approved, even with a teammate's ✅", () => {
+  const team = new Set(["1"]);
+  const users = [{ id: "1" }];
+  assert.deepEqual(verdict({ id: "m", edited_timestamp: null }, users, team), { message_id: "m", aprobada: true, editada: false, por: ["1"] });
+  assert.deepEqual(verdict({ id: "m", edited_timestamp: "2026-12-19T14:00:00+00:00" }, users, team), { message_id: "m", aprobada: false, editada: true, por: ["1"] });
 });
