@@ -11,7 +11,13 @@ export function auditInput(state) {
     items: state.program_items.length ? state.program_items : state.program_reference,
     constraints: state.constraints,
     workers: state.workers,
-    updates: state.site_updates,
+    // Until the message reading normalizes the group chat, its raw messages count as updates.
+    updates: [
+      ...state.site_updates,
+      ...state.messages.filter(
+        (m) => m.chat_id === "grupo" && !state.site_updates.some((u) => u.message_id === m.id),
+      ),
+    ],
     commitments: state.commitments || [],
     fronts: state.fronts,
     actors: state.actors,
