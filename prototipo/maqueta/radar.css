@@ -1,0 +1,54 @@
+/* Radar 3D de la obra. Builds on panel.css variables. */
+body.radar-page { margin: 0; height: 100vh; overflow: hidden; background: var(--bg); }
+.radar { height: 100%; display: flex; flex-direction: column; background: var(--surface); }
+body.radar-page .radar { border: 0; }
+
+.rd-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 20px; border-bottom: 1px solid var(--line-2); }
+.rd-title { display: flex; align-items: center; gap: 10px; }
+.rd-ico { width: 30px; height: 30px; border-radius: 8px; background: #1c1b19; color: var(--hazard); display: grid; place-items: center; }
+.rd-title div { display: flex; flex-direction: column; }
+.rd-title b { font-size: 15px; letter-spacing: -0.01em; }
+.rd-title span { font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.rd-legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); }
+.rd-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.rd-legend i { width: 9px; height: 9px; border-radius: 3px; }
+.rd-legend i.red { background: var(--red-dot); } .rd-legend i.amber { background: var(--amber-dot); }
+.rd-legend i.green { background: var(--green-dot); } .rd-legend i.none { background: #d6d3cc; }
+
+.rd-stage { position: relative; flex: 1; min-height: 0; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 35%, #fbfaf8 0%, #f3f2ee 60%, #ecebe6 100%); }
+.rd-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rd-labels, .rd-floor-tags { position: absolute; inset: 0; pointer-events: none; }
+
+.rd-lab { position: absolute; transform: translate(-50%, 0); display: flex; align-items: center; gap: 6px; padding: 4px 9px 4px 7px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 1px 2px rgba(28, 27, 25, 0.08), 0 0 0 1px rgba(28, 27, 25, 0.06); white-space: nowrap; font-size: 11.5px; color: var(--ink-2); }
+.rd-lab i { width: 7px; height: 7px; border-radius: 50%; background: #c9c5bd; flex-shrink: 0; }
+.rd-lab b { color: var(--ink); font-weight: 600; }
+.rd-lab.red i { background: var(--red-dot); box-shadow: 0 0 0 3px rgba(240, 68, 56, 0.18); }
+.rd-lab.amber i { background: var(--amber-dot); box-shadow: 0 0 0 3px rgba(247, 144, 9, 0.18); }
+.rd-lab.green i { background: var(--green-dot); }
+.rd-lab.red span { color: var(--red-ink); } .rd-lab.amber span { color: var(--amber); }
+.rd-lab.none { opacity: 0.8; }
+.rd-lab.cambio { animation: rd-pop 0.9s ease-out; }
+@keyframes rd-pop { 0% { transform: translate(-50%, 0) scale(1); } 30% { transform: translate(-50%, 0) scale(1.12); } 100% { transform: translate(-50%, 0) scale(1); } }
+
+.rd-floor { position: absolute; transform: none; font-size: 10.5px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); white-space: nowrap; }
+
+.rd-toast { position: absolute; left: 20px; top: 16px; display: flex; align-items: center; gap: 10px; max-width: 420px; padding: 10px 14px; border-radius: 10px;
+  background: rgba(28, 27, 25, 0.92); color: #fff; font-size: 12.5px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
+.rd-toast[hidden] { display: none; }
+.rd-toast time { color: var(--hazard); font-weight: 650; font-variant-numeric: tabular-nums; }
+.rd-toast .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.rd-toast .dot.amber { background: var(--amber-dot); } .rd-toast .dot.red { background: var(--red-dot); box-shadow: 0 0 0 3px rgba(240, 68, 56, 0.3); }
+@keyframes rd-blink { 50% { opacity: 0.3; } }
+
+.rd-foot { position: absolute; right: 20px; top: 16px; display: flex; gap: 10px; align-items: center; font-size: 11px; color: var(--ink-3); }
+
+.rd-steps { display: flex; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--line-2); background: #fbfaf8; }
+.rd-step { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 12.5px; color: var(--ink-3); cursor: pointer; }
+.rd-step time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.rd-step:hover { background: #f1efeb; color: var(--ink-2); }
+.rd-step.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(28, 27, 25, 0.06); }
+.rd-step.on time { color: var(--ink); }
+.rd-hint { margin-left: auto; align-self: center; font-size: 11.5px; color: var(--ink-4); }

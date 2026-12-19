@@ -536,7 +536,23 @@ const D2 = {
   ],
 };
 
-window.DOLORES = { D1, D2 };
+/* ---------- D3. Fotos sin texto: hay que adivinar qué es ---------- */
+
+const D3 = {
+  id: "D3",
+  titulo: "Fotos sin texto: hay que adivinar qué es",
+  cita: "\"Tengo que ver el plan para saber qué toca\", \"adivinar\" (OT 22:56).",
+  items: [
+    {
+      id: "c", titulo: "Radar 3D de la obra", donde: "Panel de la oficina técnica · vista de la obra (three.js)", ancho: 1120,
+      marcas: ["esquema del plano", "wow"],
+      nota: "Abajo, los 3 pasos de la escena: al responder Jorge, la oficina 7 pasa de rojo a ámbar con un pulso. Gira despacio solo. Página: radar.html.",
+      html: () => `<iframe class="radar-frame" src="radar.html?quieto&estado=llamada" title="Radar 3D de la obra" style="height:660px"></iframe>`,
+    },
+  ],
+};
+
+window.DOLORES = { D1, D2, D3 };
 
 /* ---------- Page ---------- */
 
