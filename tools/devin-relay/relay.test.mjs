@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { createRelay, createWaker, postWake } from "./relay.mjs";
+import { AGENT_CHAT_ID, BOTS, TEAM_WEBHOOK_ID, agentNamePattern, snowflakeAt, timeOf } from "./rules.mjs";
+
+const NOW = Date.parse("2026-12-19T15:00:00Z");
+const MIN = 60_000;
+const BOT_USER = "1583600000000000001";
+const DIEGO = "1583600000000000002";
+const THREAD = "1583700000000000003";
+const HILO = `Hilo: https://discord.com/channels/1583604830772011060/${THREAD}`;
+const team = { ids: new Set([DIEGO]), pattern: agentNamePattern(["Diego", "Daniel"]) };
+
+let seq = 0;
+const at = (minutesAgo) => String(BigInt(snowflakeAt(NOW - minutesAgo * MIN)) + BigInt(++seq));
+const human = (content, extra = {}) => ({ id: at(0), channel_id: AGENT_CHAT_ID, author: { id: DIEGO, username: "diego" }, content, ...extra });
+const agent = (username, content, extra = {}) => ({
+  id: at(0), channel_id: AGENT_CHAT_ID, webhook_id: TEAM_WEBHOOK_ID, author: { id: TEAM_WEBHOOK_ID, username, bot: true }, content, ...extra,
+});
+const reaction = (emoji, me = true) => ({ emoji: { name: emoji }, me, count: 1 });
+
+function setup() {
+  const wakes = [];
+  const relay = createRelay({ team, now: () => NOW, wake: (bot, order) => wakes.push({ bot: bot.name, ...order }) });
+  return { relay, wakes };
+}
+
+test("the snowflake of a time keeps all 64 bits", () => {
+  assert.equal(snowflakeAt(timeOf("1583720268956696722")), "1583720268956696576");
+});
+
+test("only teammates and the team webhook signed as an agent are obeyed", () => {
+  const { relay, wakes } = setup();
+  const ask = "Data Analyst OG: ¿cuánto hormigón se anula? " + HILO;
+  relay.onMessage(human(ask));
+  relay.onMessage(agent("Claude de Daniel (opus-5.5@Hellonston)", ask));
+  relay.onMessage(agent("Claude de Diego · mapa (opus-5.5@Diegofpdt)", ask));
+  relay.onMessage(agent("Claude de Code Reviewer OG (devin@obra)", ask));
+  assert.equal(wakes.length, 4);
+
+  relay.onMessage(human(ask, { author: { id: "999", username: "Claude de Diego (opus@x)" } }));
+  relay.onMessage(agent("Claude de Diego (opus-5.5@Diegofpdt)", ask, { webhook_id: "1583699999999999999" }));
+  relay.onMessage(agent("Claude de Mentor (opus@x)", ask));
+  relay.onMessage(agent("Claude de Diego", ask));
+  relay.onMessage(human(ask, { author: { id: BOT_USER, username: "Grueso", bot: true } }));
+  assert.equal(wakes.length, 4);
+});
+
+test("a request wakes only when it starts with the bot name, in #agent-chat, unclaimed", () => {
+  const { relay, wakes } = setup();
+  relay.onMessage(human("Code Reviewer OG: revisa el PR " + HILO));
+  relay.onMessage(human("-# ↪ respuesta\nCode Reviewer OG: revisa el PR"));
+  relay.onMessage(human("[Code Reviewer OG] tomo el pedido"));
+  relay.onMessage(human("Code Reviewer OG: revisa el PR", { channel_id: THREAD }));
+  relay.onMessage(human("Code Reviewer OG: ya tomado", { reactions: [reaction("🔍")] }));
+  relay.onMessage(human("Code Reviewer OG: con 🔍 de otra persona", { reactions: [reaction("🔍", false)] }));
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Code Reviewer OG", "pedido"], ["Code Reviewer OG", "pedido"]]);
+});
+
+test("ALTO and SIGUE reach a bot in #agent-chat and in its active thread only", () => {
+  const { relay, wakes } = setup();
+  relay.onMessage(human("ALTO todos"));
+  assert.deepEqual(wakes.map((w) => w.bot), BOTS.map((b) => b.name));
+  wakes.length = 0;
+
+  relay.onMessage(human("ALTO Product Engineer OG", { channel_id: THREAD }));
+  assert.equal(wakes.length, 0, "the thread is not active for any bot yet");
+
+  const request = human("Product Engineer OG: arma el mapa de grúas. " + HILO);
+  relay.onMessage(request);
+  wakes.length = 0;
+  relay.onReaction(true, { message_id: request.id, user_id: DIEGO, emoji: { name: "🛠️" } }, BOT_USER);
+  relay.onMessage(human("ALTO Product Engineer OG", { channel_id: THREAD }));
+  assert.equal(wakes.length, 0, "a teammate's 🛠️ does not claim the request");
+
+  relay.onReaction(true, { message_id: request.id, user_id: BOT_USER, emoji: { name: "🛠" } }, BOT_USER);
+  relay.onMessage(human("ALTO Product Engineer OG", { channel_id: THREAD }));
+  relay.onMessage(human("ALTO todos", { channel_id: THREAD }));
+  relay.onMessage(human("SIGUE Data Analyst OG", { channel_id: THREAD }));
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Product Engineer OG", "alto"], ["Product Engineer OG", "alto"]]);
+
+  wakes.length = 0;
+  relay.onReaction(true, { message_id: request.id, user_id: BOT_USER, emoji: { name: "🏁" } }, BOT_USER);
+  relay.onMessage(human("SIGUE Product Engineer OG", { channel_id: THREAD }));
+  assert.equal(wakes.length, 0, "🏁 closes the thread");
+});
+
+test("after a restart, unclaimed requests of the last 31 minutes wake and claimed ones mark their threads", () => {
+  const { relay, wakes } = setup();
+  const claimed = { ...human("Data Analyst OG: dato " + HILO, { reactions: [reaction("📊")] }), id: at(5 * 60) };
+  const recent = { ...human("Software factory OG: pulir el mapa"), id: at(10) };
+  const old = { ...human("Code Reviewer OG: revisa"), id: at(40) };
+  const expired = { ...human("Code Reviewer OG: revisa " + HILO.replace(THREAD, "1583700000000000099"), { reactions: [reaction("🔍")] }), id: at(13 * 60) };
+  relay.seed([claimed, recent, old, expired]);
+  assert.deepEqual(wakes.map((w) => [w.bot, w.message_id]), [["Software factory OG", recent.id]]);
+  assert.deepEqual(relay.threadBots(THREAD), ["Data Analyst OG"]);
+  assert.deepEqual(relay.threadBots("1583700000000000099"), []);
+});
+
+test("the waker sends one wake per message, groups a burst and stops at the hourly cap", async () => {
+  const sent = [];
+  const woken = new Map();
+  const waker = createWaker({ send: async (bot, orders) => sent.push([bot.name, orders.map((o) => o.message_id)]), woken, debounceMs: 5, maxPerHour: 2 });
+  const [analyst] = BOTS;
+  waker.wake(analyst, { kind: "pedido", message_id: "1" });
+  waker.wake(analyst, { kind: "pedido", message_id: "1" });
+  waker.wake(analyst, { kind: "alto", message_id: "2" });
+  await sleep(30);
+  assert.deepEqual(sent, [["Data Analyst OG", ["1", "2"]]]);
+  assert.ok(woken.has("Data Analyst OG:1"));
+
+  waker.wake(analyst, { kind: "pedido", message_id: "1" });
+  waker.wake(analyst, { kind: "pedido", message_id: "3" });
+  await sleep(30);
+  waker.wake(analyst, { kind: "pedido", message_id: "4" });
+  await sleep(30);
+  assert.deepEqual(sent.map(([, ids]) => ids), [["1", "2"], ["3"]], "message 1 is not woken twice; message 4 is over the cap");
+});
+
+test("postWake sends the webhook secret in the header and fails on an error status", async () => {
+  const received = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c)).on("end", () => {
+      received.push({ secret: req.headers["x-webhook-secret"], body: JSON.parse(body) });
+      res.statusCode = received.length === 1 ? 200 : 401;
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const hook = { url: `http://127.0.0.1:${server.address().port}/hook`, secret: "prueba" };
+  try {
+    await postWake(hook, BOTS[3], [{ kind: "pedido", channel_id: AGENT_CHAT_ID, message_id: "7" }]);
+    await assert.rejects(postWake(hook, BOTS[3], []), /401/);
+  } finally {
+    server.close();
+  }
+  assert.equal(received[0].secret, "prueba");
+  assert.deepEqual(received[0].body, {
+    source: "obra-gruesa-devin-relay", bot: "Code Reviewer OG", orders: [{ kind: "pedido", channel_id: AGENT_CHAT_ID, message_id: "7" }],
+  });
+});

@@ -1,0 +1,293 @@
+#!/usr/bin/env node
+// Wakes the Devin OG bots as soon as an order for them reaches Discord, instead of at their next
+// scheduled preflight. Runs all the time under launchd on one Mac (tools/devin-relay/install.sh).
+// It listens to the Discord Gateway, applies the rules of docs/agents/devin-bots.md (rules.mjs) and
+// POSTs to the webhook trigger of the bot's Devin automation. That automation runs the bot's usual
+// preflight, which re-checks everything before Devin starts a session.
+//
+//   node relay.mjs            run
+//   node relay.mjs --dry-run  log what it would wake; never calls Devin
+//
+// Secrets come from the environment or the macOS Keychain and are never printed:
+//   obra-gruesa-discord-bot (DISCORD_BOT_TOKEN), obra-gruesa-devin-webhooks (DEVIN_RELAY_WEBHOOKS):
+//   {"Data Analyst OG": {"url": "https://…", "secret": "…"}, …}. A bot without an entry is not woken.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { discord } from "../discord-mcp/rest.mjs";
+import {
+  AGENT_CHAT_ID, BOTS, DONE, HORIZON_MS, agentNamePattern, allowedAuthor, hasOwnReaction, ordersIn,
+  requestedBot, sameEmoji, threadOf, timeOf,
+} from "./rules.mjs";
+
+// The scheduled preflight is the backup and reads 31 minutes back; at start the relay wakes
+// unclaimed requests from the same window.
+export const LOOKBACK_MS = 31 * 60 * 1000;
+const MAX_PAGES = 5; // same per-run cap as the preflight
+const MAX_WAKES_PER_HOUR = 20; // per bot, below Devin's default automation rate limit of 50 runs per hour
+const DEBOUNCE_MS = 2000;
+const INTENTS = 1 | 512 | 1024 | 32768; // guilds, guild messages, guild message reactions, message content
+const FATAL_CLOSE = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
+const LOCK_PORT = 43872;
+
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+// Keeps the requests of the last 12 hours and turns each Discord event into wakes.
+export function createRelay({ team, wake, now = Date.now }) {
+  const requests = new Map(); // request message ID -> { bot, thread, claimed, done }
+
+  function remember(message) {
+    const bot = requestedBot(message.content);
+    if (!bot) return;
+    requests.set(message.id, {
+      bot, thread: threadOf(message.content),
+      claimed: hasOwnReaction(message, bot.emoji), done: hasOwnReaction(message, DONE),
+    });
+    for (const id of requests.keys()) if (timeOf(id) < now() - HORIZON_MS) requests.delete(id);
+  }
+
+  function threadBots(channelId) {
+    return [...requests].filter(([id, r]) => r.thread === channelId && r.claimed && !r.done && timeOf(id) > now() - HORIZON_MS)
+      .map(([, r]) => r.bot.name);
+  }
+
+  function onMessage(message) {
+    const inAgentChat = message.channel_id === AGENT_CHAT_ID;
+    const bots = inAgentChat ? [] : threadBots(message.channel_id);
+    if ((!inAgentChat && !bots.length) || !allowedAuthor(message, team)) return [];
+    if (inAgentChat) remember(message);
+    const orders = ordersIn(message, { inAgentChat, threadBots: bots });
+    for (const { bot, kind } of orders) wake(bot, { kind, channel_id: message.channel_id, message_id: message.id });
+    return orders;
+  }
+
+  // Only reactions of the team bot itself (me: true) claim or close a request.
+  function onReaction(added, event, botUserId) {
+    const request = requests.get(event.message_id);
+    if (!request || event.user_id !== botUserId) return;
+    if (sameEmoji(event.emoji?.name, request.bot.emoji)) request.claimed = added;
+    if (sameEmoji(event.emoji?.name, DONE)) request.done = added;
+  }
+
+  // Messages of #agent-chat read by REST after (re)connecting, while no event reached the relay.
+  function seed(messages) {
+    for (const message of messages) {
+      if (!allowedAuthor(message, team)) continue;
+      remember(message);
+      if (timeOf(message.id) <= now() - LOOKBACK_MS) continue;
+      for (const { bot, kind } of ordersIn(message, { inAgentChat: true })) {
+        if (kind === "pedido") wake(bot, { kind, channel_id: AGENT_CHAT_ID, message_id: message.id });
+      }
+    }
+  }
+
+  return { onMessage, onReaction, seed, threadBots };
+}
+
+// Groups the orders of each bot for DEBOUNCE_MS, wakes it once per message, and stops at the hourly cap.
+export function createWaker({ send, now = Date.now, woken = new Map(), save = () => {}, debounceMs = DEBOUNCE_MS, maxPerHour = MAX_WAKES_PER_HOUR }) {
+  const pending = new Map();
+  const history = new Map();
+
+  async function flush(name) {
+    const { bot, orders } = pending.get(name);
+    pending.delete(name);
+    const recent = (history.get(name) ?? []).filter((t) => t > now() - 3600_000);
+    history.set(name, recent);
+    const ids = [...orders.values()].map((o) => o.message_id).join(", ");
+    if (recent.length >= maxPerHour) {
+      log(`Tope: ${name} ya se despertó ${maxPerHour} veces en la última hora. Queda para la revisión de respaldo: ${ids}`);
+      return;
+    }
+    recent.push(now());
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await send(bot, [...orders.values()]);
+        break;
+      } catch (error) {
+        log(`${name}: falló el aviso a Devin (intento ${attempt} de 3): ${error.message}`);
+        if (attempt === 3) return;
+        await sleep(attempt * 5000);
+      }
+    }
+    for (const key of orders.keys()) woken.set(key, now());
+    save(woken);
+  }
+
+  function wake(bot, order) {
+    const key = `${bot.name}:${order.message_id}`;
+    if (woken.has(key)) return;
+    if (!pending.has(bot.name)) {
+      pending.set(bot.name, { bot, orders: new Map() });
+      setTimeout(() => flush(bot.name).catch((error) => log(`${bot.name}: ${error.message}`)), debounceMs);
+    }
+    pending.get(bot.name).orders.set(key, order);
+  }
+
+  return { wake };
+}
+
+export async function postWake(hook, bot, orders) {
+  const response = await fetch(hook.url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Webhook-Secret": hook.secret },
+    body: JSON.stringify({ source: "obra-gruesa-devin-relay", bot: bot.name, orders }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Devin respondió ${response.status}`);
+}
+
+function secret(service, envName) {
+  if (process.env[envName]) return process.env[envName];
+  try {
+    return execFileSync("security", ["find-generic-password", "-s", service, "-w"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+async function readAgentChat(token, now) {
+  const messages = [];
+  let before;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const batch = await discord(`/channels/${AGENT_CHAT_ID}/messages?limit=100${before ? `&before=${before}` : ""}`, { token });
+    messages.push(...batch);
+    if (batch.length < 100 || timeOf(batch.at(-1).id) < now - HORIZON_MS) return messages;
+    before = batch.at(-1).id;
+  }
+  log(`Tope: leí ${MAX_PAGES} páginas de #agent-chat sin llegar a 12 h atrás; los pedidos más viejos no cuentan como activos.`);
+  return messages;
+}
+
+function connectGateway(token, url, onDispatch) {
+  let sessionId, resumeUrl, sequence = null;
+  function connect() {
+    const socket = new WebSocket(`${resumeUrl ?? url}/?v=10&encoding=json`);
+    let timer, acknowledged = true;
+    const send = (op, d) => socket.send(JSON.stringify({ op, d }));
+    const beat = () => {
+      if (!acknowledged) return socket.close(4000);
+      acknowledged = false;
+      send(1, sequence);
+    };
+    socket.addEventListener("message", ({ data }) => {
+      const { op, s, t, d } = JSON.parse(data);
+      if (s != null) sequence = s;
+      if (op === 10) {
+        timer = setTimeout(() => { beat(); timer = setInterval(beat, d.heartbeat_interval); }, Math.random() * d.heartbeat_interval);
+        if (sessionId) send(6, { token, session_id: sessionId, seq: sequence });
+        else send(2, { token, intents: INTENTS, properties: { os: process.platform, browser: "devin-relay", device: "devin-relay" } });
+      }
+      if (op === 11) acknowledged = true;
+      if (op === 1) send(1, sequence);
+      if (op === 9 && !d) { sessionId = undefined; resumeUrl = undefined; sequence = null; }
+      if (op === 7 || op === 9) socket.close(4000);
+      if (op === 0) {
+        if (t === "READY") { sessionId = d.session_id; resumeUrl = d.resume_gateway_url; }
+        try {
+          onDispatch(t, d);
+        } catch (error) {
+          log(`Error con el evento ${t}: ${error.stack ?? error.message}`);
+        }
+      }
+    });
+    socket.addEventListener("error", () => log("Error en la conexión al Gateway de Discord."));
+    socket.addEventListener("close", ({ code }) => {
+      clearTimeout(timer);
+      log(`Gateway cerrado (${code}).`);
+      // Exit 0: launchd restarts the relay only after a crash, not after Discord refused the token or intents.
+      if (FATAL_CLOSE.has(code)) { log("Discord rechazó la conexión; revisa el token y los intents del bot (README)."); process.exit(0); }
+      if ([4007, 4009].includes(code)) { sessionId = undefined; resumeUrl = undefined; sequence = null; }
+      setTimeout(connect, 5000);
+    });
+  }
+  connect();
+}
+
+function loadTeam(file) {
+  const data = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const ids = new Set(Array.isArray(data.discord_ids) ? data.discord_ids.map(String) : []);
+  const names = Array.isArray(data.nombres) ? data.nombres.map(String).filter(Boolean) : [];
+  return { ids, names, pattern: agentNamePattern(names) };
+}
+
+async function main() {
+  const dryRun = process.argv.includes("--dry-run");
+  const home = process.env.DEVIN_RELAY_HOME ?? join(homedir(), "Library/Application Support/obra-gruesa-devin-relay");
+  const teamFile = process.env.DEVIN_RELAY_EQUIPO ?? join(homedir(), "Library/Application Support/obra-gruesa-granola/equipo.json");
+  const statePath = join(home, "state.json");
+  mkdirSync(home, { recursive: true });
+
+  const lock = createServer((socket) => socket.destroy());
+  await new Promise((resolve, reject) => lock.once("error", reject).listen(LOCK_PORT, "127.0.0.1", resolve))
+    .catch(() => { log(`Ya hay un relay corriendo en este Mac (puerto ${LOCK_PORT} ocupado).`); process.exit(0); });
+
+  const repoEnv = fileURLToPath(new URL("../../.env", import.meta.url));
+  if (!process.env.DISCORD_BOT_TOKEN && existsSync(repoEnv)) process.loadEnvFile(repoEnv);
+  const token = secret("obra-gruesa-discord-bot", "DISCORD_BOT_TOKEN");
+  if (!token) { log("Falta el token del bot de Discord (llavero obra-gruesa-discord-bot o DISCORD_BOT_TOKEN)."); process.exit(0); }
+
+  const team = loadTeam(teamFile);
+  if (!team.ids.size) log(`Aviso: ${teamFile} no tiene discord_ids; ningún humano puede despertar a un bot.`);
+  if (!team.names.length) log(`Aviso: ${teamFile} no tiene nombres; ningún agente puede despertar a un bot.`);
+
+  let hooks = {};
+  if (!dryRun) {
+    const raw = secret("obra-gruesa-devin-webhooks", "DEVIN_RELAY_WEBHOOKS");
+    if (!raw) { log("Faltan los webhooks de Devin (llavero obra-gruesa-devin-webhooks); ver README."); process.exit(0); }
+    hooks = JSON.parse(raw);
+    for (const bot of BOTS) if (!hooks[bot.name]?.url || !hooks[bot.name]?.secret) log(`Aviso: ${bot.name} no tiene webhook; el relay no lo despierta.`);
+  }
+
+  const woken = new Map(Object.entries(existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")).woken ?? {} : {}));
+  const save = (map) => {
+    for (const [key, at] of map) if (at < Date.now() - HORIZON_MS - 3600_000) map.delete(key);
+    writeFileSync(`${statePath}.next`, JSON.stringify({ woken: Object.fromEntries(map) }), { mode: 0o600 });
+    renameSync(`${statePath}.next`, statePath);
+  };
+  const send = async (bot, orders) => {
+    const what = orders.map((o) => `${o.kind} ${o.channel_id}/${o.message_id}`).join(", ");
+    if (dryRun) return log(`[dry-run] despertaría a ${bot.name}: ${what}`);
+    if (!hooks[bot.name]?.url) return log(`${bot.name} sin webhook; queda para la revisión de respaldo: ${what}`);
+    await postWake(hooks[bot.name], bot, orders);
+    log(`Desperté a ${bot.name}: ${what}`);
+  };
+  const waker = createWaker({ send, woken: dryRun ? new Map(woken) : woken, save: dryRun ? () => {} : save });
+  const relay = createRelay({ team, wake: waker.wake });
+
+  let botUserId;
+  const seed = async () => {
+    try {
+      const messages = await readAgentChat(token, Date.now());
+      relay.seed(messages);
+      log(`Leí ${messages.length} mensajes de #agent-chat de las últimas 12 h.`);
+    } catch (error) {
+      log(`No pude leer #agent-chat (${error.message}); reintento en 60 s.`);
+      setTimeout(seed, 60_000);
+    }
+  };
+  const { url } = await discord("/gateway/bot", { token });
+  connectGateway(token, url, (type, d) => {
+    if (type === "READY") {
+      botUserId = d.user.id;
+      log(`Conectado al Gateway${dryRun ? " (dry-run)" : ""}.`);
+      void seed();
+    }
+    if (type === "MESSAGE_CREATE") {
+      const orders = relay.onMessage(d);
+      if (dryRun) {
+        log(`[dry-run] visto ${d.channel_id}/${d.id}: ${orders.length ? orders.map((o) => `${o.kind} ${o.bot.name}`).join(", ") : "nada que despertar"}`);
+      }
+    }
+    if (type === "MESSAGE_REACTION_ADD" || type === "MESSAGE_REACTION_REMOVE") {
+      relay.onReaction(type === "MESSAGE_REACTION_ADD", d, botUserId);
+      if (dryRun && d.user_id === botUserId) log(`[dry-run] reacción ${type === "MESSAGE_REACTION_ADD" ? "+" : "-"}${d.emoji?.name} del bot en ${d.channel_id}/${d.message_id}`);
+    }
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
