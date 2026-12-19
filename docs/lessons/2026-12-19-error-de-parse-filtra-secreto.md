@@ -33,16 +33,16 @@ entorno, en cualquier proceso cuyo log lea un agente o una persona.
 
 ## Evidencia
 
-- Revisión de #14 en `5d06e01`: "`hooks = JSON.parse(raw)` sin try/catch. Si el JSON del llavero
-  está mal formado, el error de V8 trae un trozo de la URL o del secreto (probado en Node 24), va al
-  log y launchd relanza el proceso cada 30 s."
-- Reproducido en Node 24.14 con un valor sin comillas: el mensaje incluye `s3cr3t-val`.
+- Revisión de #14 en `5d06e01`: "`relay.mjs:259`, `hooks = JSON.parse(raw)` sin try/catch. Si el
+  JSON del llavero está mal formado, el error de V8 trae un trozo de la URL o del secreto (probado en
+  Node 24), va al log y launchd relanza el proceso cada 30 s."
 - Re-revisión de #14 en `7ebc7c3`: "`deliver` (`relay.mjs:124`) escribe `error.message` en el log.
   Con un JSON válido pero un valor mal formado, `fetch` cita ese valor (probado en Node 24):
   `Failed to parse URL from api.devin.ai/hook/FAKEID` o `Headers.append: "FAKE\nSECRET" is an
   invalid header value`."
+- Salida de Node 24.14 al parsear un valor de prueba sin comillas:
+  `Unexpected token 's', ...""secret": s3cr3t-val"... is not valid JSON`.
 
 ## Ocurrencias
 
-- 2026-12-19, `agente/daniel/devin-relay`, PR #14: `JSON.parse` de los webhooks de Devin podía citar el secreto en el log (veredicto `5d06e01ce4d0916fcfa340eb1a48f5dae4748c8b`).
-- 2026-12-19, `agente/daniel/devin-relay`, PR #14: `deliver` registraba `error.message` de `fetch`, que cita la URL o el secreto del webhook (veredicto `7ebc7c3ca6d585a6a30351eced38e63c4b95ff05`).
+- 2026-12-19, `agente/daniel/devin-relay`, PR #14: dos revisiones seguidas encontraron un secreto citado en un error que iba al log, primero de `JSON.parse` y después de `fetch` (veredictos `5d06e01ce4d0916fcfa340eb1a48f5dae4748c8b` y `7ebc7c3ca6d585a6a30351eced38e63c4b95ff05`).

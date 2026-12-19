@@ -10,7 +10,10 @@ command -v node >/dev/null 2>&1 || { echo "Falta \`node\` en el PATH; no se inst
 NODE="$(command -v node)"
 [ "$("$NODE" -p 'process.versions.node.split(".")[0]')" -ge 22 ] || { echo "Hace falta node 22 o más nuevo; no se instaló nada."; exit 1; }
 security find-generic-password -s obra-gruesa-discord-bot >/dev/null 2>&1 || { echo "Falta el token del bot de Discord en el llavero (ver README)."; exit 1; }
-security find-generic-password -s obra-gruesa-devin-webhooks >/dev/null 2>&1 || { echo "Faltan los webhooks de Devin en el llavero (ver README)."; exit 1; }
+security find-generic-password -s obra-gruesa-devin-webhooks >/dev/null 2>&1 || { echo "Faltan los webhooks de Devin en el llavero: pbpaste | node tools/devin-relay/guardar-webhooks.mjs (ver README)."; exit 1; }
+# A value saved through the `security -w` prompt is cut at 128 characters and no longer parses.
+security find-generic-password -s obra-gruesa-devin-webhooks -w 2>/dev/null | "$NODE" -e 'JSON.parse(require("fs").readFileSync(0, "utf8"))' 2>/dev/null \
+  || { echo "Los webhooks de Devin del llavero no son un JSON válido (¿cortados en 128 caracteres?). Guárdalos con guardar-webhooks.mjs (ver README)."; exit 1; }
 "$NODE" -e 'const t = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (!t.discord_ids?.length || !t.nombres?.length) process.exit(1)' "$TEAM" 2>/dev/null \
   || echo "Aviso: $TEAM necesita discord_ids y nombres; sin ellos nadie despierta a un bot (ver README)."
 mkdir -p "$HOME_DIR/devin-relay" "$HOME_DIR/discord-mcp" "$HOME/Library/LaunchAgents"

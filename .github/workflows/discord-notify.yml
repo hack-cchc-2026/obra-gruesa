@@ -3,8 +3,7 @@
 # Setup: in #agent-chat → Integrations → Webhooks → New, copy the URL, then
 #   gh secret set DISCORD_CI_WEBHOOK
 #   and put the webhook's ID (the number in its URL) in each laptop's .env as DISCORD_CI_WEBHOOK_ID.
-# PENDING: this fires only once a build workflow named "CI" exists (none yet: no stack).
-#   Rename `workflows:` if the build workflow gets another name.
+# Listens to the workflow named "CI" (.github/workflows/ci.yml): keep both names in sync.
 name: discord-notify
 
 on:
@@ -13,6 +12,7 @@ on:
     types: [completed]
 
 permissions:
+  actions: read
   pull-requests: read
 
 jobs:
@@ -31,9 +31,20 @@ jobs:
           RUN_PRS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
           RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_CREATED: ${{ github.event.workflow_run.created_at }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           if [ -z "$WEBHOOK" ]; then
             echo "::notice::DISCORD_CI_WEBHOOK is not set; skipping."
+            exit 0
+          fi
+          # A body edit or a re-run on the same commit that repeats the earlier result was already reported.
+          PREV=$( { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?head_sha=$HEAD_SHA&status=completed&per_page=50" \
+            --jq "[.workflow_runs[] | select(.id != $RUN_ID and .created_at < \"$RUN_CREATED\" and (.conclusion == \"cancelled\" or .conclusion == \"skipped\" | not))] | sort_by(.created_at) | last | .conclusion // empty" || true; } )
+          if [ "$PREV" = "$CONCLUSION" ]; then
+            echo "::notice::The previous CI run on this commit had the same result ($CONCLUSION); skipping."
             exit 0
           fi
           BRANCH=$(printf '%s' "$RUN_BRANCH" | tr -d '`')

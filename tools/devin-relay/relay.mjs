@@ -21,13 +21,14 @@ import { fileURLToPath } from "node:url";
 import { discord, savedToken } from "../discord-mcp/rest.mjs";
 import {
   AGENT_CHAT_ID, BOTS, DONE, HORIZON_MS, agentNamePattern, allowedAuthor, hasOwnReaction, ordersIn,
-  requestedBot, sameEmoji, threadOf, timeOf,
+  requestedBot, sameEmoji, snowflakeAt, threadOf, timeOf,
 } from "./rules.mjs";
 
 // The scheduled preflight is the backup and reads 31 minutes back; at start the relay wakes
 // unclaimed requests from the same window.
 export const LOOKBACK_MS = 31 * 60 * 1000;
 const MAX_PAGES = 5; // same per-run cap as the preflight
+const MAX_THREADS = 3; // same per-run cap as the preflight
 const MAX_WAKES_PER_HOUR = 20; // per bot, below Devin's default automation rate limit of 50 runs per hour
 const DEBOUNCE_MS = 2000;
 const INTENTS = 1 | 512 | 1024 | 32768; // guilds, guild messages, guild message reactions, message content
@@ -89,21 +90,38 @@ export function createRelay({ team, wake, now = Date.now }) {
     duringSeed ??= [];
   }
 
+  const oldestFirst = (messages) => [...messages].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+
   // Messages of #agent-chat read by REST after (re)connecting, while no event reached the relay.
+  // Orders of the last LOOKBACK_MS wake their bot; older requests only mark the active threads.
   function seed(messages) {
-    for (const message of messages) {
+    for (const message of oldestFirst(messages)) {
       if (!allowedAuthor(message, team)) continue;
       remember(message);
       if (timeOf(message.id) <= now() - LOOKBACK_MS) continue;
       for (const { bot, kind } of ordersIn(message, { inAgentChat: true })) {
-        if (kind === "pedido") wake(bot, { kind, channel_id: AGENT_CHAT_ID, message_id: message.id });
+        wake(bot, { kind, channel_id: AGENT_CHAT_ID, message_id: message.id });
       }
     }
     for (const reaction of duringSeed ?? []) applyReaction(...reaction);
     duringSeed = null;
   }
 
-  return { onMessage, onEdit, onReaction, startSeed, seed, threadBots };
+  // Active threads, newest request first, to read for ALTO and SIGUE missed while disconnected.
+  function activeThreads() {
+    const threads = [...requests].filter(([id, r]) => r.thread && r.claimed && !r.done && timeOf(id) > now() - HORIZON_MS)
+      .sort(([a], [b]) => (BigInt(a) < BigInt(b) ? 1 : -1)).map(([, r]) => r.thread);
+    return [...new Set(threads)];
+  }
+
+  function seedThread(channelId, messages) {
+    for (const message of oldestFirst(messages)) {
+      if (timeOf(message.id) <= now() - LOOKBACK_MS) continue;
+      onMessage({ ...message, channel_id: channelId });
+    }
+  }
+
+  return { onMessage, onEdit, onReaction, startSeed, seed, seedThread, activeThreads, threadBots };
 }
 
 // Groups the orders of each bot for DEBOUNCE_MS, wakes it once per message, and stops at the hourly cap.
@@ -142,7 +160,7 @@ export function createWaker({
     for (const key of orders.keys()) inFlight.add(key);
     try {
       if (!(await deliver(bot, [...orders.values()]))) return;
-      recent.push(now());
+      history.get(name).push(now());
       for (const key of orders.keys()) woken.set(key, now());
       save(woken);
     } finally {
@@ -202,13 +220,34 @@ export async function postWake(hook, bot, orders) {
 }
 
 const ITEM_NOT_FOUND = 44; // exit status of `security` when the Keychain has no such item
+const SECURITY_TIMEOUT_MS = 10_000;
+
+// Reads the newest active threads, at most MAX_THREADS; a thread that fails (deleted, no access)
+// does not stop the others. Returns how many it read.
+export async function seedThreads(relay, readThread, say = log) {
+  const threads = relay.activeThreads();
+  let read = 0;
+  for (const thread of threads.slice(0, MAX_THREADS)) {
+    try {
+      relay.seedThread(thread, await readThread(thread));
+      read++;
+    } catch (error) {
+      say(`No pude leer el hilo activo ${thread} (${error.message}); sigo con los demás.`);
+    }
+  }
+  if (threads.length > MAX_THREADS) say(`Tope: leí ${MAX_THREADS} de ${threads.length} hilos activos al reconectar.`);
+  return read;
+}
 
 function secret(service, envName) {
   if (process.env[envName]) return process.env[envName];
   try {
-    return execFileSync("security", ["find-generic-password", "-s", service, "-w"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("security", ["find-generic-password", "-s", service, "-w"], {
+      encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: SECURITY_TIMEOUT_MS,
+    }).trim();
   } catch (error) {
     if (error.status === ITEM_NOT_FOUND) return undefined;
+    if (error.code === "ETIMEDOUT") throw new Error(`El llavero no respondió en ${SECURITY_TIMEOUT_MS / 1000} s al leer "${service}"; puede estar bloqueado.`);
     throw new Error(`No pude leer "${service}" del llavero (security salió con ${error.status ?? error.code}); puede estar bloqueado.`);
   }
 }
@@ -234,18 +273,86 @@ async function readAgentChat(token, now) {
   return messages;
 }
 
-function connectGateway(token, url, onDispatch) {
+// Reconnects wait 5 s, then double up to 5 min; READY or RESUMED resets the count.
+export function reconnectDelay(failures, random = Math.random) {
+  return Math.min(5000 * 2 ** failures, 300_000) * (0.5 + random() / 2);
+}
+
+// The token is shared with every laptop's inbox, and Discord allows it 1000 IDENTIFY a day
+// (session_start_limit). Below the reserve the relay waits for the reset instead of spending them.
+const IDENTIFY_RESERVE = 100;
+export const identifyWaitMs = (limit) => (limit && limit.remaining < IDENTIFY_RESERVE ? limit.reset_after : 0);
+
+const isRejectedToken = (error) => error.message.startsWith("Discord rejected the token");
+
+export function connectGateway({
+  token, first, gateway, onDispatch, WebSocketImpl = WebSocket, closeTimeoutMs = 10_000, delay = reconnectDelay, wait = sleep,
+  onStuck = () => process.exit(1),
+}) {
   let sessionId, resumeUrl, sequence = null;
+  let url = first.url;
+  let failures = 0;
+
+  async function readyToIdentify(info) {
+    for (;;) {
+      if (info) {
+        url = info.url;
+        const ms = identifyWaitMs(info.session_start_limit);
+        if (!ms) return;
+        log(`Quedan ${info.session_start_limit.remaining} inicios de sesión de hoy para el bot compartido; espero ${Math.ceil(ms / 60_000)} min antes de conectar.`);
+        await wait(ms);
+      }
+      try {
+        info = await gateway();
+      } catch (error) {
+        if (isRejectedToken(error)) { log("Discord rechazó el token del bot; arréglalo y corre install.sh de nuevo (README)."); process.exit(0); }
+        log(`No pude pedir el Gateway a Discord (${failureKind(error)}); reintento en 60 s.`);
+        info = null;
+        await wait(60_000);
+      }
+    }
+  }
+
+  async function reconnect() {
+    await wait(delay(failures++));
+    if (!sessionId) await readyToIdentify(null);
+    connect();
+  }
+
   function connect() {
-    const socket = new WebSocket(`${resumeUrl ?? url}/?v=10&encoding=json`);
-    let timer, acknowledged = true;
+    const socket = new WebSocketImpl(`${resumeUrl ?? url}/?v=10&encoding=json`);
+    let timer, forced, closed = false, acknowledged = true;
     const send = (op, d) => socket.send(JSON.stringify({ op, d }));
+    // On a half-open connection Node's WebSocket stays CLOSING forever and has no way to drop the
+    // transport, so the relay exits and launchd starts a clean one 30 s later.
+    const restart = (code) => {
+      if (forced || closed) return;
+      socket.close(code);
+      forced = setTimeout(() => {
+        closed = true;
+        clearTimeout(timer);
+        log("El Gateway no confirmó el cierre en 10 s; salgo para que launchd abra una conexión limpia.");
+        onStuck();
+      }, closeTimeoutMs);
+    };
     const beat = () => {
-      if (!acknowledged) return socket.close(4000);
+      if (!acknowledged) return restart(4000);
       acknowledged = false;
       send(1, sequence);
     };
+    function finish(code) {
+      if (closed) return;
+      closed = true;
+      clearTimeout(timer);
+      clearTimeout(forced);
+      log(`Gateway cerrado (${code}).`);
+      // Exit 0: launchd restarts the relay only after a crash, not after Discord refused the token or intents.
+      if (FATAL_CLOSE.has(code)) { log("Discord rechazó la conexión; revisa el token y los intents del bot (README)."); process.exit(0); }
+      if ([4007, 4009].includes(code)) { sessionId = undefined; resumeUrl = undefined; sequence = null; }
+      void reconnect();
+    }
     socket.addEventListener("message", ({ data }) => {
+      if (closed) return;
       const { op, s, t, d } = JSON.parse(data);
       if (s != null) sequence = s;
       if (op === 10) {
@@ -256,9 +363,10 @@ function connectGateway(token, url, onDispatch) {
       if (op === 11) acknowledged = true;
       if (op === 1) send(1, sequence);
       if (op === 9 && !d) { sessionId = undefined; resumeUrl = undefined; sequence = null; }
-      if (op === 7 || op === 9) socket.close(4000);
+      if (op === 7 || op === 9) restart(4000);
       if (op === 0) {
         if (t === "READY") { sessionId = d.session_id; resumeUrl = d.resume_gateway_url; }
+        if (t === "READY" || t === "RESUMED") failures = 0;
         try {
           onDispatch(t, d);
         } catch (error) {
@@ -267,16 +375,10 @@ function connectGateway(token, url, onDispatch) {
       }
     });
     socket.addEventListener("error", () => log("Error en la conexión al Gateway de Discord."));
-    socket.addEventListener("close", ({ code }) => {
-      clearTimeout(timer);
-      log(`Gateway cerrado (${code}).`);
-      // Exit 0: launchd restarts the relay only after a crash, not after Discord refused the token or intents.
-      if (FATAL_CLOSE.has(code)) { log("Discord rechazó la conexión; revisa el token y los intents del bot (README)."); process.exit(0); }
-      if ([4007, 4009].includes(code)) { sessionId = undefined; resumeUrl = undefined; sequence = null; }
-      setTimeout(connect, 5000);
-    });
+    socket.addEventListener("close", ({ code }) => finish(code));
   }
-  connect();
+
+  readyToIdentify(first).then(connect);
 }
 
 function loadTeam(file) {
@@ -355,24 +457,27 @@ async function main() {
     try {
       const messages = await readAgentChat(token, Date.now());
       relay.seed(messages);
-      log(`Leí ${messages.length} mensajes de #agent-chat de las últimas 12 h.`);
+      const after = snowflakeAt(Date.now() - LOOKBACK_MS);
+      const read = await seedThreads(relay, (thread) => discord(`/channels/${thread}/messages?after=${after}&limit=100`, { token }));
+      log(`Leí ${messages.length} mensajes de #agent-chat de las últimas 12 h y ${read} hilos activos.`);
     } catch (error) {
       log(`No pude leer #agent-chat (${error.message}); reintento en 60 s.`);
       setTimeout(seed, 60_000);
     }
   };
-  let url;
+  const gateway = () => discord("/gateway/bot", { token });
+  let first;
   try {
-    ({ url } = await discord("/gateway/bot", { token }));
+    first = await gateway();
   } catch (error) {
-    if (error.message.startsWith("Discord rejected the token")) {
+    if (isRejectedToken(error)) {
       log("Discord rechazó el token del bot; arréglalo y corre install.sh de nuevo (README).");
       process.exit(0);
     }
     log(`No pude pedir el Gateway a Discord (${failureKind(error)}); launchd reintenta en 30 s.`);
     process.exit(1);
   }
-  connectGateway(token, url, (type, d) => {
+  connectGateway({ token, first, gateway, onDispatch: (type, d) => {
     if (type === "READY") {
       botUserId = d.user.id;
       log(`Conectado al Gateway${dryRun ? " (dry-run)" : ""}.`);
@@ -389,7 +494,7 @@ async function main() {
       relay.onReaction(type === "MESSAGE_REACTION_ADD", d, botUserId);
       if (dryRun && d.user_id === botUserId) log(`[dry-run] reacción ${type === "MESSAGE_REACTION_ADD" ? "+" : "-"}${d.emoji?.name} del bot en ${d.channel_id}/${d.message_id}`);
     }
-  });
+  } });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
