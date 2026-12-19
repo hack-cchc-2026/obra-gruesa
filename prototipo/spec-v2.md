@@ -153,6 +153,37 @@ V6 (reporte en Excel) baja de prioridad: el entrevistado ya lo resolvió.
 El gemelo digital, BIM, la integración con Primavera o Aconex, el traspaso de turno y el horómetro.
 Last Planner como titular: queda como vista opcional.
 
+## Lo que agregó la investigación (19 dic, 16:10)
+
+Detalle y 42 fuentes en [`investigacion-v2.md`](investigacion-v2.md). Lo que cambia el spec:
+
+- Pedir lo que falta ya existe. Cascade (EE. UU.) pregunta por SMS lo que falta en el reporte, y
+  Procore, Fieldwire, HCSS y Banamind arman el reporte diario desde fotos, voz y texto. Ninguno opera
+  en Chile, en español nativo ni por WhatsApp. Así que el diferencial no puede ser solo "ir a buscar
+  lo que falta".
+- El hueco es convertir lo que llega de terreno (un audio, una foto sin texto) en algo que cuesta
+  plata o que alguien firma: el respaldo de un adicional, la cuadratura de la tarja, una decisión del
+  jefe de obra con su evidencia. Nadie llama hacia arriba con evidencia y deja la decisión
+  registrada.
+- ProPlanner hoy es Outbuild, de origen chileno. Tiene restricciones de Last Planner, pero sin IA
+  para ellas, sin avisos al responsable y sin WhatsApp. ObraLink es el actor chileno de "ver la
+  obra".
+- La llamada se puede hacer en unas 3 horas, pero Twilio en prueba no sirve: hay que pagar la
+  cuenta, comprar un número de EE. UU. y habilitar Chile. Con ElevenLabs Starter (US$1 el primer
+  mes) sale unos US$0,16 por minuto; todos los ensayos, menos de US$5. El contexto entra con
+  `dynamic_variables` y la respuesta vuelve por un webhook al terminar la llamada. Hay que avisar al
+  inicio que la llamada es automática y queda registrada. Planes B: la misma conversación por el
+  navegador del notebook, o una llamada grabada en el ensayo y rotulada "grabada".
+- Riesgo nuevo: la sede es el piso -1. Hay que probar hoy la señal de celular desde el escenario.
+
+Opción de clímax que propone la investigación, a decidir por el equipo: "ninguna HH adicional sin
+respaldo". Llega un audio del capataz ("tuvimos que rehacer X, seis personas toda la tarde"). El
+agente lo marca como posible adicional, calcula las HH con la tarja, arma la carpeta de respaldo y
+llama al jefe de obra: "¿lo notifico al mandante?". Él dice que sí y el contador "HH adicionales sin
+respaldo" queda en 0. Se apoya en las ~500 HH que el entrevistado no pudo cobrar, y es la llamada al
+jefe de obra que pidió Daniel. Cabe en la escena como cuarta falla (la fila "Trabajo no programado"
+de la tabla deja de ser opcional) y suma unas 6 horas a la pieza C.
+
 ## Preguntas abiertas para el equipo
 
 1. ¿La llamada va al capataz o al jefe de obra? Propongo al capataz para completar información y al
@@ -163,3 +194,8 @@ Last Planner como titular: queda como vista opcional.
 3. ¿El Gantt se arma desde el Excel del programa o lo infiere el agente desde las fotos? Propongo el
    Excel como fuente y las fotos como avance visto: inferir el programa entero de fotos es más
    frágil.
+4. ¿El clímax es la llamada al capataz eléctrico (completar información) o la del adicional al jefe
+   de obra (plata)? Yo iría por el adicional: es lo que nadie hace y el jurado lo traduce a pesos.
+5. ¿Quién paga Twilio (tarjeta y un saldo mínimo, monto no verificado) y ElevenLabs Starter (US$1 el primer mes)? Sin eso no hay llamada real.
+6. Para la entrevista de seguimiento: ¿cuánto vale una HH y cuál es el plazo de aviso de un adicional
+   en su contrato? Con eso la demo muestra un número real en pesos.
