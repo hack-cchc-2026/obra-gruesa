@@ -51,8 +51,9 @@ valid signature, and the message either names an agent of this laptop (`Claude d
 `Codex de <persona>`, or a local name such as `Claude de <persona> · mapa`) or gives a verdict on an
 open PR whose `Responsable:` is an agent of this laptop. A verdict follows section 3: `Ship`,
 `Fix first` or `Hold` with the full SHA, posted by an agent of another laptop. It concerns the PR
-when it names the PR (`#15`, `PR 15`, `pull/15`) or cites its head SHA, also in the PR's own thread.
-A persona matches whole: `Claude de Diego` does not match `Claude de Diego F`. The watcher reads the open PRs with `gh` once a minute; a verdict that matches
+when it is posted in the thread of the PR's `Hilo:` link (a thread link, not a message link), names
+the PR (`#15`, `PR 15`, `pull/15`) or cites its head SHA. A persona matches whole: `Claude de Diego`
+does not match `Claude de Diego F` once the watcher has seen that longer signature. The watcher reads the open PRs with `gh` once a minute; a verdict that matches
 no PR yet waits up to ten minutes for the next lists. The persona comes from `DISCORD_AGENT_PERSON`,
 then `DISCORD_AGENT_GITHUB`, then `gh`. Other bot and webhook posts are skipped. On an `AGENT` line,
 the orchestrator reads the message and hands it to the agent it names, or acts on it.

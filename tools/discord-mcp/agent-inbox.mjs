@@ -41,26 +41,26 @@ export function mentionedAgents(text, persona, others = []) {
 
 const responsable = (body = "") => body.match(/^(?:Responsable|Dueño):(.*)$/im)?.[1] ?? "";
 
-// Personas named in the `Responsable:` lines (or the older `Dueño:`) of the PRs.
-export const responsablePersonas = (prs) =>
-  prs.flatMap(({ body }) => [...responsable(body).matchAll(/(?:Claude|Codex) de ([^·(),\n]+)/giu)].map(([, name]) => name.trim()));
+// A `Hilo:` link with exactly a server and a channel ID names the thread; a message link does not.
+const HILO = /^Hilo:.*?https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/\d+\/(\d+)(?![\/\d])/im;
 
-// Open PRs whose `Responsable:` line names an agent of this laptop.
+// Open PRs whose `Responsable:` line (or the older `Dueño:`) names an agent of this laptop.
 export function ownPullRequests(prs, persona, others = []) {
   const me = new RegExp(agentName(persona, others), "iu");
   return prs.filter(({ body }) => me.test(responsable(body)))
-    .map(({ number, headRefName, headRefOid }) => ({ number, branch: headRefName, sha: headRefOid?.toLowerCase() }));
+    .map(({ number, headRefName, headRefOid, body }) =>
+      ({ number, branch: headRefName, sha: headRefOid?.toLowerCase(), thread: body?.match(HILO)?.[1] }));
 }
 
 // The playbook's verdict: Ship, Fix first or Hold, with the full SHA it reviewed.
 const VERDICT = /\b(?:Ship|Fix first|Hold)\b/;
 const FULL_SHA = /\b[0-9a-f]{40}\b/gi;
 export const isVerdict = (text = "") => VERDICT.test(text) && /\b[0-9a-f]{40}\b/i.test(text);
-// A verdict concerns a PR when it names the PR or cites its head SHA, wherever it is posted.
-export function concernedPullRequests(text, own) {
+// A verdict concerns a PR when it is posted in the PR's thread, names the PR or cites its head SHA.
+export function concernedPullRequests(text, channelId, own) {
   if (!isVerdict(text)) return [];
   const hashes = text.match(FULL_SHA).map((hash) => hash.toLowerCase());
-  return own.filter((pr) => new RegExp(`(?:#|pull/|\\bPR\\s*#?)${pr.number}(?!\\d)`, "i").test(text)
+  return own.filter((pr) => pr.thread === channelId || new RegExp(`(?:#|pull/|\\bPR\\s*#?)${pr.number}(?!\\d)`, "i").test(text)
     || hashes.includes(pr.sha));
 }
 
@@ -73,7 +73,7 @@ export function agentEntry(message, channelId, { persona, own, others = [], webh
   const content = message.content ?? "";
   const to = mentionedAgents(content, persona, others);
   const ownAuthor = normal(personaOf(author)) === normal(persona);
-  const branches = ownAuthor ? [] : concernedPullRequests(content, own).map((pr) => pr.branch);
+  const branches = ownAuthor ? [] : concernedPullRequests(content, channelId, own).map((pr) => pr.branch);
   if (!to.length && !branches.length) return;
   return { id: message.id, channel: channelId, author, content: content.slice(0, 1500), to, branches };
 }
@@ -90,7 +90,7 @@ export function agentRouter({ append = appendAgentInbox, print = console.log, wa
     try {
       const signed = item.message.webhook_id === TEAM_WEBHOOK_ID && agentSignature(item.message);
       if (signed) seen.add(personaOf(signed));
-      const others = [...seen, ...responsablePersonas(settings.prs)];
+      const others = [...seen];
       const own = settings.persona ? ownPullRequests(settings.prs, settings.persona, others) : [];
       const entry = agentEntry(item.message, item.channelId, { persona: settings.persona, own, others });
       if (entry) {

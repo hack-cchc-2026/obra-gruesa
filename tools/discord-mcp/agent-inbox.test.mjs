@@ -16,6 +16,8 @@ const prs = [
     body: "Responsable: Claude de Daniel\r\nContexto: https://discord.com/channels/1583604830772011060/999\r\nHilo: https://discord.com/channels/1583604830772011060/777\r\n" },
   { number: 16, headRefName: "agente/diego/mapa", headRefOid: "1111111111111111111111111111111111111111",
     body: "Responsable: Claude de Diego · mapa\nHilo: https://discord.com/channels/1/888" },
+  { number: 18, headRefName: "agente/daniel/link-a-mensaje", headRefOid: "3333333333333333333333333333333333333333",
+    body: "Responsable: Claude de Daniel\nHilo: https://discord.com/channels/1583604830772011060/1583620200819986534/1583834543297921174" },
   { number: 17, headRefName: "agente/daniel-sr/x", headRefOid: "2222222222222222222222222222222222222222",
     body: "Responsable: Claude de Danielito\n" },
 ];
@@ -29,8 +31,20 @@ test("finds this laptop's agents by name and local name, not a longer persona", 
   assert.deepEqual(mentionedAgents("Claude de Min Soo, toma esto", "Min Soo"), ["claude de min soo"]);
 });
 
-test("keeps only open PRs whose Responsable is an agent of this laptop, with branch and head SHA", () => {
-  assert.deepEqual(own, [{ number: 15, branch: "agente/daniel/sin-gh", sha: "abcdef1234567890abcdef1234567890abcdef12" }]);
+test("keeps only open PRs whose Responsable is an agent of this laptop, with branch, head SHA and thread link", () => {
+  assert.deepEqual(own, [
+    { number: 15, branch: "agente/daniel/sin-gh", sha: "abcdef1234567890abcdef1234567890abcdef12", thread: "777" },
+    { number: 18, branch: "agente/daniel/link-a-mensaje", sha: "3333333333333333333333333333333333333333", thread: undefined },
+  ]);
+});
+
+test("a Responsable line with more text or more agents stays this laptop's PR", () => {
+  const { entries, router } = recorder();
+  const pr = (number, owner) => ({ number, headRefName: `rama-${number}`, headRefOid: "4".repeat(40), body: `Responsable: ${owner}` });
+  router.update({ persona: "Daniel", prs: [pr(30, "Claude de Daniel y Claude de Diego L"), pr(31, "Claude de Daniel - orquestador")] });
+  router.handle(message(`#30 Ship at ${OLD}`), "500");
+  router.handle(message(`#31 Fix first at ${OLD}`), "500");
+  assert.deepEqual(entries.map((entry) => entry.branches), [["rama-30"], ["rama-31"]]);
 });
 
 test("a persona matches whole: Diego is not Diego F", () => {
@@ -54,9 +68,9 @@ test("an agent message that names this laptop becomes an entry", () => {
   assert.deepEqual(entry.branches, []);
 });
 
-test("a verdict in the playbook format reaches the PR's branch by PR number or head SHA, wherever it is posted", () => {
+test("a verdict in the playbook format reaches the PR's branch by its thread, PR number or head SHA", () => {
   const verdict = (text, channel = "500", username) => agentEntry(message(text, { username }), channel, { persona: "Daniel", own })?.branches;
-  assert.equal(verdict(`Fix first at \`${OLD}\`: falta el test.`, "777"), undefined, "in the PR's thread without its number or SHA");
+  assert.deepEqual(verdict(`Fix first at \`${OLD}\`: falta el test.`, "777"), ["agente/daniel/sin-gh"], "an older SHA in the PR's thread");
   assert.equal(verdict(`#20 Ship at ${OLD}`, "1583620200819986534"), undefined, "a Hilo message link does not make #agent-chat the thread");
   assert.deepEqual(verdict(`Ship PR #15 at ${OLD}`), ["agente/daniel/sin-gh"]);
   assert.deepEqual(verdict(`Hold en https://github.com/o/r/pull/15 at ${OLD}`), ["agente/daniel/sin-gh"]);
