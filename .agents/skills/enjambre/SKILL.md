@@ -20,7 +20,8 @@ Do these steps in order.
 2. Run `git config core.hooksPath .githooks` once in this clone (blocks pushes to `main`).
 3. Make sure Discord works on this laptop (playbook section 1):
    - Call `list_channels` one time. Save the IDs of `#agent-chat`, `#agent-status`, `#results`,
-     `#general` and the **📖 glosario** thread. Do not call it again.
+     and `#general`. The **📖 glosario** thread has the fixed ID
+     `1583836985251078154` (archived threads do not appear in `list_channels`). Do not call it again.
    - Start the inbox in the background: `node tools/discord-mcp/server.mjs --inbox`. The error
      "local port 43871 is in use" means an inbox already runs. That is fine.
    - Run `node tools/discord-mcp/watch-humans.mjs <emoji> <agent-chat id> <general id> <results id>

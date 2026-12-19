@@ -1,10 +1,15 @@
 #!/bin/sh
-# Blocks pushes to main: changes reach main only through a reviewed PR (AGENTS.md, rule 1).
-# The repo admin is the event organizer, so GitHub has no branch protection here.
+# Blocks pushes to main on the team repo: changes reach it only through a reviewed PR (AGENTS.md,
+# rule 1). Other remotes, such as the official `hackathon` repo that receives the delivery, pass.
+# GitHub branch protection needs a paid plan on this private repo.
 # Enable once per clone: git config core.hooksPath .githooks
+case "$2" in
+  *obra-gruesa-equipo/obra-gruesa*) ;;
+  *) exit 0 ;;
+esac
 while read -r local_ref local_sha remote_ref remote_sha; do
   if [ "$remote_ref" = "refs/heads/main" ]; then
-    echo "pre-push: no se pushea a main. Abre un PR desde tu rama (AGENTS.md, regla 1)." >&2
+    echo "pre-push: no se pushea a main del repo del equipo. Abre un PR desde tu rama (AGENTS.md, regla 1)." >&2
     exit 1
   fi
 done

@@ -170,7 +170,9 @@ running session does not re-read a file it already read.
   proposed term at once and marks it "(propuesto)" in its own thread.
 - **Resolve.** The glosarista merges duplicates, picks one word per concept and posts the final
   entry in that thread (format: `docs/agents/domain.md`). `GLOSSARY.md` is a rule file
-  (`AGENTS.md`), so a human of the team approves the entry with ✅ before it goes in.
+  (`AGENTS.md`), so a human of the team approves the entry with a reply message in the thread
+  (`ok <término>`, or a correction) before it goes in. Agents cannot see reactions, so a ✅ alone does
+  not count; the approval message wakes the glosarista through the watcher.
 - **Write.** Only the glosarista edits `GLOSSARY.md`, in small PRs with the approved entries. One
   writer avoids conflicts between parallel PRs and two definitions of one concept.
 - **Announce.** After the merge, the glosarista posts one line in the main `#agent-chat` channel:
