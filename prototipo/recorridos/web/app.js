@@ -7,6 +7,8 @@ const ICON_PATHS = {
   video: '<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
   arrowDown: '<path d="M12 5v14"/><path d="M19 12l-7 7-7-7"/>',
   arrowRight: '<path d="M5 12h14"/><path d="M12 5l7 7-7 7"/>',
+  back: '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>',
+  arrowUp: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   arrows: '<path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   x: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
@@ -58,7 +60,7 @@ const MARK = {
   cumplido: { glyph: "✓", word: "cumplido", color: "var(--green)" },
   no_cumplido: { glyph: "✗", word: "no cumplido", color: "var(--red)" },
   sin_evidencia: { glyph: "?", word: "sin evidencia", color: "var(--ink-3)" },
-  adelantado: { glyph: "⇡", word: "adelantado", color: "var(--blue)" },
+  adelantado: { glyph: icon("arrowUp", 20), word: "adelantado", color: "var(--blue)" },
   en_plazo: { glyph: "●", word: "en plazo", color: "var(--green)" },
   fuera_de_programa: { glyph: "★", word: "fuera de programa", color: "var(--hazard)" },
 };
@@ -76,6 +78,7 @@ const REASON = {
   adelantado_baja_confianza: { label: "Confirmar con foto", icon: "camera" },
 };
 // Furnished bedrooms only count as the state of their frente; their frames are never highlighted.
+const AUTO_ADVANCE = !new URLSearchParams(location.search).has("sinavance");
 const BEDROOM_FRONTS = new Set(["F06", "F07", "F08"]);
 
 /* ---------- State ---------- */
@@ -97,7 +100,7 @@ const change = (id) => S.changes?.find((c) => c.id === id);
 const planItem = (id) => S.plan_update?.items.find((i) => i.id === id);
 
 /* ---------- Marks: corners drawn with stroke-dashoffset, pulsing outline, dim outside, callout ---------- */
-function marksHtml(box, w, h, { label, sub, anim = true } = {}) {
+function marksHtml(box, w, h, { label, sub, anim = true, align = "left" } = {}) {
   if (!box) return "";
   const m = 0.012;
   const x = clamp(box[0] - m, 0, 1) * w + 3, y = clamp(box[1] - m, 0, 1) * h + 3;
@@ -115,21 +118,21 @@ function marksHtml(box, w, h, { label, sub, anim = true } = {}) {
   if (label) {
     const above = y > 70;
     const pos = above ? `bottom:${h - y + 10}px` : `top:${y + 12}px`;
-    const left = clamp(x + (above ? 0 : 12), 8, w * 0.14);
-    html += `<div class="callout ${anim ? "anim" : ""}" style="${pos};left:${left}px"><b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
+    const side = align === "right" ? `right:${clamp(w - x - bw + (above ? 0 : 12), 8, w * 0.14)}px;text-align:right` : `left:${clamp(x + (above ? 0 : 12), 8, w * 0.14)}px`;
+    html += `<div class="callout ${anim ? "anim" : ""}" style="${pos};${side}"><b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
   }
   return html;
 }
 
-function shotHtml(ref, w, h, { color = VERDICT.avance.color, label, sub, anim = true, frontId, cls = "", noMarks = false } = {}) {
+function shotHtml(ref, w, h, { color = VERDICT.avance.color, label, sub, anim = true, frontId, cls = "", noMarks = false, align } = {}) {
   const style = `width:${w}px;height:${h}px;--mc:${color}`;
   if (!ref || !ref.frame) return `<div class="shot nofoto ${cls}" style="${style}">${frontId === "F09" ? "El recorrido no pasa por la oficina 7" : "Sin cuadro del recorrido"}</div>`;
   if (BEDROOM_FRONTS.has(frontId)) return `<div class="shot nofoto ${cls}" style="${style}"><span>${icon("bed", 22)}<br>${esc(front(frontId).name)}: estado del frente, cuadro no destacado</span></div>`;
-  return `<div class="shot ${cls}" style="${style}"><img src="${frameUrl(ref.walkthrough_id, ref.frame)}" alt="" draggable="false">${noMarks ? "" : marksHtml(ref.box, w, h, { label, sub, anim })}</div>`;
+  return `<div class="shot ${cls}" style="${style}"><img src="${frameUrl(ref.walkthrough_id, ref.frame)}" alt="" draggable="false">${noMarks ? "" : marksHtml(ref.box, w, h, { label, sub, anim, align })}</div>`;
 }
 
 function changeLabel(c, side = "after") {
-  if (side === "before") return { label: `${dayLabel(S.prev.date)}: ${STATE_LABEL[c.from]?.toLowerCase() || c.from}`, sub: null };
+  if (side === "before") return { label: STATE_LABEL[c.from] || c.from, sub: null };
   const sub = `confianza ${confWord(c.confidence)}`;
   if (c.kind === "restriccion") return { label: constraint(c.constraint_id)?.description || "Restricción cumplida", sub };
   if (c.kind === "fuera_de_programa") return { label: `Fuera de programa · ${front(c.front_id).name}`, sub };
@@ -213,8 +216,8 @@ function renderRail() {
     { s: read, t: S.front_states ? `${S.obs.length} lecturas` : S.batches ? `${S.readIdx} de ${n} leídos` : "" },
     { s: S.changes ? "done" : "", t: S.changes ? `${S.changes.filter((c) => c.verdict !== "no_visto").length} cambios` : "" },
     { s: S.plan_update ? (S.aceptado ? "done" : "live") : "", t: S.plan_update ? (S.aceptado ? "aceptado" : `${S.plan_update.items.length + S.plan_update.unplanned.length} sellos`) : "" },
-    { s: S.manana ? "done" : "", t: S.manana ? `${S.manana.filter((m) => m.status !== "listo").length} en riesgo` : "" },
-    { s: S.seguimiento.length ? (S.seguimiento.every((m) => m.reply) ? "done" : "live") : "", t: S.seguimiento.length ? `${S.seguimiento.length} enviados` : "" },
+    { s: S.manana ? "done" : "", t: S.manana ? `${S.manana.filter((m) => ["en_riesgo", "confirmar"].includes(m.status)).length} riesgos` : "" },
+    { s: S.seguimiento.length ? (S.seguimiento.every((m) => m.reply) ? "done" : "live") : "", t: S.seguimiento.length ? `${S.seguimiento.length} ${S.seguimiento.length === 1 ? "enviado" : "enviados"}` : "" },
   ];
   $("#rail").innerHTML = BEATS.map((b, i) => `<button class="step ${status[i].s} ${S.here === i + 1 ? "here" : ""}" data-goto="${i + 1}">
       <span class="n">${status[i].s === "done" ? icon("check", 14) : i + 1}</span><span class="t"><b>${b}</b><small>${status[i].t || "&nbsp;"}</small></span></button>`).join("");
@@ -439,7 +442,7 @@ function selectChange(id, animate = true) {
   const wipe = $("#wipe");
   wipe.style.setProperty("--mc", v.color);
   $("#wipe-before").innerHTML = shotHtml(c.before, WIPE_W, WIPE_H, { color: "#cfcac1", label: before.label, anim: animate, frontId: c.front_id });
-  $("#wipe-after").innerHTML = shotHtml(c.after, WIPE_W, WIPE_H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id });
+  $("#wipe-after").innerHTML = shotHtml(c.after, WIPE_W, WIPE_H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id, align: "right" });
   $("#wipe-tag-l").textContent = `${dayLabel(S.prev.date)} · antes`;
   $("#wipe-tag-r").textContent = `Hoy ${dayLabel(S.obra.today)}`;
   if (animate) {
@@ -455,7 +458,24 @@ function selectChange(id, animate = true) {
     <div class="transition" style="--mc:${v.color}"><span class="st">${STATE_LABEL[c.from]}</span><span class="arrow">${icon("arrowRight", 26)}</span><span class="st to">${STATE_LABEL[c.to]}</span></div>
     <div class="seen-pair"><div><small>${dayLabel(S.prev.date)} · antes</small><p>${esc(c.observed_before)}</p></div><div class="now"><small>Hoy · ${dayLabel(S.obra.today)}</small><p>${esc(c.observed_after)}</p></div></div>
     <div class="confbar" style="--mc:${v.color}">Confianza ${confWord(c.confidence)}<i style="--c:${pct}%"></i><b>${pct} %</b></div>
+    ${impactHtml(c)}
     <div class="cd-note">Las tomas de los dos días no son idénticas: se compara el estado del frente, no la foto. Arrastra la cortina.</div>`;
+}
+// What the change means for the program: the stamp it backs in beat 4.
+function impactHtml(c) {
+  const pu = S.plan_update;
+  if (!pu) return "";
+  const pi = pu.items.find((i) => i.evidence_change_ids.includes(c.id));
+  if (pi) {
+    const m = MARK[pi.mark];
+    const due = { debia_terminar: "debía terminar hoy", en_ventana: "está en su ventana", futura: `estaba programada para el ${dayLabel(item(pi.id).start)}` }[pi.window];
+    return `<div class="impact"><span class="im ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span><div><small>En el programa</small><p>${esc(item(pi.id).name)} ${due}: <b>${m.word}</b></p></div></div>`;
+  }
+  const lib = pu.constraints.find((x) => x.evidence_change_id === c.id);
+  if (lib) return `<div class="impact"><span class="im" style="--sc:var(--green)">${icon("check", 22)}</span><div><small>En el programa</small><p>Libera una restricción de <b>${esc(item(constraint(lib.id).item_id).name.toLowerCase())}</b></p></div></div>`;
+  const un = pu.unplanned.find((u) => u.change_id === c.id);
+  if (un) return `<div class="impact"><span class="im" style="--sc:var(--hazard)">★</span><div><small>Fuera de programa</small><p>${esc(un.question)}</p></div></div>`;
+  return "";
 }
 function initWipe() {
   const wipe = $("#wipe");
@@ -468,7 +488,7 @@ function initWipe() {
 
 /* ---------- Beat 4: Programa (Gantt) ---------- */
 const G_START = "2026-12-18", G_END = "2026-12-30";
-const LW = 360;
+const LW = 400;
 function ganttRows() {
   const n = diffDays(G_START, G_END) + 1;
   const items = S.obra.items
@@ -482,25 +502,25 @@ function renderGantt(animate) {
   const W = el.clientWidth, H = el.clientHeight;
   const dw = (W - LW) / n;
   const rows = items.length + (S.plan_update?.unplanned.length || 0);
-  const rh = Math.min(48, Math.floor((H - 50) / Math.max(rows, 1)));
+  const rh = Math.min(48, Math.floor((H - 54) / Math.max(rows, 1)));
   const today = S.obra.today, tomorrow = S.obra.tomorrow;
   const ti = diffDays(G_START, today);
   const xOf = (iso) => LW + diffDays(G_START, iso) * dw;
   const todayX = LW + (ti + 0.5) * dw;
   el.style.setProperty("--lw", `${LW}px`);
 
-  let h = `<div class="g-head"><div class="g-corner">Partida · frente · responsable</div>`;
+  let h = `<div class="g-head"><div class="g-corner"><b>Partida</b><span><i class="lg-seen"></i>visto</span><span><i class="lg-rep"></i>informado</span></div>`;
   for (let i = 0; i < n; i++) {
     const iso = addDays(G_START, i), d = parseDay(iso), we = [0, 6].includes(d.getUTCDay());
     const walk = iso === S.prev.date || iso === today;
-    h += `<div class="g-day ${we ? "we" : ""} ${iso === today ? "today" : ""} ${iso === tomorrow ? "tomorrow" : ""}"><span>${DAYS[d.getUTCDay()]}${walk ? " · " + "🎥".replace("🎥", "rec.") : ""}</span><b>${d.getUTCDate()}</b></div>`;
+    h += `<div class="g-day ${we ? "we" : ""} ${iso === today ? "today" : ""} ${iso === tomorrow ? "tomorrow" : ""}"><span>${iso === today ? "hoy" : DAYS[d.getUTCDay()]}${walk ? `<i class="cam" title="Recorrido">${icon("video", 13)}</i>` : ""}</span><b>${d.getUTCDate()}</b></div>`;
   }
   h += `</div><div class="g-body">`;
   for (let i = 0; i < n; i++) {
     const iso = addDays(G_START, i), we = [0, 6].includes(parseDay(iso).getUTCDay());
     h += `<div class="g-col ${we ? "we" : ""} ${iso === today ? "today" : ""}" style="left:${LW + i * dw}px;width:${dw}px"></div>`;
   }
-  h += `<div class="g-today" style="left:${todayX}px"><span>Hoy · recorrido</span></div>`;
+  h += `<div class="g-today" style="left:${todayX}px"></div>`;
 
   const stamps = [];
   items.forEach((it, r) => {
@@ -534,7 +554,7 @@ function renderGantt(animate) {
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
-      h += `<div class="stamp-tail ${animate ? "drop" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
+      h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
     }
     if (libs.length) {
       const lx = pi ? after + 260 : x1 + 10;
@@ -545,16 +565,16 @@ function renderGantt(animate) {
     const top = (items.length + k) * rh;
     h += `<div class="g-row star" style="top:${top}px;height:${rh}px"><div class="g-lab"><b>★ Piso nuevo en el ${esc(front(u.front_id).name.replace("Hall", "hall"))}</b><span>Fuera de programa · ¿quién lo hizo? ¿es adicional?</span></div></div>`;
     stamps.push({ x: todayX, y: top + rh / 2, mark: "fuera_de_programa", ref: `change:${u.change_id}` });
-    h += `<div class="stamp-tail ${animate ? "drop" : ""}" style="left:${todayX + 26}px;top:${top + rh / 2}px"><span class="sw-word" style="color:var(--hazard)">fuera de programa</span><span class="disc star">${esc(u.observed)}</span></div>`;
+    h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${todayX + 26}px;top:${top + rh / 2}px"><span class="sw-word" style="color:var(--hazard)">fuera de programa</span><span class="disc star">${esc(u.observed)}</span></div>`;
   });
   stamps.forEach((s, i) => {
     const m = MARK[s.mark];
-    h += `<button class="stamp ${s.mark} ${animate ? "drop" : ""}" data-ref="${s.ref}" style="left:${s.x}px;top:${s.y}px;--sc:${m.color};animation-delay:${animate ? 300 + i * 140 : 0}ms" aria-label="${m.word}">${m.glyph}</button>`;
+    h += `<button class="stamp ${s.mark} ${animate ? "fall" : ""}" data-ref="${s.ref}" style="left:${s.x}px;top:${s.y}px;--sc:${m.color};animation-delay:${animate ? 300 + i * 140 : 0}ms" aria-label="${m.word}">${m.glyph}</button>`;
   });
-  h += `</div><div class="g-legend">${["cumplido", "no_cumplido", "sin_evidencia", "adelantado", "fuera_de_programa"].map((k) => `<span><i class="${k}" style="--sc:${MARK[k].color}">${MARK[k].glyph}</i>${MARK[k].word}</span>`).join("")}<span><b class="lg-rep"></b>informado</span><span><b class="lg-seen"></b>visto</span></div>`;
+  h += `</div>`;
   el.innerHTML = h;
   if (animate) {
-    $$(".stamp-tail.drop", el).forEach((t, i) => (t.style.animationDelay = `${500 + i * 140}ms`));
+    $$(".stamp-tail.fall", el).forEach((t, i) => (t.style.animationDelay = `${500 + i * 140}ms`));
     requestAnimationFrame(() => requestAnimationFrame(() => $$(".g-seen[data-w]", el).forEach((s, i) => { s.style.transitionDelay = `${200 + i * 140}ms`; s.style.width = `${s.dataset.w}px`; })));
   }
   renderKpis();
@@ -609,87 +629,134 @@ function showStampPop(btn) {
   pop.style.top = `${clamp(r.top + r.height / 2 - ph / 2, 80, innerHeight - ph - 10)}px`;
 }
 
-/* ---------- Beat 5: Mañana (cards one by one) ---------- */
+/* ---------- Beat 5: Mañana (cards one by one, D-001) ---------- */
+// Internal ids such as (P03) or (R07) are dropped from texts a person reads.
+const cleanText = (t) => String(t || "").replace(/\s*\((?:[PRKMCA]\d{2}(?:,\s*)?)+\)/g, "").trim();
+const deckCards = () => (S.manana || []).filter((m) => m.status !== "depende");
+const blockedBy = (m) => (S.manana || []).filter((x) => x.blocked_by === m.id);
+function headline(m) {
+  if (!m.reasons.length) return item(m.item_id).name;
+  return cleanText(m.reasons[0].text.split(":")[0]);
+}
+// One evidence item per card: the frame that best backs the risk, never a bedroom frame.
 function cardEvidence(m) {
   const ids = [];
-  for (const r of m.ready) if (r.change_id) ids.push(r.change_id);
+  for (const r of m.reasons) for (const ref of r.refs) { const p = planItem(ref); if (p && r.type !== "acceso_bloqueado") ids.push(...p.evidence_change_ids); }
   const pi = planItem(m.item_id);
   if (pi) ids.push(...pi.evidence_change_ids);
-  for (const reason of m.reasons) for (const ref of reason.refs) { const p = planItem(ref); if (p && reason.type !== "acceso_bloqueado") ids.push(...p.evidence_change_ids); }
-  return [...new Set(ids)].map(change).filter(Boolean).slice(0, 3);
+  for (const r of m.ready) if (r.change_id) ids.push(r.change_id);
+  const cs = [...new Set(ids)].map(change).filter(Boolean);
+  return cs.find((c) => c.after?.frame && !BEDROOM_FRONTS.has(c.front_id)) || cs[0] || null;
 }
-function cardPlanoCls(m) {
-  const it = item(m.item_id);
-  const blocked = new Set();
-  const related = new Set();
-  for (const r of m.reasons) for (const ref of r.refs) {
-    const fr = item(ref)?.front_id;
-    if (!fr) continue;
-    (r.type === "acceso_bloqueado" ? blocked : related).add(fr);
-  }
-  const tone = { en_riesgo: "", confirmar: "amber", listo: "green" }[m.status];
-  return (id) => (id === it.front_id ? `focus ${tone}` : blocked.has(id) ? "blocked" : related.has(id) ? "focus amber" : "dim");
+function affectsLine(m) {
+  const deps = blockedBy(m);
+  if (!deps.length) return "";
+  const parts = deps
+    .map((d) => ({ it: item(d.item_id), k: S.obra.commitments.find((c) => c.id === d.commitment_id) }))
+    .sort((a, b) => (a.k?.start_time || "").localeCompare(b.k?.start_time || ""))
+    .map(({ it, k }) => `${it.name.split(" ")[0].toLowerCase()}${k ? " " + k.start_time : ""}`);
+  return parts.join(" · ");
+}
+function renderCounters() {
+  const all = S.manana || [];
+  const n = (s) => all.filter((m) => m.status === s).length;
+  const blocker = all.find((m) => blockedBy(m).some((d) => d.status === "depende"));
+  const via = blocker ? front(item(blocker.item_id).front_id).name.toLowerCase() : "";
+  $("#counters").innerHTML = all.length ? [
+    ["red", n("en_riesgo"), "en riesgo"], ["amber", n("confirmar"), "por confirmar"],
+    ["dep", n("depende"), `${n("depende") === 1 ? "depende" : "dependen"} de la ${via}`], ["green", n("listo"), "sin problema"],
+  ].filter(([, v]) => v).map(([c, v, t]) => `<span class="cnt ${c}"><b>${v}</b>${t}</span>`).join("") : "";
+}
+function renderTabs() {
+  const cards = deckCards();
+  $("#tabs").innerHTML = cards.map((m, i) => {
+    const sent = S.seguimiento.filter((s) => s.manana_id === m.id);
+    const done = sent.length && sent.length >= m.follow.length;
+    const sub = done ? (sent.every((s) => s.reply) ? "respondió" : "WhatsApp enviado") : STATUS[m.status].label.toLowerCase();
+    return `<button class="tab ${i === S.cardIdx ? "on" : ""} ${done ? "done" : ""}" data-card="${i}" style="--kc:${STATUS[m.status].kc}">
+      <span class="tn">${done ? icon("check", 15) : i + 1}</span><span class="tt"><b>${esc(item(m.item_id).name)}</b><small>${sub}</small></span></button>`;
+  }).join("");
 }
 function renderDeck(animate = true) {
   const deck = $("#deck");
-  const list = S.manana || [];
-  if (!list.length) { deck.innerHTML = `<div class="deck-empty">Los compromisos de mañana aparecen cuando termina la comparación</div>`; $("#deck-count").textContent = ""; $("#deck-dots").innerHTML = ""; return; }
-  S.cardIdx = clamp(S.cardIdx, 0, list.length - 1);
-  const m = list[S.cardIdx];
+  const cards = deckCards();
+  renderCounters();
+  renderTabs();
+  if (!cards.length) { deck.innerHTML = `<div class="deck-empty">Los compromisos de mañana aparecen cuando termina la comparación</div>`; return; }
+  S.cardIdx = clamp(S.cardIdx, 0, cards.length - 1);
+  const m = cards[S.cardIdx];
   const st = STATUS[m.status];
   const it = item(m.item_id), resp = actor(it.responsible_id);
   const k = S.obra.commitments.find((c) => c.id === m.commitment_id);
-  const when = `${dayLabel(m.date)}${k ? ` · ${k.start_time} · ${k.crew_size} ${k.crew_size === 1 ? "persona" : "personas"}` : ""}`;
+  const meta = [`<b>${esc(it.name)}</b>`, k?.start_time, resp.name, k ? `${k.crew_size} ${k.crew_size === 1 ? "persona" : "personas"}` : null].filter(Boolean).join(" · ");
   const ev = cardEvidence(m);
+  const evHtml = ev?.after?.frame && !BEDROOM_FRONTS.has(ev.front_id)
+    ? `${shotHtml(ev.after, 252, 448, { color: VERDICT[ev.verdict].color, anim: animate, frontId: ev.front_id, label: changeLabel(ev).label, sub: `hoy · confianza ${confWord(ev.confidence)}` })}`
+    : `<div class="fact">${icon("eyeoff", 40)}<b>${esc(ev?.observed_after || "Sin cuadro del recorrido")}</b><span>Sin evidencia en el video: se pide una foto</span></div>`;
+  const affects = affectsLine(m);
   const sent = S.seguimiento.filter((s) => s.manana_id === m.id);
-  const reasons = m.reasons.length
-    ? m.reasons.map((r) => `<div class="reason"><span class="ri">${icon(REASON[r.type]?.icon || "doc", 22)}</span><div><b>${REASON[r.type]?.label || r.type}</b><p>${esc(r.text)}</p></div></div>`).join("")
-    : `<div class="ready"><div>${icon("check", 22)}Sin restricciones pendientes ni bloqueos a la vista</div></div>`;
+  const f0 = m.follow[0];
+  const allSent = m.follow.length && sent.length >= m.follow.length;
+  const action = !m.follow.length ? "" : allSent
+    ? `<div class="sent-note">${icon("check", 22)}<span>Enviado a ${m.follow.map((f) => esc(actor(f.to_id).name)).join(" y ")} · ${sent.every((s) => s.reply) ? "respondió" : "esperando respuesta"}</span></div>`
+    : `<button class="btn follow-btn" data-wa="${m.id}">${icon("whatsapp", 26)}<span>Seguir<small>WhatsApp ya escrito para ${esc(actor(f0.to_id).name.split(" ")[0])}${m.follow.length > 1 ? ` y ${m.follow.length - 1} más` : ""}</small></span></button>`;
+  const firstHasRest = m.reasons[0]?.text.includes(":");
+  const reasons = m.reasons.filter((r, i) => i > 0 || firstHasRest).map((r, i) => {
+    const text = cleanText(i === 0 && firstHasRest ? r.text.split(":").slice(1).join(":") : r.text);
+    return `<div class="row-r"><span class="ri">${icon(REASON[r.type]?.icon || "doc", 20)}</span><div><b>${REASON[r.type]?.label || r.type}</b><p>${esc(text.charAt(0).toUpperCase() + text.slice(1))}</p></div></div>`;
+  });
   const pi = planItem(m.item_id);
-  const ready = [...m.ready.map((r) => r.text), ...(pi && m.status === "listo" ? [`Visto hoy: ${STATE_LABEL[pi.seen_state].toLowerCase()}`] : [])];
-  const follow = m.follow.length
-    ? `<div class="card-follow ${sent.length ? "sent" : ""}">${icon("whatsapp", 22)}<span>${sent.length ? `<b>Enviado</b> a ${m.follow.map((f) => esc(actor(f.to_id).name)).join(" y ")} · ${sent.every((s) => s.reply) ? "respondió" : "esperando respuesta"}` : `<b>Seguir:</b> WhatsApp ya escrito para ${m.follow.map((f) => esc(actor(f.to_id).name)).join(" y ")}`}</span></div>`
-    : `<div class="card-follow sent">${icon("check", 20)}<span><b>Nada que seguir</b>: el compromiso queda como está</span></div>`;
+  if (pi?.discrepancy) reasons.push(`<div class="row-r"><span class="ri">${icon("doc", 20)}</span><div><b>Informado contra visto</b><p>Informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</p></div></div>`);
+  const ready = m.ready.map((r) => `<div class="row-r ok"><span class="ri">${icon("check", 20)}</span><div><b>${esc(r.text)}</b><p>Visto en el recorrido de hoy</p></div></div>`);
+  const others = m.follow.slice(1).map((f) => `<div class="row-r wa"><span class="ri">${icon("whatsapp", 20)}</span><div><b>También a ${esc(actor(f.to_id).name)}</b><p>${esc(f.text)}</p></div></div>`);
+  const more = [...reasons, ...ready, ...others];
   const cardHtml = `<article class="card ${m.status} ${animate ? "enter" : ""}" style="--kc:${st.kc};--kc-ink:${st.ink}">
+    <div class="card-ev">${evHtml}</div>
     <div class="card-main">
-      <div class="card-top"><span class="status">${st.label}</span><span class="when">${when}</span></div>
-      <h2>${esc(it.name)}</h2>
-      <div class="who"><b>${esc(front(it.front_id).name)}</b> · ${esc(resp.name)}, ${esc(resp.role.toLowerCase())}${resp.specialty ? ` de ${esc(resp.specialty.toLowerCase())}` : ""}</div>
-      <div class="why"><h4>${m.reasons.length ? "Por qué" : "Estado"}</h4>${reasons}</div>
-      ${ready.length ? `<div class="ready"><h4>Ya está</h4>${ready.map((t) => `<div>${icon("check", 20)}${esc(t)}</div>`).join("")}</div>` : ""}
-      ${follow}
+      <div class="card-top"><span class="status"><i></i>${m.status === "en_riesgo" ? "Compromiso en riesgo" : m.status === "confirmar" ? "Por confirmar" : st.label}</span><span class="of">${S.cardIdx + 1} de ${cards.length}</span></div>
+      <div class="card-meta">${meta}</div>
+      <h2 class="card-title">${esc(headline(m))}</h2>
+      ${affects ? `<div class="affects">${icon("stairs", 24)}<span>Afecta a: <b>${esc(affects)}</b></span></div>` : ""}
+      <div class="more" hidden>${more.join("")}</div>
+      <div class="card-actions">${action}${more.length ? `<button class="more-btn" data-more>ver más</button>` : ""}</div>
     </div>
-    <aside class="card-side">
-      <h4>Evidencia del recorrido</h4>
-      <div class="ev">${ev.length ? ev.map((c) => shotHtml(c.after, ev.length > 2 ? 104 : 140, ev.length > 2 ? 185 : 249, { color: VERDICT[c.verdict].color, anim: animate, frontId: c.front_id })).join("") : shotHtml(null, 336, 130, {})}</div>
-      ${ev.length ? `<div class="ev-cap">${ev.map((c) => esc(front(c.front_id).name)).join(" · ")} · hoy</div>` : ""}
-      <div class="plano">${planoSvg(cardPlanoCls(m))}</div>
-    </aside>
   </article>`;
-  const ghosts = list.length - S.cardIdx - 1;
+  const ghosts = cards.length - S.cardIdx - 1;
   deck.innerHTML = (ghosts > 1 ? `<div class="card ghost g2"></div>` : "") + (ghosts > 0 ? `<div class="card ghost g1"></div>` : "") + cardHtml;
-  $("#deck-count").textContent = `${S.cardIdx + 1} de ${list.length}`;
-  $("#deck-dots").innerHTML = list.map((x, i) => `<button class="${i === S.cardIdx ? "on" : ""}" data-card="${i}" style="--kc:${STATUS[x.status].kc}" aria-label="${STATUS[x.status].label}: ${esc(item(x.item_id).name)}"><i></i></button>`).join("");
-  $("#deck-follow").disabled = !m.follow.length;
-  $("#deck-pass").disabled = S.cardIdx >= list.length - 1;
+  fitTitle($(".card-title", deck));
+  $("#deck-prev").disabled = S.cardIdx === 0;
+  $("#deck-next").disabled = S.cardIdx >= cards.length - 1;
 }
-async function swipe(dir) {
+function fitTitle(el) {
+  if (!el) return;
+  for (let size = 38; size >= 28; size -= 2) {
+    el.style.fontSize = `${size}px`;
+    if (el.scrollHeight <= size * 1.2 + 2) return;
+  }
+}
+function toggleMore(btn) {
+  const card = btn.closest(".card");
+  const more = $(".more", card);
+  more.hidden = !more.hidden;
+  card.classList.toggle("open", !more.hidden);
+  btn.textContent = more.hidden ? "ver más" : "ver menos";
+}
+async function moveCard(dir) {
+  const n = deckCards().length;
+  const to = S.cardIdx + dir;
+  if (to < 0 || to >= n) return;
   const card = $(".card:not(.ghost)");
-  if (!card) return;
-  card.classList.add(dir > 0 ? "fly-right" : "fly-left");
-  await sleep(380);
-}
-async function passCard() {
-  if (S.cardIdx >= (S.manana?.length || 0) - 1) return;
-  await swipe(-1);
-  S.cardIdx++;
+  card?.classList.add(dir > 0 ? "fly-left" : "fly-right");
+  await sleep(320);
+  S.cardIdx = to;
   renderDeck();
 }
-async function followCard() {
-  const m = S.manana?.[S.cardIdx];
+async function followCard(id) {
+  const m = S.manana.find((x) => x.id === id) || deckCards()[S.cardIdx];
   if (!m?.follow.length) return;
-  await swipe(1);
-  openPhone(m.id, 0);
+  $(".card:not(.ghost)")?.classList.add("fly-up");
+  await sleep(300);
+  openPhone(m.id, Math.max(0, m.follow.findIndex((f) => !msgFor(m.id, f.to_id))));
   goto(6);
   renderDeck(false);
 }
@@ -725,6 +792,8 @@ function renderPhone(anim = true) {
       : `<div class="ph-foot"><textarea class="ph-input" id="ph-input" rows="5">${esc(f.text)}</textarea><button class="ph-send" id="ph-send" aria-label="Enviar">${icon("send", 20)}</button></div>`}`;
   const next = m.follow[S.phone.idx + 1];
   $("#phone-side").innerHTML = next && msg ? `<button class="tr-btn" id="ph-next">${icon("whatsapp", 18)}Escribir a ${esc(actor(next.to_id).name)}</button>` : `${esc(item(m.item_id).name)} · ${STATUS[m.status].label.toLowerCase()}`;
+  const input = $("#ph-input");
+  if (input) input.style.height = `${input.scrollHeight + 2}px`;
   requestAnimationFrame(() => el.classList.add("in"));
   const chatEl = $("#ph-chat");
   chatEl.scrollTop = chatEl.scrollHeight;
@@ -768,7 +837,7 @@ async function simulateReply() {
   renderDeck(false);
 }
 function renderTrack() {
-  const risks = (S.manana || []).filter((m) => m.follow.length);
+  const risks = deckCards().filter((m) => m.follow.length);
   $("#track-count").textContent = risks.length ? `${S.seguimiento.length} de ${risks.reduce((a, m) => a + m.follow.length, 0)} enviados` : "";
   $("#track-list").innerHTML = risks.length ? risks.map((m) => {
     const it = item(m.item_id);
@@ -868,7 +937,7 @@ const HANDLERS = {
   },
   "lectura.lote": (d, live) => {
     if (!S.extracted) { S.extracted = true; renderMosaic(); }
-    if (live && S.batches === 0 && S.here < 2) goto(2);
+    if (AUTO_ADVANCE && live && S.batches === 0 && S.here < 2) goto(2);
     onLote(d, live);
   },
   "lectura.listo": (d, live) => {
@@ -879,7 +948,7 @@ const HANDLERS = {
   "comparacion.listo": (d, live) => {
     S.changes = d.changes;
     renderCompare();
-    if (live) setTimeout(() => goto(3), 1400);
+    if (live && AUTO_ADVANCE) setTimeout(() => goto(3), 2200);
     else if (S.here === 3) onEnter(3);
     renderRail();
   },
@@ -941,14 +1010,16 @@ async function init() {
   $("#ejemplo").addEventListener("click", useExample);
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-goto],[data-ch],[data-card],[data-follow],#deck-pass,#deck-follow,#ph-send,#ph-reply,#ph-next,#accept-btn");
+    const t = e.target.closest("[data-goto],[data-ch],[data-card],[data-follow],[data-wa],[data-more],#deck-prev,#deck-next,#ph-send,#ph-reply,#ph-next,#accept-btn");
     if (!t) return;
     if (t.dataset.goto) goto(Number(t.dataset.goto));
     else if (t.dataset.ch) selectChange(t.dataset.ch, true);
     else if (t.dataset.card) { S.cardIdx = Number(t.dataset.card); renderDeck(); }
     else if (t.dataset.follow) { openPhone(t.dataset.follow, S.manana.find((m) => m.id === t.dataset.follow).follow.findIndex((f) => !msgFor(t.dataset.follow, f.to_id))); renderTrack(); }
-    else if (t.id === "deck-pass") passCard();
-    else if (t.id === "deck-follow") followCard();
+    else if (t.dataset.wa) followCard(t.dataset.wa);
+    else if (t.dataset.more !== undefined) toggleMore(t);
+    else if (t.id === "deck-prev") moveCard(-1);
+    else if (t.id === "deck-next") moveCard(1);
     else if (t.id === "ph-send") sendPhone();
     else if (t.id === "ph-reply") simulateReply();
     else if (t.id === "ph-next") { S.phone.idx++; renderPhone(); renderTrack(); }
@@ -960,8 +1031,8 @@ async function init() {
   $("#gantt").addEventListener("focusout", () => ($("#stamp-pop").hidden = true));
   document.addEventListener("keydown", (e) => {
     if (S.here !== 5 || e.target.matches("textarea")) return;
-    if (e.key === "ArrowRight") followCard();
-    if (e.key === "ArrowLeft") passCard();
+    if (e.key === "ArrowRight") moveCard(1);
+    if (e.key === "ArrowLeft") moveCard(-1);
   });
 
   const io = new IntersectionObserver((entries) => {
