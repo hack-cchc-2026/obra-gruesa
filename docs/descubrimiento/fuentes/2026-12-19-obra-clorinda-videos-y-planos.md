@@ -4,11 +4,11 @@ Fecha: 19 dic 2026. Material entregado por Diego. Los videos, planos y análisis
 
 | Archivo | Qué es |
 |---|---|
-| `videos/video-1-recibido-2026-12-19-1106.mp4` | Recorrido 1, 77,6 s, 1024×576 |
-| `videos/video-2-recibido-2026-12-19-1135.mp4` | Recorrido 2, 101,5 s, 1024×576 |
-| `planos/clorinda-piso-16-plano-1.pdf` (+ PNG) | Planta 1er piso, AutoCAD 2020, A4 |
-| `planos/clorinda-piso-16-plano-2.pdf` (+ PNG) | Planta 2º piso ("PLANTA 2 PISO"), AutoCAD 2020, A4 |
-| `analisis/*.jpg` | Hojas de contacto (un cuadro cada 3 s) y comparaciones lado a lado |
+| videos/video-1-recibido-2026-12-19-1106.mp4 | Recorrido 1, 77,6 s, 1024×576 |
+| videos/video-2-recibido-2026-12-19-1135.mp4 | Recorrido 2, 101,5 s, 1024×576 |
+| planos/clorinda-piso-16-plano-1.pdf (+ PNG) | Planta 1er piso, AutoCAD 2020, A4 |
+| planos/clorinda-piso-16-plano-2.pdf (+ PNG) | Planta 2º piso ("PLANTA 2 PISO"), AutoCAD 2020, A4 |
+| analisis/*.jpg | Hojas de contacto (un cuadro cada 3 s) y comparaciones lado a lado |
 
 ## 1. Fechas: no se pueden sacar de los metadatos
 

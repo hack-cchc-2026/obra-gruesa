@@ -172,7 +172,7 @@ Fiscalización: la presentación de la Subsecretaría de Previsión Social (ago 
 3. Pedir el informe final del estudio Mutual-Quantia (Mutual de Seguridad o investigaciones@suseso.cl) y el de Dictuc/ACHS para ver construcción por separado.
 4. Leer el protocolo CChC completo (pedirlo a la comisión de Seguridad y Salud Laboral).
 5. Entrevistar a un prevencionista de obra: qué mide, quién le da la alerta, qué registra y si el jefe de obra le para la faena. Es la única forma de cerrar la sección 2 (jefe de obra) y la 5.
-6. Corrección a la nota E: su enlace del Diario Oficial para el Decreto 40 (`.../2025/12/03/44315/01/2735266.pdf`) corresponde a una resolución del MINVU sobre condensación; el decreto de calor es el de `.../2026/01/16/44350/01/2749490.pdf`.
+6. Corrección a la nota E: su enlace del Diario Oficial para el Decreto 40 (.../2025/12/03/44315/01/2735266.pdf) corresponde a una resolución del MINVU sobre condensación; el decreto de calor es el de .../2026/01/16/44350/01/2749490.pdf.
 
 ## Fuentes
 
