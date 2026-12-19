@@ -77,7 +77,7 @@ que si el equipo lo aprueba se mueve a `src/` sin rehacerlo.
   Se empareja por `(kind, front_id, item_id, constraint_id)`. `confidence` es el mínimo de los dos
   lados.
 - **`plan_update`:** `{ date, items: [{ id, window, seen_state, seen_progress, mark, evidence_change_ids, reported_progress, gap, discrepancy }], constraints: [{ id, status: "liberada", evidence_change_id }], unplanned: [{ change_id, front_id, observed, question }], deviations: [{ item_id, planned, seen }] }`.
-- **`manana`:** `[{ id, item_id, commitment_id|null, date, status: "listo"|"en_riesgo"|"confirmar", reasons: [{ type, text, refs }], ready: [{ text, change_id }], follow: [{ to_id, channel, text }] }]`.
+- **`manana`:** `[{ id, item_id, commitment_id|null, date, status: "listo"|"en_riesgo"|"confirmar"|"depende", blocked_by: <id de otra tarjeta>|null, reasons: [{ type, text, refs }], ready: [{ text, change_id }], follow: [{ to_id, channel, text }] }]`.
 
 ### Reglas de `aplicar` (puras)
 
@@ -119,6 +119,11 @@ las adelantadas de baja confianza (`confidence < 0.6`). Las razones son:
 - `restriccion_pendiente`: una restricción de la partida sigue pendiente.
 - `sin_evidencia`: una dependencia (`depends_on`) tiene la marca sin evidencia o no cumplido.
 - `acceso_bloqueado`: una partida activa mañana con `blocks_access` deja sin paso a las partidas
+  La partida que bloquea lleva la tarjeta del riesgo. Cada partida afectada recibe la misma razón,
+  con `refs: [<la que bloquea>]` y `blocked_by: <id de esa tarjeta>`:
+  - si no tiene otra razón, su estado es `depende`: no es una carta aparte ni cuenta como "sin
+    problema", y la interfaz la muestra dentro de la carta que la bloquea;
+  - si ya está en riesgo por otra razón, la suma (M3).
   activas mañana en frentes con `access_via` igual a su frente.
 - `doble_asignacion`: el responsable tiene mañana otra partida, contando las no cumplidas de hoy
   como arrastre a mañana, en otro frente.

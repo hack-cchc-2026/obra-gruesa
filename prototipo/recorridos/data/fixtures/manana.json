@@ -32,7 +32,8 @@
         "channel": "whatsapp",
         "text": "Luis, mañana entran a la escalera: el frente está despejado y la madera está en el patio (foto). Arriba trabajan pintura, electricidad y aseo. ¿Pueden partir por el tramo de abajo y dejar paso hasta las 10:00?"
       }
-    ]
+    ],
+    "blocked_by": null
   },
   {
     "id": "M2",
@@ -68,7 +69,8 @@
         "channel": "whatsapp",
         "text": "Paula, el tabique de la oficina 7 se cierra mañana a las 8:00 y el protocolo de la canalización sigue sin firmar. ¿Alcanzas a revisarlo hoy?"
       }
-    ]
+    ],
+    "blocked_by": null
   },
   {
     "id": "M3",
@@ -82,6 +84,13 @@
         "text": "Sofía tiene mañana el aseo del dormitorio 2 y el acceso del 1er piso, que quedó pendiente hoy (P14)",
         "refs": [
           "P14"
+        ]
+      },
+      {
+        "type": "acceso_bloqueado",
+        "text": "Sube por la escalera, que mañana se reviste (P02)",
+        "refs": [
+          "P02"
         ]
       }
     ],
@@ -97,7 +106,8 @@
         "channel": "whatsapp",
         "text": "Sofía, mañana tienes el aseo del dormitorio 2 y quedó pendiente la limpieza del acceso. ¿Con 2 personas alcanzan las dos, o movemos el acceso al miércoles?"
       }
-    ]
+    ],
+    "blocked_by": "M1"
   },
   {
     "id": "M4",
@@ -121,26 +131,45 @@
         "channel": "whatsapp",
         "text": "Sofía, en el recorrido la pasarela se ve sin protección. ¿La retiraron? Mándame una foto desde la escalera para cerrarla."
       }
-    ]
+    ],
+    "blocked_by": null
   },
   {
     "id": "M5",
     "item_id": "P03",
     "commitment_id": "K03",
     "date": "2026-12-22",
-    "status": "listo",
-    "reasons": [],
+    "status": "depende",
+    "reasons": [
+      {
+        "type": "acceso_bloqueado",
+        "text": "Sube por la escalera, que mañana se reviste (P02)",
+        "refs": [
+          "P02"
+        ]
+      }
+    ],
     "ready": [],
-    "follow": []
+    "follow": [],
+    "blocked_by": "M1"
   },
   {
     "id": "M6",
     "item_id": "P04",
     "commitment_id": "K04",
     "date": "2026-12-22",
-    "status": "listo",
-    "reasons": [],
+    "status": "depende",
+    "reasons": [
+      {
+        "type": "acceso_bloqueado",
+        "text": "Sube por la escalera, que mañana se reviste (P02)",
+        "refs": [
+          "P02"
+        ]
+      }
+    ],
     "ready": [],
-    "follow": []
+    "follow": [],
+    "blocked_by": "M1"
   }
 ]
