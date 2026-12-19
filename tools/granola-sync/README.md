@@ -98,7 +98,11 @@ Para clasificar una reunión que ya está en el repo (por ejemplo, una grabada e
 - Las claves viven en el llavero; el script no las imprime. Al terminar la hack, revoca la API key
   en Granola, borra el webhook en Discord y resetea el token del bot.
 - Una nota se publica una vez. Cada paso (clasificación, PR, mensajes) se guarda apenas ocurre: si
-  una pasada falla, la siguiente sigue desde ahí sin clasificar ni publicar dos veces. Tras 5 fallos
-  la nota se salta y queda en el log. El estado vive en
+  una pasada falla, la siguiente sigue desde ahí sin clasificar ni publicar dos veces. Los reintentos
+  esperan cada vez más (10 min, 20, 40… hasta cada 6 h); si una nota sigue fallando 48 h después del
+  primer fallo y con al menos 6 intentos reales (un Mac dormido no cuenta), o Granola confirma que
+  salió de la carpeta a medias, se abandona y sus decisiones sin mensaje quedan como
+  "sin publicar" en el rumbo. El estado vive en
   `~/Library/Application Support/obra-gruesa-granola/state.json`; un lock evita dos pasadas a la vez
-  (por ejemplo, `--import` mientras corre launchd).
+  (por ejemplo, `--import` mientras corre launchd) que la pasada toca antes de cada paso largo; otra pasada solo lo toma si su proceso murió o si
+  lleva 45 min sin tocarse, y cada pasada borra al salir solo su propio lock.
