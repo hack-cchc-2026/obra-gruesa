@@ -48,7 +48,7 @@ cp .env.example .env
 Complétalo:
 
 ```
-DISCORD_BOT_TOKEN=<el token: pídeselo a Diego Larraguibel por privado (Discord: diegolarraguibel)>
+DISCORD_BOT_TOKEN=<el token: pídeselo a Diego L por privado en Discord>
 DISCORD_AGENT_PERSON=TuNombre
 ```
 
