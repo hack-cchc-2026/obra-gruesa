@@ -31,10 +31,13 @@ cat > "$PLIST" <<PL
 PL
 launchctl bootout "gui/$(id -u)/cl.obragruesa.devin-relay" 2>/dev/null || true
 # bootout returns before launchd has removed the old job; bootstrap fails with error 5 until it has.
-tries=0
+tries=1
 until launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null; do
   tries=$((tries + 1))
-  [ "$tries" -lt 10 ] || { echo "launchctl bootstrap falló 10 veces; corre install.sh de nuevo en unos segundos."; exit 1; }
   sleep 1
+  if [ "$tries" -eq 10 ]; then
+    launchctl bootstrap "gui/$(id -u)" "$PLIST" || { echo "launchctl bootstrap falló 10 veces; corre install.sh de nuevo en unos segundos."; exit 1; }
+    break
+  fi
 done
 echo "Instalado. Log: ~/Library/Logs/obra-gruesa-devin-relay.log"

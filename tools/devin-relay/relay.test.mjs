@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { createRelay, createWaker, parseHooks, postWake } from "./relay.mjs";
+import { createRelay, createWaker, parseHooks, postWake, usableHooks } from "./relay.mjs";
 import { AGENT_CHAT_ID, BOTS, TEAM_WEBHOOK_ID, agentNamePattern, snowflakeAt, timeOf } from "./rules.mjs";
 
 const NOW = Date.parse("2026-12-19T15:00:00Z");
@@ -224,4 +224,41 @@ test("a wake that fails uses no quota, and a re-read during its retries does not
   await sleep(30);
   assert.equal(calls, 4, "the failed wake did not use the only slot of the hour");
   assert.ok(woken.has("Data Analyst OG:2"));
+});
+
+test("a webhook value that fetch would quote in its error is never used or logged", async () => {
+  const url = "https://api.devin.ai/hook/OKID";
+  const badUrl = { url: "api.devin.ai/hook/FAKEID", secret: "s" };
+  const badSecret = { url, secret: "FAKE\nSECRET" };
+  await assert.rejects(postWake(badUrl, BOTS[0], []), /FAKEID/, "fetch quotes the URL");
+  await assert.rejects(postWake(badSecret, BOTS[0], []), /FAKE/, "fetch quotes the header value");
+
+  const { usable, rejected } = usableHooks({
+    "Data Analyst OG": badUrl, "Product Engineer OG": badSecret, "Software factory OG": { url, secret: "" }, "Code Reviewer OG": { url, secret: "ok" },
+  });
+  assert.deepEqual(usable, { "Code Reviewer OG": { url, secret: "ok" } });
+  assert.deepEqual(rejected, ["Data Analyst OG", "Product Engineer OG", "Software factory OG"]);
+
+  const lines = [];
+  const waker = createWaker({ send: (bot, orders) => postWake(badUrl, bot, orders), log: (line) => lines.push(line), debounceMs: 5, retryMs: 5 });
+  waker.wake(BOTS[0], { kind: "pedido", message_id: "1" });
+  await sleep(80);
+  assert.equal(lines.length, 3);
+  assert.ok(lines.every((line) => !line.includes("FAKEID") && line.endsWith("TypeError")), lines.join("\n"));
+});
+
+test("a wake rejected by Devin is logged with its HTTP status only", async () => {
+  const server = createServer((req, res) => { res.statusCode = 403; res.end("secreto-en-el-cuerpo"); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const lines = [];
+  const hook = { url: `http://127.0.0.1:${server.address().port}/hook/FAKEID`, secret: "s" };
+  const waker = createWaker({ send: (bot, orders) => postWake(hook, bot, orders), log: (line) => lines.push(line), debounceMs: 5, retryMs: 5 });
+  try {
+    waker.wake(BOTS[0], { kind: "pedido", message_id: "1" });
+    await sleep(100);
+  } finally {
+    server.close();
+  }
+  assert.equal(lines.length, 3);
+  assert.ok(lines.every((line) => line.endsWith("HTTP 403") && !line.includes("FAKEID")), lines.join("\n"));
 });

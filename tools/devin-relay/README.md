@@ -91,6 +91,11 @@ Tests: `node --test tools/devin-relay/relay.test.mjs`.
   webhook en Devin y resetea el token del bot.
 - El aviso a Devin lleva solo el bot, el tipo de orden y los IDs del canal y del mensaje. Nunca el
   texto del mensaje.
-- Si Discord rechaza el token o los intents, o el JSON de los webhooks está mal formado, el relay se
-  detiene y launchd no lo reinicia. El log no cita el valor del llavero. Arréglalo y corre
-  `install.sh` de nuevo. Si se cae por otra razón, launchd lo levanta a los 30 s.
+- Si Discord rechaza el token o los intents, o `equipo.json` o el JSON de los webhooks está mal
+  formado, el relay se detiene y launchd no lo reinicia. El log no cita el valor del llavero.
+  Arréglalo y corre `install.sh` de nuevo.
+- Un webhook con una URL inválida o un secreto vacío o con saltos de línea queda fuera: el log
+  nombra solo al bot. Un aviso que falla se anota con su tipo de error o su status HTTP, nunca con el
+  texto del error, porque `fetch` cita la URL o el header que no pudo usar.
+- Si el llavero está bloqueado (recién iniciada la sesión), el relay sale con error y launchd lo
+  reintenta a los 30 s. Si se cae por otra razón, launchd lo levanta a los 30 s.

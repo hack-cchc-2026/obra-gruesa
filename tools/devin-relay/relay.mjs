@@ -111,6 +111,7 @@ export function createRelay({ team, wake, now = Date.now }) {
 // that reached Devin counts toward the cap.
 export function createWaker({
   send, now = Date.now, woken = new Map(), save = () => {}, debounceMs = DEBOUNCE_MS, maxPerHour = MAX_WAKES_PER_HOUR, retryMs = 5000,
+  log: say = log,
 }) {
   const pending = new Map();
   const history = new Map();
@@ -121,7 +122,7 @@ export function createWaker({
       try {
         return (await send(bot, orders)) !== false;
       } catch (error) {
-        log(`${bot.name}: falló el aviso a Devin (intento ${attempt} de 3): ${error.message}`);
+        say(`${bot.name}: falló el aviso a Devin (intento ${attempt} de 3): ${failureKind(error)}`);
         if (attempt === 3) return false;
         await sleep(attempt * retryMs);
       }
@@ -135,7 +136,7 @@ export function createWaker({
     history.set(name, recent);
     if (recent.length >= maxPerHour) {
       const ids = [...orders.values()].map((o) => o.message_id).join(", ");
-      log(`Tope: ${name} ya se despertó ${maxPerHour} veces en la última hora. Queda para la revisión de respaldo: ${ids}`);
+      say(`Tope: ${name} ya se despertó ${maxPerHour} veces en la última hora. Queda para la revisión de respaldo: ${ids}`);
       return;
     }
     for (const key of orders.keys()) inFlight.add(key);
@@ -154,13 +155,17 @@ export function createWaker({
     if (woken.has(key) || inFlight.has(key)) return;
     if (!pending.has(bot.name)) {
       pending.set(bot.name, { bot, orders: new Map() });
-      setTimeout(() => flush(bot.name).catch((error) => log(`${bot.name}: ${error.message}`)), debounceMs);
+      setTimeout(() => flush(bot.name).catch((error) => say(`${bot.name}: error inesperado (${failureKind(error)})`)), debounceMs);
     }
     pending.get(bot.name).orders.set(key, order);
   }
 
   return { wake };
 }
+
+// Errors from fetch quote the URL or header value they could not use, so a wake failure is logged by
+// its kind or HTTP status only.
+export const failureKind = (error) => (error?.status ? `HTTP ${error.status}` : error?.name ?? "Error");
 
 // The parse error of a malformed value quotes part of it, so the caller only learns that it failed.
 export function parseHooks(raw) {
@@ -172,6 +177,20 @@ export function parseHooks(raw) {
   }
 }
 
+// Keeps the webhooks fetch can use; for the others it returns only the bot names.
+export function usableHooks(hooks) {
+  const usable = {};
+  const rejected = [];
+  for (const bot of BOTS) {
+    const hook = hooks[bot.name];
+    const ok = typeof hook?.url === "string" && URL.canParse(hook.url)
+      && typeof hook.secret === "string" && hook.secret !== "" && !/[\r\n\0]/.test(hook.secret);
+    if (ok) usable[bot.name] = { url: hook.url, secret: hook.secret };
+    else rejected.push(bot.name);
+  }
+  return { usable, rejected };
+}
+
 export async function postWake(hook, bot, orders) {
   const response = await fetch(hook.url, {
     method: "POST",
@@ -179,15 +198,26 @@ export async function postWake(hook, bot, orders) {
     body: JSON.stringify({ source: "obra-gruesa-devin-relay", bot: bot.name, orders }),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!response.ok) throw new Error(`Devin respondió ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(`Devin respondió ${response.status}`), { status: response.status });
 }
+
+const ITEM_NOT_FOUND = 44; // exit status of `security` when the Keychain has no such item
 
 function secret(service, envName) {
   if (process.env[envName]) return process.env[envName];
   try {
     return execFileSync("security", ["find-generic-password", "-s", service, "-w"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch (error) {
+    if (error.status === ITEM_NOT_FOUND) return undefined;
+    throw new Error(`No pude leer "${service}" del llavero (security salió con ${error.status ?? error.code}); puede estar bloqueado.`);
+  }
+}
+
+function readJson(file) {
+  try {
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
   } catch {
-    return undefined;
+    return null;
   }
 }
 
@@ -250,7 +280,8 @@ function connectGateway(token, url, onDispatch) {
 }
 
 function loadTeam(file) {
-  const data = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const data = readJson(file);
+  if (!data) return null;
   const ids = new Set(Array.isArray(data.discord_ids) ? data.discord_ids.map(String) : []);
   const names = Array.isArray(data.nombres) ? data.nombres.map(String).filter(Boolean) : [];
   return { ids, names, pattern: agentNamePattern(names) };
@@ -265,28 +296,41 @@ async function main() {
 
   const lock = createServer((socket) => socket.destroy());
   await new Promise((resolve, reject) => lock.once("error", reject).listen(LOCK_PORT, "127.0.0.1", resolve))
-    .catch(() => {
+    .catch((error) => {
+      if (error.code !== "EADDRINUSE") { log(`No pude abrir el puerto local ${LOCK_PORT} (${error.code}).`); process.exit(1); }
       log(`No arranco: ya hay un relay corriendo en este Mac (puerto ${LOCK_PORT} ocupado). Para probar con --dry-run, detén antes el instalado (README).`);
       process.exit(0);
     });
 
-  const token = secret("obra-gruesa-discord-bot", "DISCORD_BOT_TOKEN") ?? savedToken();
+  // A locked Keychain (right after login) exits 1, so launchd tries again in 30 s.
+  let token, raw;
+  try {
+    token = secret("obra-gruesa-discord-bot", "DISCORD_BOT_TOKEN") ?? savedToken();
+    if (!dryRun) raw = secret("obra-gruesa-devin-webhooks", "DEVIN_RELAY_WEBHOOKS");
+  } catch (error) {
+    log(error.message);
+    process.exit(1);
+  }
   if (!token) { log("Falta el token del bot de Discord (llavero obra-gruesa-discord-bot o DISCORD_BOT_TOKEN)."); process.exit(0); }
 
   const team = loadTeam(teamFile);
+  if (!team) { log(`${teamFile} no es un JSON válido; corrígelo (README).`); process.exit(0); }
   if (!team.ids.size) log(`Aviso: ${teamFile} no tiene discord_ids; ningún humano puede despertar a un bot.`);
   if (!team.names.length) log(`Aviso: ${teamFile} no tiene nombres; ningún agente puede despertar a un bot.`);
 
   let hooks = {};
   if (!dryRun) {
-    const raw = secret("obra-gruesa-devin-webhooks", "DEVIN_RELAY_WEBHOOKS");
     if (!raw) { log("Faltan los webhooks de Devin (llavero obra-gruesa-devin-webhooks); ver README."); process.exit(0); }
-    hooks = parseHooks(raw);
-    if (!hooks) { log("Los webhooks de Devin del llavero no son un JSON válido; corrígelos (README)."); process.exit(0); }
-    for (const bot of BOTS) if (!hooks[bot.name]?.url || !hooks[bot.name]?.secret) log(`Aviso: ${bot.name} no tiene webhook; el relay no lo despierta.`);
+    const parsed = parseHooks(raw);
+    if (!parsed) { log("Los webhooks de Devin del llavero no son un JSON válido; corrígelos (README)."); process.exit(0); }
+    const { usable, rejected } = usableHooks(parsed);
+    hooks = usable;
+    for (const name of rejected) log(`Aviso: ${name} no tiene un webhook válido (URL y secreto); el relay no lo despierta.`);
   }
 
-  const woken = new Map(Object.entries(existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")).woken ?? {} : {}));
+  const state = readJson(statePath);
+  if (!state) log("state.json no es un JSON válido; parto sin el registro de avisos.");
+  const woken = new Map(Object.entries(state?.woken ?? {}));
   const save = (map) => {
     for (const [key, at] of map) if (at < Date.now() - HORIZON_MS - 3600_000) map.delete(key);
     writeFileSync(`${statePath}.next`, JSON.stringify({ woken: Object.fromEntries(map) }), { mode: 0o600 });
@@ -295,7 +339,7 @@ async function main() {
   const send = async (bot, orders) => {
     const what = orders.map((o) => `${o.kind} ${o.channel_id}/${o.message_id}`).join(", ");
     if (dryRun) return log(`[dry-run] despertaría a ${bot.name}: ${what}`);
-    if (!hooks[bot.name]?.url || !hooks[bot.name]?.secret) {
+    if (!hooks[bot.name]) {
       log(`${bot.name} sin webhook; queda para la revisión de respaldo: ${what}`);
       return false;
     }
@@ -317,7 +361,17 @@ async function main() {
       setTimeout(seed, 60_000);
     }
   };
-  const { url } = await discord("/gateway/bot", { token });
+  let url;
+  try {
+    ({ url } = await discord("/gateway/bot", { token }));
+  } catch (error) {
+    if (error.message.startsWith("Discord rejected the token")) {
+      log("Discord rechazó el token del bot; arréglalo y corre install.sh de nuevo (README).");
+      process.exit(0);
+    }
+    log(`No pude pedir el Gateway a Discord (${failureKind(error)}); launchd reintenta en 30 s.`);
+    process.exit(1);
+  }
   connectGateway(token, url, (type, d) => {
     if (type === "READY") {
       botUserId = d.user.id;
