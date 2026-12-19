@@ -385,11 +385,12 @@ function moverOverlay() {
     const [ax, ay] = aPantalla(f.cx, Math.max(f.alto, 0.05), f.cz);
     const w = f.lab.offsetWidth, h = f.lab.offsetHeight, g = 10;
     const opciones = [[0, 0], [0, h / 2 + g + h / 2], [0, -(h + g)], [w / 2 + g + 20, 0], [-(w / 2 + g + 20), 0], [0, 2 * (h + g)], [0, -2 * (h + g)]];
-    let elegido = opciones[0];
-    for (const [dx, dy] of opciones) {
+    // First free spot; if none is free, the one that covers the least.
+    const tapa = ([dx, dy]) => {
       const l = ax + dx - w / 2, t = ay + dy - h / 2;
-      if (!puestos.some((q) => l < q.r + 2 && l + w > q.l - 2 && t < q.b + 2 && t + h > q.t - 2)) { elegido = [dx, dy]; break; }
-    }
+      return puestos.reduce((acc, q) => acc + Math.max(0, Math.min(l + w, q.r + 2) - Math.max(l, q.l - 2)) * Math.max(0, Math.min(t + h, q.b + 2) - Math.max(t, q.t - 2)), 0);
+    };
+    let elegido = opciones.find((o) => tapa(o) === 0) || opciones.reduce((a, o) => (tapa(o) < tapa(a) ? o : a));
     const [dx, dy] = elegido;
     const l = ax + dx - w / 2, t = ay + dy - h / 2;
     puestos.push({ l, r: l + w, t, b: t + h });
