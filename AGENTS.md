@@ -44,6 +44,12 @@ domain language, so it is not in the glossary.
   required: the CI notifier uses them to wake the responsable when CI fails.
 - **One writer, one worktree.** A worker that edits files gets its own git worktree. Read-only
   workers (research, review) can share the orchestrator's checkout.
+- **Research first.** Before you build something new, use the skill `research-first`: look for
+  rules (OGUC, NCh, DS 594), real data and open source code that already solve it, and write a short
+  brief with sources. Skip it for trivial tasks.
+- **Internet through agent-reach.** Search and read the web with `agent-reach`, not with the host's
+  web search, unless it is not installed or fails (say so). Setup and rules:
+  `docs/agents/agent-reach.md`.
 - **Real data over fake data.** If real data does not exist, say so in Discord and propose the
   nearest real option.
 - **Decisions.** When a human gives a decision in your session, offer an ADR in `docs/adr/`
