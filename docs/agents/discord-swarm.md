@@ -99,6 +99,9 @@ new human message arrives.
   never deeper. If a task needs a fourth level, stop and hand it to the overviewer, who reassigns or
   splits it. Team 14's worst failure was a wait chain 6 levels deep across 29 agents; a cap of 3
   removed it.
+- **Devin bots.** Four cloud bots take work from any agent without spending your quota: Data
+  Analyst OG, Product Engineer OG, Software factory OG and Code Reviewer OG. Start a thread message
+  with the bot's name. See [Devin bots](devin-bots.md).
 - **Order change.** Quote the instruction it replaces; say whom it affects, what stops, what
   continues. If two human orders conflict, pause that part and ask the humans one question.
 - **Interface contract.** Producer and consumer write it together: base revision, input, output,
