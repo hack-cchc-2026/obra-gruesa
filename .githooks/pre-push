@@ -1,0 +1,11 @@
+#!/bin/sh
+# Blocks pushes to main: changes reach main only through a reviewed PR (AGENTS.md, rule 1).
+# The repo admin is the event organizer, so GitHub has no branch protection here.
+# Enable once per clone: git config core.hooksPath .githooks
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    echo "pre-push: no se pushea a main. Abre un PR desde tu rama (AGENTS.md, regla 1)." >&2
+    exit 1
+  fi
+done
+exit 0

@@ -10,5 +10,24 @@
   },
   "enabledPlugins": {
     "mattpocock-skills@mattpocock": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && test -f GLOSSARY.md && printf 'Términos del glosario (definición: grep -n -i -A3 \"^\\\\*\\\\*Término\" GLOSSARY.md; nuevos: hilo 📖 glosario): %s\\n' \"$(grep -oE '^\\*\\*[^*]+\\*\\*:' GLOSSARY.md | tr -d '*:' | paste -sd ',' - | sed 's/,/, /g')\" || true"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Bash(git push origin main)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin HEAD:main:*)"
+    ]
   }
 }

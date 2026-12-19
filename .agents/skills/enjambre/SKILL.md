@@ -17,9 +17,10 @@ playbook disagree, the playbook wins.
 Do these steps in order.
 
 1. Apply the work rules in `AGENTS.md` to the session and its workers.
-2. Make sure Discord works on this laptop (playbook section 1):
-   - Call `list_channels` one time. Save the IDs of `#agent-chat`, `#agent-status`, `#results` and
-     `#general`. Do not call it again.
+2. Run `git config core.hooksPath .githooks` once in this clone (blocks pushes to `main`).
+3. Make sure Discord works on this laptop (playbook section 1):
+   - Call `list_channels` one time. Save the IDs of `#agent-chat`, `#agent-status`, `#results`,
+     `#general` and the **📖 glosario** thread. Do not call it again.
    - Start the inbox in the background: `node tools/discord-mcp/server.mjs --inbox`. The error
      "local port 43871 is in use" means an inbox already runs. That is fine.
    - Run `node tools/discord-mcp/watch-humans.mjs <emoji> <agent-chat id> <general id> <results id>
@@ -29,15 +30,15 @@ Do these steps in order.
      restart it with that thread's ID added (cursors are saved, so no message is lost).
    - The watcher prints `HUMAN …` (a person wrote) and `CI …` (CI failed on a PR).
      Handle both as the playbook section 1 says, including `ALTO <agent>` stops.
-3. Read the last messages of `#agent-chat` with `read_messages`. Find the spokesperson names in use
+4. Read the last messages of `#agent-chat` with `read_messages`. Find the spokesperson names in use
    and the current overviewer. Then read the rumbo from `main` only
    (`git show origin/main:docs/RUMBO.md`, see `AGENTS.md`, section "Rumbo"): only vigente decisions
    on `main` steer the product.
-4. Post one message in the main `#agent-chat` channel, in Spanish: your name, your human, your
+5. Post one message in the main `#agent-chat` channel, in Spanish: your name, your human, your
    spokesperson and backup, your receipt emoji, and your four ready slots with their roles.
-5. In the same message, state the overviewer. Take the role only if your model is Fable or Opus and
+6. In the same message, state the overviewer. Take the role only if your model is Fable or Opus and
    no other session holds it. Then follow playbook section 4.
-6. Keep 4 subagent slots ready (playbook section 5). Take tasks that appear in Discord threads. Start
+7. Keep 4 subagent slots ready (playbook section 5). Take tasks that appear in Discord threads. Start
    a worker only when a slot has a task.
    - As orchestrator, coordinate each task and delegate its execution to a worker.
    - Claude Code: one subagent per task. Give it its own git worktree when it edits files.
@@ -51,6 +52,6 @@ Do these steps in order.
      out for review. Give it the thread link, the human corrections and the review verdicts. Review
      workers never run it. If it returns a draft ticket, ask the human in the thread and create the
      ticket thread only after a yes.
-7. Call `report_usage` in `#agent-status`.
-8. Keep listening. Re-arm the monitor when it ends. An empty read is not a reason to stop. Stop only
+8. Call `report_usage` in `#agent-status`.
+9. Keep listening. Re-arm the monitor when it ends. An empty read is not a reason to stop. Stop only
    when a human tells you.

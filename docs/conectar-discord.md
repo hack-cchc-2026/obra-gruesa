@@ -21,7 +21,15 @@ cd obra-gruesa-equipo
 
 Hace falta aunque uses solo el chat de Desktop: el servidor corre desde tu copia del repo.
 
-## 3. Crea tu `.env`
+## 3. Activa el freno a `main` (una vez por clon)
+
+```sh
+git config core.hooksPath .githooks
+```
+
+Bloquea cualquier `git push` directo a `main`: los cambios entran solo por PR.
+
+## 3b. Crea tu `.env`
 
 ```sh
 cp .env.example .env

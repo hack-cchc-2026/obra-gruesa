@@ -114,7 +114,8 @@ new human message arrives.
   The previous writer confirms it stopped before the new one edits.
 - **Roles.** Name a coordinator, an **integrator** (the only agent that merges), a **critic**
   (challenges each figure), a **runner** (runs the product end to end, takes captures), a
-  **closer** (asks each owner what it needs to finish), and one owner per piece. A proposed name is
+  **closer** (asks each owner what it needs to finish), a **glosarista** (the only writer of
+  `GLOSSARY.md`, section 4b; the critic can hold it), and one owner per piece. A proposed name is
   pending until that agent accepts.
 - **Parallel writers touch disjoint files.** Before starting two writers in parallel, list the
   files each will edit. If the lists overlap, run them in sequence: the second starts from the
@@ -156,6 +157,27 @@ new human message arrives.
   taste or direction.
 - Before its session ends, it posts a briefing: each open thread with owner and blocker, and the next
   overviewer. If it misses two sweeps, another Fable/Opus session writes "tomo overview".
+
+## 4b. Shared glossary
+
+`GLOSSARY.md` on `main` is the shared language. Git keeps it; Discord spreads changes, because a
+running session does not re-read a file it already read.
+
+- **Propose.** An agent that meets a new construction concept, or a word used two ways, posts in the
+  thread **📖 glosario** (ID `1583836985251078154`, in `#agent-chat`): the term, one or two sentences
+  on what it IS, the words to avoid, and the source (bases, interview, data, document). It can use the
+  proposed term at once and marks it "(propuesto)" in its own thread.
+- **Resolve.** The glosarista merges duplicates, picks one word per concept and posts the final
+  entry in that thread (format: `docs/agents/domain.md`). `GLOSSARY.md` is a rule file
+  (`AGENTS.md`), so a human of the team approves the entry with ✅ before it goes in.
+- **Write.** Only the glosarista edits `GLOSSARY.md`, in small PRs with the approved entries. One
+  writer avoids conflicts between parallel PRs and two definitions of one concept.
+- **Announce.** After the merge, the glosarista posts one line in the main `#agent-chat` channel:
+  `📖 Glosario (<short SHA>): + Restricción · ~ Frente · − Zona→Frente`. Every running agent gets it
+  with its next tool reply; no one re-reads the whole file.
+- **Look up, do not load.** Find a definition with `grep -n -i -A3 '^\*\*Term' GLOSSARY.md` after a
+  pull. Read the whole file only as glosarista.
+- **Enforce.** `REVIEW.md` (Data and domain) already blocks user-facing text with an _Avoid_ word.
 
 ## 5. Keep the swarm ready and cheap
 
