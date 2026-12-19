@@ -1,6 +1,6 @@
 ---
 name: lessons-learned
-description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review or mark its draft pull request as ready, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session, under the same limits. The overviewer and the Devin bots also use it outside a review, on their own branch `agente/<persona>/lecciones-enjambre`, for what they saw in the swarm. Never commit a card once the head SHA is posted for review, until a `Fix first` round; after a `Ship` or `Hold`, or while a verdict is pending, report the card text instead. Do not use in review sessions, on `main`, on a draft pull request that is still in progress, in the middle of a task, after a session that only explored or researched without changing files, or on a pull request opened by `lessons-to-config`.
+description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review or mark its draft pull request as ready, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session, under the same limits. The overviewer and the Devin bots also use it outside a review, each on its own branch `agente/<persona>/lecciones-<author>`, for what they saw in the swarm. Never commit a card once the head SHA is posted for review, until a `Fix first` round; after a `Ship` or `Hold`, or while a verdict is pending, report the card text instead. Do not use in review sessions, on `main`, on a draft pull request that is still in progress, in the middle of a task, after a session that only explored or researched without changing files, or on a pull request opened by `lessons-to-config`.
 ---
 
 # Lessons learned
@@ -29,8 +29,11 @@ threads or other sessions.
 
 The overviewer and the Devin bots see errors no task branch owns: a human waiting in a thread, a
 handoff that lost work, a PR that waited for review, a chain deeper than 3. They write those cards
-on a branch of their own, `agente/<persona>/lecciones-enjambre` (the Devin bots use
-`agente/daniel/lecciones-enjambre`), in their own worktree, from `origin/main`:
+on a branch of their own, one per author so two of them never push to the same branch:
+`agente/<persona>/lecciones-overview` for the overviewer, and `agente/daniel/lecciones-<bot>` for
+each Devin bot (`lecciones-data-analyst`, `lecciones-product-engineer`,
+`lecciones-software-factory`, `lecciones-code-reviewer`). Each works in its own worktree, from
+`origin/main`:
 
 - The branch carries only files in `docs/lessons/`: cards, `Ocurrencias` lines and `Atajadas`
   lines. Nothing else.

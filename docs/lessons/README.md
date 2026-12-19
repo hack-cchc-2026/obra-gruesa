@@ -18,7 +18,8 @@ las cargan como contexto.
   las `Ocurrencias` de esa tarjeta.
 - El overviewer y los bots de Devin también escriben tarjetas, sobre errores del enjambre que no
   son de una tarea (una persona esperando en un hilo, un traspaso que perdió trabajo). Las
-  escriben en su propia rama `agente/<persona>/lecciones-enjambre`, que solo toca `docs/lessons/` y
+  escriben en una rama propia de cada autor, como `agente/<persona>/lecciones-overview` o
+  `agente/daniel/lecciones-data-analyst`, que solo toca `docs/lessons/` y
   entra a `main` con PR y revisión como cualquier otra.
 - Un bug no es una lección. Si el código o la herramienta está mal, `lessons-learned` redacta un
   ticket; el orquestador lo pregunta en el hilo y crea el hilo del ticket solo si una persona acepta.
@@ -51,7 +52,8 @@ el hilo `Lecciones` de `#agent-chat`: un resumen con el plan como archivo y desp
 decisión, hasta diez, de la más a la menos importante. No cambia nada. Para aprobar una decisión,
 alguien del equipo le pone ✅. Cuando termina de revisar, pone ✅ en el resumen. Solo cuenta el ✅
 de una cuenta cuyo `author.id` está en `OG_EQUIPO_DISCORD_IDS` o en `equipo.json`; el de un bot o un
-agente no. Lo que queda sin ✅ espera y vuelve en el próximo plan. Las tarjetas obsoletas van juntas
+agente no. Una decisión cuyo mensaje se editó no se aplica, aunque tenga ✅: Discord no dice cuándo
+se puso el ✅. Si una decisión cambia, el agente la publica de nuevo. Lo que queda sin ✅ espera y vuelve en el próximo plan. Las tarjetas obsoletas van juntas
 en un mensaje `E`: su ✅ las borra todas, salvo las que alguien conserve respondiendo "mantén E<n>".
 El ✅ del resumen solo cierra la revisión, no aprueba nada. Si una tarjeta recibió una ocurrencia
 nueva mientras se revisaba el plan, no se borra y vuelve en el próximo.
@@ -72,7 +74,8 @@ Cada regla promovida lleva un id `R<n>` y una entrada en [registro.md](registro.
 salió, el check, la fecha y cuántas veces atajó algo. `lessons-learned` suma una línea cuando el
 check de una regla falla en un cambio y el agente arregla su código, o cuando un veredicto la cita.
 Cada plan revisa el registro y propone retirar, con un mensaje `R<n>` que también se aprueba con ✅,
-las reglas que llevan más de un día sin atajar nada. Las críticas no se proponen para retirar.
+las reglas que llevan más de un día sin atajar nada (el plazo de la hackathon). Las críticas no se
+proponen para retirar; si una regla crítica desapareció, el plan propone restaurarla.
 
 `tools/check-rule-paths` falla en CI si `AGENTS.md`, `docs/` o el registro citan una ruta que ya no
 existe, así una regla no queda apuntando a un archivo que se movió.

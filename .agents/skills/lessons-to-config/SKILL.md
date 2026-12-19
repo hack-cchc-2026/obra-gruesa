@@ -32,8 +32,10 @@ Cards are every `docs/lessons/YYYY-MM-DD-*.md` on `origin/main`, or the subset t
 `README.md` and `registro.md` are not cards. Run `git fetch origin main`, list the cards with
 `git ls-tree --name-only origin/main docs/lessons/` and read them with `git show origin/main:<path>`.
 Cards in open PRs do not count yet. Read `docs/lessons/registro.md` too, for step 2b. Note the full
-SHA of `origin/main` you read: it is the plan's base. With no cards and no rule to retire, reply "Sin
-tarjetas para procesar" with that base SHA (step 5 says where) and stop.
+SHA of `origin/main` you read: it is the plan's base. With no cards and no rule in the registro,
+post `Sin lecciones para proponer · base <full SHA>` in the thread `Lecciones` (step 5) and stop.
+Use exactly that line: the trigger of step 5b recognizes only it and `Plan de lecciones`, and any
+other reply would make it run again on every sweep.
 
 ## 2. Read and group
 
@@ -55,12 +57,16 @@ in the decision, and prefer a check over rewording the rule.
 
 For each rule `R<n>` in `docs/lessons/registro.md`:
 
-- **Obsolete.** Its rule text or its check no longer exists where the entry says
-  (`git grep -n "R<n>" origin/main`). Propose retiring the entry.
+- **Obsolete.** Its rule text or its check no longer exists. Search for the rule's id outside the
+  registro, with the parentheses so `R1` does not match `R10`:
+  `git grep -nF "(R<n>)" origin/main -- . ':!docs/lessons/registro.md'`. No match, or a check path
+  in the entry that `git ls-tree origin/main` does not list, means it is gone. Propose retiring the
+  entry, unless its gravedad is 10: a critical rule that disappeared goes under "Críticas" with a
+  proposal to restore it, never to retirement.
 - **Never caught anything.** Its `Atajadas` section has no line and it was promoted more than 24
-  hours before this run. Propose retiring the rule, its check when nothing else uses it, and the
-  entry. Exception: never propose retiring a rule whose gravedad is 10; list it under "Críticas
-  sin atajadas" so the human sees it.
+  hours before this run (the term for the hackathon). Propose retiring the rule, its check when
+  nothing else uses it, and the entry. Exception: never propose retiring a rule whose gravedad is
+  10; list it under "Críticas" so the human sees it.
 - Otherwise it stays, and the plan shows its count.
 
 Each proposed retirement is one decision, with id `R<n>`, outside the top ten of step 4.
@@ -162,7 +168,8 @@ Then these points:
 
 After the sections, add: **Para eliminar** (cards to delete with ids E1, E2…, path and reason),
 **Para retirar** (the `R<n>` decisions of step 2b, with the reason and the promotion date),
-**Críticas sin atajadas**, and **En espera** (how many cards wait, and the five with the highest
+**Críticas** (gravedad 10 rules with no catch, and the ones that disappeared, with the proposal to
+restore them), and **En espera** (how many cards wait, and the five with the highest
 puntaje).
 
 Post it in the thread `Lecciones` in `#agent-chat` (search for it; create it only if it does not
@@ -186,7 +193,10 @@ Only a human teammate's ✅ counts, never an agent's or a bot's. Check it with
 `node .agents/skills/lessons-to-config/aprobaciones.mjs <thread_id> <message_id>...`: it reads the
 reactions with the bot token and counts only accounts whose `author.id` is in
 `OG_EQUIPO_DISCORD_IDS` or in the `discord_ids` of `equipo.json` (`tools/granola-sync/README.md`).
-It exits 2 on a laptop that has neither list: then ask Daniel in the thread to confirm the authors
+It also marks a decision `editada` and never approves it when its message was edited: Discord does
+not say when a ✅ was added, so an edit could postdate it. Never edit a decision message; to change
+a decision, post it again and say which one it replaces. It exits 2 on a laptop that has neither
+list: then ask Daniel in the thread to confirm the authors
 and apply nothing until he does. Check a "mantén E<n>" reply the same way, on the raw message
 (`GET /channels/<thread>/messages/<id>` through `tools/discord-mcp/rest.mjs`): no `webhook_id`, and
 an `author.id` in the list.
@@ -221,8 +231,8 @@ Until then, the overviewer is the trigger.
 
 When a teammate puts ✅ on the summary, download the plan from the thread and run
 `aprobaciones.mjs` on the IDs of the summary and of every decision message of that plan. Mark each
-decision as "Aplicar" (✅ from a teammate) or "Sin revisar" (no ✅: it waits and comes back in the
-next plan). Mark the E cards "Eliminar" only when the E message has a teammate's ✅, minus the ones
+decision as "Aplicar" (✅ from a teammate), "Editada" (`editada: true`: not applied; it comes back
+in the next plan) or "Sin revisar" (no ✅: it waits and comes back in the next plan). Mark the E cards "Eliminar" only when the E message has a teammate's ✅, minus the ones
 a teammate kept with "mantén E<n>"; without that ✅ they are "Sin revisar". The closing ✅ on the
 summary approves nothing by itself. Then, in your own worktree,
 create `agente/<persona>/lecciones-YYYY-MM-DD` from `origin/main`:

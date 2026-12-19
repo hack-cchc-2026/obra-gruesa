@@ -160,8 +160,8 @@ new human message arrives.
   A teammate approves each one with ✅ and closes the plan with ✅ on its summary; then the overviewer
   hands step 6 (apply) to a worker. It never posts a second plan while one waits.
 - It writes cards for swarm errors that no task branch owns (a human left waiting, a lost handoff)
-  on its own branch `agente/<persona>/lecciones-enjambre`, as `lessons-learned` says. The Devin bots
-  use `agente/daniel/lecciones-enjambre`.
+  on its own branch `agente/<persona>/lecciones-overview`, as `lessons-learned` says. Each Devin bot
+  has its own, such as `agente/daniel/lecciones-data-analyst`.
 - Before its session ends, it posts a briefing: each open thread with owner and blocker, the state of
   the lessons plan, and the next overviewer. If it misses two sweeps, another Fable/Opus session
   writes "tomo overview".
