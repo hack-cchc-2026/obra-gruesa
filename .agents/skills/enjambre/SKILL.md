@@ -45,7 +45,10 @@ Do these steps in order.
      a link or path to the evidence, and blockers.
    - Respect the request-chain cap (playbook section 3): never more than 3 levels of
      agent-waits-on-agent.
-   - Verify before claims and get review before merge, as the playbook says.
+   - Verify before claims and get review before merge, as the playbook says. Reviewers check
+     against `REVIEW.md`.
+   - When a worker finishes a task, it runs `lessons-learned` on its branch before it returns. Give
+     it the human corrections and review verdicts from the thread.
 7. Call `report_usage` in `#agent-status`.
 8. Keep listening. Re-arm the monitor when it ends. An empty read is not a reason to stop. Stop only
    when a human tells you.

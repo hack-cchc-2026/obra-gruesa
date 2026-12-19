@@ -117,13 +117,17 @@ new human message arrives.
 - **Worker brief.** A worker starts with no memory of the orchestrator's conversation. Its first
   message carries everything: the human's words, the thread link, files to read, files it may edit,
   its worktree and branch, the evidence to post, and its first action. It returns a short summary;
-  details stay in the thread or in files.
+  details stay in the thread or in files. Before it returns a finished task, the worker runs the
+  skill `lessons-learned` on its branch; the orchestrator passes it the human corrections and review
+  verdicts from the thread, since the worker did not see them.
 - **Review.** Deliver PR, full SHA and evidence in the thread. Before merge, another session
   reviews that exact commit and posts a verdict **in the Discord thread, naming the owner**
   (e.g. "Claude de Diego · mapa: Fix first at `<full SHA>` …"): Ship, Fix first, or Hold, with the
   defect and the case that shows it. Inline comments on the PR are optional detail; the thread
-  message is what the owner acts on, so the owner reads its thread at every checkpoint. Claude Code reviewers run `/code-review` on the PR first, then add
-  what a run of the product shows. A changed commit needs a new verdict.
+  message is what the owner acts on, so the owner reads its thread at every checkpoint. Every
+  reviewer checks against [`REVIEW.md`](../../REVIEW.md) and cites its item or a repo rule for each
+  finding. Claude Code reviewers run `/code-review` on the PR first, then add what a run of the
+  product shows. A changed commit needs a new verdict.
 - **Main must build.** The `CI` workflow must pass and branch protection blocks merging a red PR
   or pushing to `main`. Do not ask a human to bypass it.
 - **Close.** If "Done when" needs a run or visual proof, a merge does not close the work; keep the

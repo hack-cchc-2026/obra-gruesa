@@ -28,6 +28,10 @@ Scan the whole session, not only the last turns. A signal is any of these:
   tooling (Discord MCP, watcher, CI, worktrees).
 - A surprising fact about the repo or the swarm that cost time to find.
 
+In the swarm, also read the work thread in `#agent-chat` (`read_messages` on the thread ID) and the
+corrections your orchestrator passed you: a human's correction or a review verdict there is a
+signal even if it never reached your session.
+
 Write each signal down in one line, with its evidence.
 
 ## 2. Classify
