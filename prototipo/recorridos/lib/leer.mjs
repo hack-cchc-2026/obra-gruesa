@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 import { ask as llmAsk, calls, hashKey } from "./llm.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// The next prompt can use this context without putting it in the serialized states.
+const privatePromptContext = new WeakMap();
 export const BATCH_SIZE = 8;
 
 const KINDS = ["partida", "restriccion", "fuera_de_programa", "frente"];
@@ -141,9 +143,15 @@ export async function readWalkthrough({ walkthrough, obra, previous_states = [],
     const ts = new Set(batch.map((f) => f.t));
     const infos = (answer.frames || []).filter((f) => ts.has(f.t));
     const obs = normalizeObservations(answer.observations || [], obra, ts);
+    const privateTs = new Set(infos.filter((f) => f.private).map((f) => f.t));
     frameInfos.push(...infos);
     observations.push(...obs);
-    onFrame({ frames: batch.map((f) => f.t), observaciones: obs, cuadros: infos, fromCache });
+    onFrame({
+      frames: batch.map((f) => f.t),
+      observaciones: obs.map((o) => privateTs.has(o.frame_t) ? { ...o, observed: "" } : o),
+      cuadros: infos,
+      fromCache,
+    });
   }
   return aggregate({ walkthrough, obra, date, frameInfos, observations });
 }
@@ -212,14 +220,16 @@ export function aggregate({ walkthrough, obra, date, frameInfos, observations })
   }
 
   const seen = [];
-  for (const group of groups.values()) {
+  const privateObserved = new Map();
+  for (const [key, group] of groups) {
     const byConfidence = [...group].sort((a, b) => b.confidence - a.confidence || a.frame_t - b.frame_t);
     const state = byConfidence[0].state;
     const evidence = byConfidence.find((o) => o.state === state && !privateTs.has(o.frame_t));
     const best = evidence ?? byConfidence[0];
+    if (!evidence && best.observed) privateObserved.set(key, best.observed);
     const row = {
       kind: best.kind, front_id: best.front_id, item_id: best.item_id, constraint_id: best.constraint_id,
-      state, observed: best.observed, frame_t: evidence?.frame_t ?? null,
+      state, observed: evidence?.observed ?? "", frame_t: evidence?.frame_t ?? null,
       frame: fileByT.get(evidence?.frame_t) ?? null, box: evidence?.box ?? null, confidence: best.confidence,
     };
     seen.push({ row, t: best.frame_t });
@@ -238,7 +248,9 @@ export function aggregate({ walkthrough, obra, date, frameInfos, observations })
   for (const f of obra.fronts) {
     if (!seenFronts.has(f.id)) rows.push(unseen("frente", f.id, null, f.name));
   }
-  return rows.map((r, i) => ({ id: `${walkthrough.id}-${i + 1}`, walkthrough_id: walkthrough.id, ...r }));
+  const states = rows.map((r, i) => ({ id: `${walkthrough.id}-${i + 1}`, walkthrough_id: walkthrough.id, ...r }));
+  if (privateObserved.size) privatePromptContext.set(states, privateObserved);
+  return states;
 }
 
 function unseen(kind, front_id, item_id, name) {
@@ -262,9 +274,11 @@ function contextBlock(obra, previous, date) {
   if (!seen.length) lines.push("No hay recorrido anterior.");
   else {
     lines.push("Último estado conocido (recorrido anterior):");
+    const privateObserved = privatePromptContext.get(previous);
     for (const s of seen) {
       const ids = [s.item_id, s.constraint_id].filter(Boolean).join(" ");
-      lines.push(`- ${s.kind} ${s.front_id}${ids ? ` ${ids}` : ""}: ${s.state}. ${s.observed}`);
+      const observed = privateObserved?.get(stateKey(s)) ?? s.observed;
+      lines.push(`- ${s.kind} ${s.front_id}${ids ? ` ${ids}` : ""}: ${s.state}. ${observed}`);
     }
   }
   return lines.join("\n");
