@@ -49,7 +49,7 @@ y, si es urgente, por teléfono, hasta tener una respuesta para la oficina técn
 
 ## La escena de la demo (3 minutos, obra Clorinda)
 
-Hoy es lunes 21 de diciembre, 17:00. Fotos reales de Clorinda, el resto simulado y rotulado.
+Hoy es lunes 21 de diciembre, 18:15 (los mensajes del día llegan hasta las 18:05). Fotos reales de Clorinda, el resto simulado y rotulado.
 
 1. Llegan las fuentes. En el chat con aspecto de WhatsApp caen fotos sin texto y un video corto del
    recorrido. En el panel, cada una aparece como novedad con su frente y su partida. El Gantt se
@@ -113,29 +113,13 @@ falta un servidor de websockets propio. Pantallas en HTML y JS. El SDK de Anthro
 ElevenLabs para la voz, con su telefonía o Twilio, según lo que salga de la prueba de la llamada.
 Las claves van en `.env` y en los secretos de Devin, nunca en el repo.
 
-## Piezas y responsables (propuesta, a confirmar)
+## Piezas, paralelización y horario
 
-| Pieza | Qué entrega | Responsable propuesto | Lista cuando |
-|---|---|---|---|
-| A. Recolectores | Fotos y mensajes del chat a `site_updates`, con `partida_id`; video de fin de día | Min Soo | V1: frente correcto en ≥8 de 12 fotos de Clorinda |
-| B. Programa y Gantt | Programa de Clorinda cargado; Gantt plan contra visto en el panel | Diego F | El Gantt muestra las 13 partidas con su avance visto |
-| C. Auditoría | Las reglas de la tabla de fallas sobre las tablas | Diego L | V2: los 15 casos, sin más de 1 falsa alarma; en Clorinda encuentra las 3 fallas de la escena |
-| D. Llamada por voz | El agente llama, explica la falla, entiende la respuesta y la escribe de vuelta | Daniel | V8: 3 de 3 llamadas con la respuesta en el panel en menos de 60 s |
-| E. Chat y panel | Chat con aspecto de WhatsApp y panel de la oficina técnica | Rocío | V5: un mentor entiende qué hacer con cada falla en menos de 30 s |
-| F. Integración | La escena completa de punta a punta, con video de respaldo | el integrador, con todos | V4: 3 veces seguidas desde cero |
-
-Los bots de Devin pueden tomar subpartes de cualquier pieza si su responsable las pide en el hilo
-del ticket.
-
-## Hitos
-
-| Hito | Hora | Qué | Control |
-|---|---|---|---|
-| H0 | sábado 17:00 | Cada uno dice "de acuerdo" o qué cambia en el hilo | Respondieron los 5 |
-| H1 | sábado 17:30 | Llamada de 10 minutos grabada en Granola y ✅ en #reuniones | La decisión aparece vigente en `docs/RUMBO.md` |
-| H2 | sábado 21:00 | Cada pieza pasa su prueba por separado | Resultado publicado en el hilo de su ticket |
-| H3 | antes del control de avance | La escena corre de punta a punta una vez; video de respaldo | Lo que mostramos en el control |
-| H4 | domingo 12:30 | Ensayo con los celulares, pitch y entrega al repo oficial | Un humano empuja a `hackathon main` |
+El plan de ejecución está en [`plan.md`](plan.md): tareas humanas primero (decisión, cuentas,
+señal, datos reales), una ola 0 de contratos y JSON de ejemplo, y una ola 1 con 11 piezas en
+paralelo repartidas entre los 5 computadores y los bots de Devin. No se estima en horas de persona:
+cada ola empieza cuando se destraba la anterior, y la escena corre con JSON de ejemplo mientras una
+pieza no esté lista.
 
 ## Qué validamos
 
@@ -191,9 +175,9 @@ de la tabla deja de ser opcional) y suma unas 6 horas a la pieza C.
    mostrar las dos.
 2. ¿Podemos citar o mostrar, anonimizado, el panel que se construyó el entrevistado? Sería la prueba
    del dolor en el pitch: "la oficina técnica ya lo intenta sola".
-3. ¿El Gantt se arma desde el Excel del programa o lo infiere el agente desde las fotos? Propongo el
-   Excel como fuente y las fotos como avance visto: inferir el programa entero de fotos es más
-   frágil.
+3. Resuelta por Diego F (16:02): el programa se infiere de las fotos, adaptado a Clorinda. El
+   agente lo propone y la oficina técnica lo corrige en el panel; el Excel, si existe, entra como
+   ayuda, no como requisito.
 4. ¿El clímax es la llamada al capataz eléctrico (completar información) o la del adicional al jefe
    de obra (plata)? Yo iría por el adicional: es lo que nadie hace y el jurado lo traduce a pesos.
 5. ¿Quién paga Twilio (tarjeta y un saldo mínimo, monto no verificado) y ElevenLabs Starter (US$1 el primer mes)? Sin eso no hay llamada real.

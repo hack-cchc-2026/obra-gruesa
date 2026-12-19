@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torre de control · Obra Clorinda</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">TC</div>
+    <div>
+      <div class="obra" id="obra"></div>
+      <div class="muted" id="subtitulo"></div>
+    </div>
+  </div>
+  <div class="when">
+    <span id="fecha"></span>
+    <span class="dot"></span>
+    <span class="live"><span class="pulse"></span>Revisado a las <b id="hora"></b></span>
+  </div>
+  <div class="right">
+    <span class="sim">Simulación · datos de ejemplo</span>
+    <span class="user" id="dueno"></span>
+  </div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<main class="grid">
+  <section class="col decide">
+    <h2>Para decidir hoy <span class="count" id="count"></span></h2>
+    <div id="fallas"></div>
+  </section>
+
+  <section class="col gantt-col">
+    <div class="col-head">
+      <h2>Programa de la semana</h2>
+      <span class="hint">Inferido de 12 fotos y el plano · editable</span>
+    </div>
+    <div class="legend">
+      <span><i class="lg plan"></i>Planificado</span>
+      <span><i class="lg seen"></i>Visto en fotos</span>
+      <span><i class="lg none"></i>Sin reporte</span>
+      <span><i class="lg risk"></i>Con falla</span>
+    </div>
+    <div id="gantt" class="gantt"></div>
+  </section>
+
+  <section class="col feed-col">
+    <div class="col-head">
+      <h2>Lo que llegó hoy</h2>
+      <span class="hint" id="feedcount"></span>
+    </div>
+    <div id="feed" class="feed"></div>
+  </section>
+</main>
+
+<footer class="stepper" id="stepper"></footer>
+
+<script src="escena.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
