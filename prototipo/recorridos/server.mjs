@@ -1,0 +1,196 @@
+// Recorridos prototype server: node:http, no dependencies, port 4320.
+// Serves web/, the frames of each walkthrough, and the API and SSE stream of SPEC.md.
+import http from "node:http";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
+import { pipeline as streamPipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
+import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const DATA = path.join(ROOT, "data");
+const WEB = path.join(ROOT, "web");
+const UPLOADS = path.join(DATA, "subidas");
+const PORT = Number(process.env.PORT || 4320);
+const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
+const COMMITTED = new Set(["r1", "r2"]);
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
+
+const readJson = async (file) => JSON.parse(await fsp.readFile(file, "utf8"));
+const obra = await readJson(path.join(DATA, "obra.json"));
+const r1 = await readJson(path.join(DATA, "recorridos", "r1", "meta.json"));
+const r2 = await readJson(path.join(DATA, "recorridos", "r2", "meta.json"));
+const { modules, sources } = await loadModules();
+for (const [file, source] of Object.entries(sources)) {
+  console.log(`[pipeline] lib/${file}: ${source === "real" ? "módulo real" : "stand-in con data/fixtures"}`);
+}
+
+// Replies the demo shows after "Seguir". They are simulated and the page labels them as such.
+const SIMULATED_REPLIES = {
+  "M1:A03": "Dale. Partimos a las 8:00 por el tramo de abajo y dejamos paso libre hasta las 10:00.",
+  "M2:A05": "Quedó terminada el sábado. Te mando la foto del muro en un rato.",
+  "M2:A07": "Lo reviso hoy a las 17:00 y te aviso cuando esté firmado.",
+  "M3:A09": "Con 2 no alcanzamos las dos. Movamos el acceso al miércoles.",
+  "M4:A09": "Sí, la retiramos el sábado. Va foto desde la escalera.",
+};
+
+let state = freshState();
+function freshState() {
+  return { run: null, running: false, log: [], recorridos: [r1], front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null };
+}
+
+const clients = new Set();
+function emit(event, data) {
+  const entry = { event, data };
+  state.log.push(entry);
+  if (event === "lectura.listo") state.front_states = data.front_states;
+  if (event === "comparacion.listo") state.changes = data.changes;
+  if (event === "plan.propuesto") state.plan_update = data.plan_update;
+  if (event === "manana.listo") state.manana = data.manana;
+  for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrough }) {
+  walkthrough.frames_dir = framesDir || outDir;
+  state = { ...freshState(), run: walkthrough, running: true };
+  state.recorridos.push(walkthrough);
+  for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
+  runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit, paceMs: PACE_MS, modules, sources })
+    .catch((e) => console.error("[pipeline]", e))
+    .finally(() => (state.running = false));
+}
+
+function framesDirFor(id) {
+  return COMMITTED.has(id) ? path.join(DATA, "recorridos", id, "frames") : path.join(UPLOADS, id, "frames");
+}
+
+function send(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req) {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  return raw ? JSON.parse(raw) : {};
+}
+
+function serveFile(res, file, cache = "no-cache") {
+  fs.stat(file, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, { mensaje: "No existe" });
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": st.size, "cache-control": cache });
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+function stamp() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date());
+  const v = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${v.year}${v.month}${v.day}-${v.hour}${v.minute}${v.second}`;
+}
+
+const routes = [
+  ["GET", /^\/api\/estado$/, (req, res) =>
+    send(res, 200, {
+      obra,
+      recorridos: state.recorridos,
+      plan_update: state.plan_update ?? undefined,
+      manana: state.manana ?? undefined,
+      seguimiento: state.seguimiento,
+      aceptado: state.aceptado,
+      en_proceso: state.running,
+      modulos: sources,
+    })],
+
+  ["GET", /^\/api\/eventos$/, (req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+    res.write("retry: 2000\n\n");
+    for (const { event, data } of state.log) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    res.write("event: sync\ndata: {}\n\n");
+    clients.add(res);
+    const ping = setInterval(() => res.write(": ping\n\n"), 15000);
+    req.on("close", () => { clients.delete(res); clearInterval(ping); });
+  }],
+
+  ["POST", /^\/api\/recorridos\/ejemplo$/, async (req, res) => {
+    if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
+    const walkthrough = { ...r2 };
+    startRun({ walkthrough, framesDir: framesDirFor("r2") });
+    send(res, 202, { id: walkthrough.id });
+  }],
+
+  ["POST", /^\/api\/recorridos$/, async (req, res, url) => {
+    if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
+    const nombre = path.basename(url.searchParams.get("nombre") || "video.mp4");
+    const id = `sub-${stamp()}`;
+    const dir = path.join(UPLOADS, id);
+    await fsp.mkdir(dir, { recursive: true });
+    const video = path.join(dir, `video${path.extname(nombre) || ".mp4"}`);
+    await streamPipeline(req, fs.createWriteStream(video));
+    const { size } = await fsp.stat(video);
+    if (!size) return send(res, 400, { mensaje: "El video llegó vacío." });
+    const cachedWalkthrough = await findCachedWalkthrough(video, [r1, r2]);
+    const framesDir = cachedWalkthrough && framesDirFor(cachedWalkthrough.id);
+    const walkthrough = { id, label: "Recorrido de hoy", date: obra.today, date_label: "Fecha de la demo: el video no trae fecha de grabación", source: "video", file: nombre, author_id: "A02", frames: [] };
+    startRun({ walkthrough, video, framesDir, outDir: path.join(dir, "frames"), cachedWalkthrough });
+    send(res, 202, { id });
+  }],
+
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/frames\/(t\d{3}\.jpg)$/, (req, res, url, [id, file]) =>
+    serveFile(res, path.join(framesDirFor(id), file), "public, max-age=3600")],
+
+  ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
+    if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });
+    const aceptado = { accepted_at: new Date().toISOString(), accepted_by: "A01", walkthrough_id: state.run.id, plan_update: state.plan_update, changes: state.changes };
+    await fsp.writeFile(path.join(DATA, "estado.json"), JSON.stringify(aceptado, null, 2));
+    state.aceptado = { accepted_at: aceptado.accepted_at, accepted_by: aceptado.accepted_by };
+    send(res, 200, state.aceptado);
+  }],
+
+  ["POST", /^\/api\/seguir$/, async (req, res) => {
+    const { manana_id, to_id } = await readBody(req);
+    const risk = state.manana?.find((m) => m.id === manana_id);
+    const follow = risk?.follow.find((f) => f.to_id === to_id);
+    if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
+    const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
+    state.seguimiento = [...state.seguimiento.filter((m) => m.id !== mensaje.id), mensaje];
+    send(res, 200, { mensaje });
+  }],
+
+  ["POST", /^\/api\/seguir\/([A-Za-z0-9-]+)\/respuesta$/, (req, res, url, [id]) => {
+    const mensaje = state.seguimiento.find((m) => m.id === id);
+    if (!mensaje) return send(res, 404, { mensaje: "Ese seguimiento no existe." });
+    mensaje.reply = { text: SIMULATED_REPLIES[`${mensaje.manana_id}:${mensaje.to_id}`] || "Recibido, te confirmo en un rato.", at: new Date().toISOString(), simulated: true };
+    mensaje.status = "respondido";
+    send(res, 200, { mensaje });
+  }],
+
+  ["POST", /^\/api\/reiniciar$/, (req, res) => {
+    if (state.running) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
+    state = freshState();
+    for (const c of clients) c.write(`event: reinicio\ndata: {}\n\n`);
+    send(res, 200, {});
+  }],
+];
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  try {
+    for (const [method, re, handler] of routes) {
+      const m = url.pathname.match(re);
+      if (m && req.method === method) return await handler(req, res, url, m.slice(1));
+    }
+    if (url.pathname.startsWith("/api/")) return send(res, 404, { mensaje: "Ruta desconocida" });
+    if (req.method !== "GET") return send(res, 405, { mensaje: "Método no permitido" });
+    const file = path.join(WEB, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));
+    if (!file.startsWith(WEB + path.sep)) return send(res, 403, { mensaje: "Fuera de web/" });
+    serveFile(res, file);
+  } catch (e) {
+    console.error(`[server] ${req.method} ${url.pathname}:`, e);
+    if (!res.headersSent) send(res, 500, { mensaje: e.message });
+  }
+});
+
+server.listen(PORT, () => console.log(`Recorridos en http://localhost:${PORT} (DEMO_PACE_MS=${PACE_MS})`));
