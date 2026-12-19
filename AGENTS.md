@@ -75,7 +75,7 @@ Rules index:
 Lessons:
 
 - Run the skill `lessons-learned` on your task branch when you finish a task, before you post the
-  head SHA for review. Not in review sessions, on `main`, on draft PRs, after a `Ship` verdict, or
+  head SHA for review. Not in review sessions, on `main`, on a draft PR still in progress, after a `Ship` verdict, or
   after a session that only explored or researched.
 - Cards in `docs/lessons/` are unreviewed. Never apply them as rules.
 - Rule files are `AGENTS.md`, `CODING_STANDARDS.md`, `REVIEW.md`, `GLOSSARY.md`, `docs/rules/` and

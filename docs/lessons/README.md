@@ -10,7 +10,7 @@ las cargan como contexto.
   arregles a mano, porque así el agente no aprende y la lección se pierde.
 - Al terminar una tarea, el agente corre la skill `lessons-learned` en su rama, antes de pedir
   revisión, para que el veredicto cubra las tarjetas. Lo hace solo. No se corre en sesiones de
-  revisión, en `main`, en PRs en borrador, después de un `Ship` ni en sesiones que solo
+  revisión, en `main`, en PRs en borrador que siguen en curso, después de un `Ship` ni en sesiones que solo
   investigaron sin cambiar archivos.
 - `lessons-learned` escribe una tarjeta por lección y la commitea en la rama de la tarea, así llega
   a `main` con el PR. Si no hay nada nuevo, no escribe. La mayoría de las sesiones no deja tarjeta.
