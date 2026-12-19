@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import { agentRouter, ownPullRequests } from "./agent-inbox.mjs";
+import { agentRouter } from "./agent-inbox.mjs";
 import { agentChatThreads, inboxDirectory, localPage, scrub, snapshot, watched } from "./inbox.mjs";
 import { ASK_FOR_TOKEN, discord, savedToken } from "./rest.mjs";
 
@@ -58,18 +58,18 @@ const run = promisify(execFile);
 const repo = fileURLToPath(new URL("../..", import.meta.url));
 const agents = agentRouter();
 let persona = process.env.DISCORD_AGENT_PERSON?.trim() || process.env.DISCORD_AGENT_GITHUB?.trim();
-let own = [];
+let prs = [];
 agents.update({ persona });
 async function refreshOwnPullRequests() {
   try {
     persona ||= (await run("gh", ["api", "user", "--jq", ".login"], { cwd: repo, timeout: 30000 })).stdout.trim();
     const { stdout } = await run("gh", ["pr", "list", "--state", "open", "--limit", "100",
       "--json", "number,headRefName,headRefOid,body"], { cwd: repo, timeout: 30000 });
-    own = ownPullRequests(JSON.parse(stdout), persona);
+    prs = JSON.parse(stdout);
   } catch (error) {
     console.error(`No AGENT lines for verdicts until gh answers: ${error.message}`);
   }
-  agents.update({ persona, own });
+  agents.update({ persona, prs });
 }
 void refreshOwnPullRequests();
 setInterval(refreshOwnPullRequests, 60000);

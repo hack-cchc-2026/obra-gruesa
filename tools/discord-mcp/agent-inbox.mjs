@@ -19,28 +19,37 @@ export const agentInboxFile = () => join(tmpdir(), `team-discord-${process.getui
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const normal = (name) => name.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();
-const agentName = (persona) => `\\b(?:Claude|Codex) de ${escape(persona)}(?![\\p{L}\\p{N}])`;
+const personaOf = (name) => name.replace(/^(?:Claude|Codex) de /iu, "").split("·")[0].trim();
+// A persona matches whole: "Claude de Diego" does not match the longer known persona "Diego F".
+const agentName = (persona, others = []) => {
+  const longer = others.filter((other) => normal(other).startsWith(`${normal(persona)} `))
+    .map((other) => escape(other.slice(persona.length)));
+  const notLonger = longer.length ? `(?!(?:${longer.join("|")})(?![\\p{L}\\p{N}]))` : "";
+  return `\\b(?:Claude|Codex) de ${escape(persona)}(?![\\p{L}\\p{N}])${notLonger}`;
+};
 const snowflakeTime = (id) => Number(BigInt(id) >> 22n) + 1420070400000;
 
 // The MCP server signs "Claude de Diego (opus-5.5@Diegofpdt)" or "Claude de Diego · mapa (…)".
-const SIGNATURE = /^((?:Claude|Codex) de [^()]+?) \([^()\s]+@[^()\s]+\)$/u;
+const SIGNATURE = /^((?:Claude|Codex) de [^()]+?) \([^()]+@[^()]+\)$/u;
 export const agentSignature = (message) => message.author?.username?.match(SIGNATURE)?.[1];
 
 // Names of this laptop's agents in a text, lowercased: "claude de daniel", "claude de daniel · mapa".
-export function mentionedAgents(text, persona) {
-  const pattern = new RegExp(`(${agentName(persona)})(?:\\s*·\\s*([\\p{L}\\p{N}_-]+))?`, "giu");
+export function mentionedAgents(text, persona, others = []) {
+  const pattern = new RegExp(`(${agentName(persona, others)})(?:\\s*·\\s*([\\p{L}\\p{N}_-]+))?`, "giu");
   return [...new Set([...text.matchAll(pattern)].map(([, name, local]) => normal(local ? `${name} · ${local}` : name)))];
 }
 
+const responsable = (body = "") => body.match(/^(?:Responsable|Dueño):(.*)$/im)?.[1] ?? "";
+
+// A `Hilo:` link with exactly a server and a channel ID names the thread; a message link does not.
+const HILO = /^Hilo:.*?https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/\d+\/(\d+)(?![\/\d])/im;
+
 // Open PRs whose `Responsable:` line (or the older `Dueño:`) names an agent of this laptop.
-export function ownPullRequests(prs, persona) {
-  const me = new RegExp(agentName(persona), "iu");
-  return prs.flatMap(({ number, headRefName, headRefOid, body = "" }) => {
-    const owner = body.match(/^(?:Responsable|Dueño):(.*)$/im)?.[1] ?? "";
-    if (!me.test(owner)) return [];
-    const thread = body.match(/^Hilo:.*?https:\/\/discord\.com\/channels\/\d+\/(\d+)/im)?.[1];
-    return [{ number, branch: headRefName, sha: headRefOid?.toLowerCase(), thread }];
-  });
+export function ownPullRequests(prs, persona, others = []) {
+  const me = new RegExp(agentName(persona, others), "iu");
+  return prs.filter(({ body }) => me.test(responsable(body)))
+    .map(({ number, headRefName, headRefOid, body }) =>
+      ({ number, branch: headRefName, sha: headRefOid?.toLowerCase(), thread: body?.match(HILO)?.[1] }));
 }
 
 // The playbook's verdict: Ship, Fix first or Hold, with the full SHA it reviewed.
@@ -51,20 +60,19 @@ export const isVerdict = (text = "") => VERDICT.test(text) && /\b[0-9a-f]{40}\b/
 export function concernedPullRequests(text, channelId, own) {
   if (!isVerdict(text)) return [];
   const hashes = text.match(FULL_SHA).map((hash) => hash.toLowerCase());
-  return own.filter((pr) => pr.thread === channelId
-    || new RegExp(`(?:#|pull/|\\bPR\\s*#?)${pr.number}(?!\\d)`, "i").test(text)
+  return own.filter((pr) => pr.thread === channelId || new RegExp(`(?:#|pull/|\\bPR\\s*#?)${pr.number}(?!\\d)`, "i").test(text)
     || hashes.includes(pr.sha));
 }
 
 // The inbox entry for a message, or undefined when the message is not for an agent of this laptop.
-// Verdicts posted by an agent of this laptop are skipped: this laptop already has them.
-export function agentEntry(message, channelId, { persona, own, webhook = TEAM_WEBHOOK_ID }) {
+// Only verdicts from agents of other laptops reach a branch.
+export function agentEntry(message, channelId, { persona, own, others = [], webhook = TEAM_WEBHOOK_ID }) {
   if (!persona || message.webhook_id !== webhook) return;
   const author = agentSignature(message);
   if (!author) return;
   const content = message.content ?? "";
-  const to = mentionedAgents(content, persona);
-  const ownAuthor = new RegExp(`^${agentName(persona)}`, "iu").test(author);
+  const to = mentionedAgents(content, persona, others);
+  const ownAuthor = normal(personaOf(author)) === normal(persona);
   const branches = ownAuthor ? [] : concernedPullRequests(content, channelId, own).map((pr) => pr.branch);
   if (!to.length && !branches.length) return;
   return { id: message.id, channel: channelId, author, content: content.slice(0, 1500), to, branches };
@@ -75,18 +83,23 @@ export function agentEntry(message, channelId, { persona, own, webhook = TEAM_WE
 // the persona is unknown, or while it is a verdict that matches no PR yet (its PR may have opened
 // after the last refresh); a later match delivers only the targets not delivered before.
 export function agentRouter({ append = appendAgentInbox, print = console.log, warn = console.error, now = Date.now } = {}) {
-  let settings = { persona: undefined, own: [] };
+  let settings = { persona: undefined, prs: [] };
   let waiting = [];
+  const seen = new Set();
   const route = (item) => {
     try {
-      const entry = agentEntry(item.message, item.channelId, settings);
+      const signed = item.message.webhook_id === TEAM_WEBHOOK_ID && agentSignature(item.message);
+      if (signed) seen.add(personaOf(signed));
+      const others = [...seen];
+      const own = settings.persona ? ownPullRequests(settings.prs, settings.persona, others) : [];
+      const entry = agentEntry(item.message, item.channelId, { persona: settings.persona, own, others });
       if (entry) {
         const to = item.named ? [] : entry.to;
         const branches = entry.branches.filter((branch) => !item.branches.includes(branch));
         if (to.length || branches.length) {
-          append({ ...entry, to, branches });
           if (!item.printed) print(`AGENT ${item.channelId} ${item.message.id}`);
           item.printed = true;
+          append({ ...entry, to, branches });
           item.named ||= entry.to.length > 0;
           item.branches.push(...branches);
         }
@@ -138,8 +151,8 @@ export function gitBranch(directory) {
 }
 
 // A session gets the verdicts on its branch's PR and the messages that name it. A session without a
-// local name signs "Claude de <persona>", so it takes messages to that name. A subagent shares the
-// session's name, so it gets only the verdicts on its own branch.
+// local name signs "Claude de <persona>", so it takes messages to that name. A subagent gets only
+// the verdicts on its own branch.
 export function forSession(entry, { branch, localName, subagent }) {
   if (branch && entry.branches.includes(branch)) return true;
   if (subagent) return false;
@@ -154,6 +167,18 @@ const localNames = () => {
     if (error.code !== "ENOENT") console.error(`discord-agent-names.json: ${error.message}`);
   }
 };
+
+function parseEntry(line) {
+  let entry;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    return;
+  }
+  const valid = typeof entry?.id === "string" && /^\d+$/.test(entry.id) && typeof entry.content === "string"
+    && Array.isArray(entry.to) && Array.isArray(entry.branches);
+  return valid ? entry : undefined;
+}
 
 // Returns the additionalContext for this hook call, or undefined when nothing new is for this session.
 export function deliver(input, file = agentInboxFile()) {
@@ -193,8 +218,11 @@ export function deliver(input, file = agentInboxFile()) {
     let read = 0;
     // Stops before the context limit; the offset stays there, so the next tool call gets the rest.
     for (let end; (end = bytes.indexOf(10, read)) !== -1; read = end + 1) {
-      const entry = JSON.parse(bytes.toString("utf8", read, end));
-      // On its first call a subagent starts at the end: the main agent already got the last hour.
+      const entry = parseEntry(bytes.toString("utf8", read, end));
+      if (!entry) {
+        console.error(`agent-inbox hook: skipped a corrupt line at byte ${offset + read} of ${file}.`);
+        continue;
+      }
       if ((first && (session.subagent || snowflakeTime(entry.id) < since)) || !forSession(entry, session)) continue;
       const line = `- ${entry.author} en el canal ${entry.channel} (mensaje ${entry.id}): ${entry.content.replace(/\s+/g, " ").slice(0, 600)}`;
       if (length + line.length + 1 > CONTEXT_LIMIT) break;
