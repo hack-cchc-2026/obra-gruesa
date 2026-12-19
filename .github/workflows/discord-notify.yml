@@ -3,8 +3,7 @@
 # Setup: in #agent-chat → Integrations → Webhooks → New, copy the URL, then
 #   gh secret set DISCORD_CI_WEBHOOK
 #   and put the webhook's ID (the number in its URL) in each laptop's .env as DISCORD_CI_WEBHOOK_ID.
-# PENDING: this fires only once a build workflow named "CI" exists (none yet: no stack).
-#   Rename `workflows:` if the build workflow gets another name.
+# Listens to the workflow named "CI" (.github/workflows/ci.yml): keep both names in sync.
 name: discord-notify
 
 on:
