@@ -10,5 +10,21 @@
   },
   "enabledPlugins": {
     "mattpocock-skills@mattpocock": true
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/tools/discord-mcp/agent-inbox.mjs"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
   }
 }
