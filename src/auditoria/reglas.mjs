@@ -25,7 +25,7 @@ function publicText(text) {
 }
 
 function updateDay(update) {
-  const at = update.occurred_at;
+  const at = update.occurred_at ?? update.at;
   return at?.length === 10 ? at : at ? SITE_DATE.format(new Date(at)) : null;
 }
 
@@ -33,10 +33,28 @@ function updateText(update) {
   return update.raw?.text || update.raw?.audio || update.what_happened || "";
 }
 
+function normalizedText(text) {
+  return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+function normalizeUpdate(update, items, today) {
+  if (!update.chat_id) return update;
+  const text = update.text || update.audio?.transcript;
+  if (!text) return null;
+  const words = new Set(normalizedText(text).match(/\b[a-z]{5,}\b/g));
+  const matches = items.filter((item) => item.foreman_id === update.from_id && activeOn(item, today))
+    .filter((item) => normalizedText(item.name).split(/\W+/).some((word) => words.has(word)));
+  if (matches.length !== 1) return null;
+  const [item] = matches;
+  return {
+    message_id: update.id, author_id: update.from_id, item_id: item.id, front_id: item.front_id,
+    raw: { text, photo: update.photo },
+  };
+}
+
 function reportsNotReady(update) {
   if (update.role && update.role !== "problema") return false;
-  const words = updateText(update).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  return NOT_READY.test(words) || (update.role === "problema" && !!update.raw?.photo);
+  return NOT_READY.test(normalizedText(updateText(update))) || (update.role === "problema" && !!update.raw?.photo);
 }
 
 function matchesItem(update, item) {
@@ -158,7 +176,8 @@ function makeCard(item, commitment, issues, id, actors) {
 export function reviewTomorrow({ items, constraints, workers, updates, commitments, fronts, actors, today, tomorrow }) {
   const planned = new Map(commitments.filter((row) => row.date === tomorrow).map((row) => [row.item_id, row]));
   const eligible = items.filter((item) => activeOn(item, tomorrow) || planned.has(item.id));
-  const todaysUpdates = updates.filter((update) => updateDay(update) === today);
+  const todaysUpdates = updates.filter((update) => updateDay(update) === today)
+    .map((update) => normalizeUpdate(update, items, today)).filter(Boolean);
   const byTime = (a, b) => timeOf(planned.get(a)).localeCompare(timeOf(planned.get(b)));
   const links = findAccessBlocks(eligible, fronts, tomorrow, byTime);
 

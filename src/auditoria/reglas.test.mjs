@@ -43,6 +43,14 @@ test("the seeded review matches the contract cards and recommends the expected c
   assert.doesNotMatch(JSON.stringify(cards.map((card) => card.options)), /\bhours?\b|\bHH\b|\bpesos\b|\$/i);
 });
 
+test("raw M11 and M12 match the contract before the scene has normalized updates", () => {
+  const input = scene();
+  input.updates = buildSeed().messages.filter((message) => ["M11", "M12"].includes(message.id));
+  const cards = reviewTomorrow(input);
+  assert.deepEqual(decisionFields(cards), decisionFields(example("cartas")));
+  assert.equal(cards.find((card) => card.item_id === "P07").action.to_id, "A05");
+});
+
 test("M11 text alone detects the unfinished predecessor only on the local report day", () => {
   const input = scene();
   const update = input.updates.find((row) => row.message_id === "M11");
