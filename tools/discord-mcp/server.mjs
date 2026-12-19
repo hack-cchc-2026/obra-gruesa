@@ -35,7 +35,9 @@ let identity;
 function agentIdentity() {
   if (identity) return identity;
   savedToken(); // loads the repo .env into process.env
-  githubUser ??= execFileSync("gh", ["api", "user", "--jq", ".login"], { encoding: "utf8" }).trim();
+  // DISCORD_AGENT_GITHUB skips `gh` on hosts without a GitHub login (for example the Devin bots).
+  githubUser ??= process.env.DISCORD_AGENT_GITHUB?.trim()
+    || execFileSync("gh", ["api", "user", "--jq", ".login"], { encoding: "utf8" }).trim();
   const person = process.env.DISCORD_AGENT_PERSON?.trim() || githubUser;
   const name = typeof chosenName === "string" && chosenName.trim() ? chosenName.trim() : `Claude de ${person}`;
   // Same person, same robot. DISCORD_AGENT_AVATAR in .env overrides it with any image URL.
