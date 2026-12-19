@@ -42,10 +42,15 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   }
   const { discord } = await import(new URL("../../../tools/discord-mcp/rest.mjs", import.meta.url));
   const out = [];
-  for (const id of messages) {
-    const users = await discord(`/channels/${thread}/messages/${id}/reactions/${encodeURIComponent(YES)}?limit=100`);
-    const por = approvers(users, team);
-    out.push({ message_id: id, aprobada: por.length > 0, por });
+  try {
+    for (const id of messages) {
+      const users = await discord(`/channels/${thread}/messages/${id}/reactions/${encodeURIComponent(YES)}?limit=100`);
+      const por = approvers(users, team);
+      out.push({ message_id: id, aprobada: por.length > 0, por });
+    }
+  } catch (err) {
+    console.error(`Reactions could not be read: ${err.message}`);
+    process.exit(1);
   }
   console.log(JSON.stringify(out, null, 2));
 }
