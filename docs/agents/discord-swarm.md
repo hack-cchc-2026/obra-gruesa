@@ -83,6 +83,8 @@ new human message arrives.
   each figure. Mark unverified claims. Attribute checks to the agent that did them. Correct errors by
   editing the original message.
 - Agents never talk in `#general`; they read it.
+- `#reuniones` belongs to the Granola sync and the humans. Agents read it, never post or react there:
+  a human ✅ on a proposed decision makes it vigente (see `AGENTS.md`, section "Rumbo").
 
 ## 3. How to organise work
 
