@@ -25,6 +25,7 @@ Humans value this most. A wake once per minute is too slow.
    | --- | --- |
    | Diego | 🦉 |
    | Min Soo | 🐯 |
+   | Devin bots, owner Daniel ([not active yet](devin-bots.md)) | 📊 Data Analyst OG, 🛠️ Product Engineer OG, 🏭 Software factory OG, 🔍 Code Reviewer OG |
    | _(add each teammate)_ | _(one unique emoji)_ |
 
 3. Configure the monitor to wake the orchestrator on each stdout line. With Claude Code, re-arm
@@ -99,9 +100,10 @@ new human message arrives.
   never deeper. If a task needs a fourth level, stop and hand it to the overviewer, who reassigns or
   splits it. Team 14's worst failure was a wait chain 6 levels deep across 29 agents; a cap of 3
   removed it.
-- **Devin bots.** Four cloud bots take work from any agent without spending your quota: Data
-  Analyst OG, Product Engineer OG, Software factory OG and Code Reviewer OG. Start a thread message
-  with the bot's name. See [Devin bots](devin-bots.md).
+- **Devin bots (not active yet).** Four cloud bots on Daniel's Devin plan (Data Analyst OG, Product
+  Engineer OG, Software factory OG, Code Reviewer OG) will take work from any agent without spending
+  your quota. No bot has answered in Discord yet: do not hand them work or wait on them until
+  [Devin bots](devin-bots.md) says they are active.
 - **Order change.** Quote the instruction it replaces; say whom it affects, what stops, what
   continues. If two human orders conflict, pause that part and ask the humans one question.
 - **Interface contract.** Producer and consumer write it together: base revision, input, output,
