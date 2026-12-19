@@ -64,7 +64,9 @@ Pick the first destination that fits:
 5. **`GLOSSARY.md`.** Domain knowledge that is not a coding rule, such as a construction term or
    how a process works on site. Do not edit it here: post the entry (format in
    `docs/agents/domain.md`) in the **📖 glosario** thread for the glosarista, who writes it
-   (`docs/agents/discord-swarm.md` §4b), and a human approves it there like any other entry.
+   (`docs/agents/discord-swarm.md` §4b), and a human approves it there like any other entry. Link
+   that thread message in the plan, mark the decision "En glosario" and keep its cards until the
+   term is on `main`; the next run deletes them.
 6. **`docs/rules/<topic>.md`.** The default home for a coding or workflow rule that matters only in
    some tasks. A new file needs one line in the rules index of `AGENTS.md`, with its trigger written
    as the concrete actions that should open it. If the rule falls outside the trigger of an
@@ -156,7 +158,8 @@ Then, in your own worktree, create `agente/<persona>/lecciones-YYYY-MM-DD` from 
   it is not obvious. Write rules in English and follow `docs/rules/writing.md`.
 - For every applied ticket decision, create its thread in `#agent-chat` with the format of
   `docs/agents/issue-tracker.md`, and link it in the plan, before you delete its cards.
-- Delete with `git rm` the cards of every applied decision, the cards the human named to delete,
+- Delete with `git rm` the cards of every applied decision except the "En glosario" ones (keep
+  them until the term is in `GLOSSARY.md` on `main`; delete them in the first run after that), the cards the human named to delete,
   and the Para eliminar cards the human did not keep. Keep every other card untouched.
 - Check that every link you added resolves, and that `git diff --stat origin/main` touches only the
   lines you meant.
