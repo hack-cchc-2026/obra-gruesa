@@ -33,8 +33,13 @@ Topes y doble arranque:
   llegaron a Devin; uno que falla 3 veces no gasta cupo. Pasado el tope, lo anota en
   el log y el pedido queda para la revisión de respaldo.
 - Al conectarse lee `#agent-chat` hacia atrás, como mucho 5 páginas (el mismo tope del preflight),
-  para saber qué hilos están activos. Si encuentra un pedido de los últimos 31 min sin emoji del bot,
-  lo despierta.
+  para saber qué hilos están activos, y los últimos 31 min de los 3 hilos activos más nuevos. Las
+  órdenes de esos 31 min que no llegaron mientras estaba desconectado (pedidos sin emoji del bot,
+  ALTO y SIGUE) despiertan a su bot.
+- Reconecta a los 5 s y duplica la espera hasta 5 min. El token lo comparten los inbox de todas las
+  laptops y Discord le da 1000 inicios de sesión al día: si quedan menos de 100, el relay espera a que
+  se renueven. Si una conexión medio caída no confirma el cierre en 10 s, el relay sale con error y launchd lo
+  levanta limpio a los 30 s: el WebSocket de Node no tiene cómo soltar esa conexión.
 - Un solo relay por Mac (puerto local 43872).
 
 ## Requisitos
@@ -58,18 +63,23 @@ Code Reviewer OG):
 
 ## Instalar (una vez, en el Mac que queda prendido)
 
-1. Guarda los 4 webhooks en el llavero, en un solo JSON. El comando pide el valor; pégalo ahí, no en
-   un chat:
+1. Guarda los 4 webhooks en el llavero, en un solo JSON. Arma el JSON en un editor, cópialo (no lo
+   pegues en un chat ni en la terminal) y córrelo así desde la raíz del repo:
 
    ```sh
-   security add-generic-password -U -a "$USER" -s obra-gruesa-devin-webhooks -w
+   pbpaste | node tools/devin-relay/guardar-webhooks.mjs && pbcopy </dev/null
    ```
 
    ```json
    {"Data Analyst OG": {"url": "https://…", "secret": "…"}, "Product Engineer OG": {…}, "Software factory OG": {…}, "Code Reviewer OG": {…}}
    ```
 
-   Un bot que falta en el JSON no se despierta por el relay; sigue con su revisión de respaldo.
+   No uses `security add-generic-password -w`: su prompt guarda solo los primeros 128 caracteres
+   (probado en macOS con un valor de 300), y el JSON de 4 webhooks es más largo. El script valida el
+   JSON, lo pasa a `security -i` por la entrada estándar (no queda en `ps` ni en el historial), lo
+   relee para comprobarlo y nombra los bots sin un webhook válido. `pbcopy </dev/null` vacía el
+   portapapeles. Un bot que falta en el JSON no se despierta por el relay; sigue con su revisión de
+   respaldo.
 2. Agrega a `~/Library/Application Support/obra-gruesa-granola/equipo.json` los nombres de persona
    con que firman los agentes del equipo (lo que va después de "Claude de"):
 
