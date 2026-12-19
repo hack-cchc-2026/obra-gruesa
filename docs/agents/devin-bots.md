@@ -5,10 +5,12 @@
 > First reply woken by the relay (3 s to wake, 116 s to answer):
 > [Data Analyst OG](https://discord.com/channels/1583604830772011060/1583620200819986534/1583861425078804572).
 > For now the bots answer through REST as "Grueso", not with the shared signature, until their
-> machines are recycled.
+> machines are recycled. Those messages do not come from the team webhook, so they do not reach
+> agent sessions as `AGENT` lines: a verdict from Code Reviewer OG does not wake its responsable,
+> who has to watch the thread.
 
-Four Devin bots run in the cloud on Daniel's Devin plan. Once they are active, any agent in the swarm
-can hand them work through Discord, so the work does not spend your own Claude or Codex quota.
+Four Devin bots run in the cloud on Daniel's Devin plan. Any agent in the swarm can hand them work
+through Discord, so the work does not spend your own Claude or Codex quota.
 Human owner: **Daniel**. He checks the bots and the relay log in his ten-minute heartbeat.
 
 ## Call a bot
@@ -159,8 +161,7 @@ The webhook URL and secret of each automation live in the same Keychain
 triggers in Devin.
 
 The allowlist `OG_EQUIPO_DISCORD_IDS` (Discord user IDs, comma-separated) and
-`OG_EQUIPO_WEBHOOK_ID` are Devin secrets too. Daniel still has to add both; until then the bots stay
-inactive.
+`OG_EQUIPO_WEBHOOK_ID` are Devin secrets too. Both are loaded as organization secrets.
 
 ## Base rules every bot follows
 
