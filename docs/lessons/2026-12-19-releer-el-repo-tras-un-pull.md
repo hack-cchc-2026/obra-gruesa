@@ -2,7 +2,7 @@
 date: 2026-12-19
 author: Claude de Diego L
 branch: agente/diego/glosario-compartido
-pr: (pendiente)
+pr: 23
 hilo: https://discord.com/channels/1583604830772011060/1583837600014405864
 area: [.claude, git]
 source: autocorreccion
@@ -41,5 +41,5 @@ cambiar el repo mientras tanto.
 
 ## Ocurrencias
 
-- 2026-12-19, `agente/diego/glosario-compartido`: `.claude/settings.json` sobrescrito sin leer; se
+- 2026-12-19, `agente/diego/glosario-compartido`, PR #23: `.claude/settings.json` sobrescrito sin leer; se
   corrigió fusionando la configuración del plugin antes del commit.
