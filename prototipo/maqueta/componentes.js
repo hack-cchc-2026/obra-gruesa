@@ -538,16 +538,155 @@ const D2 = {
 
 /* ---------- D3. Fotos sin texto: hay que adivinar qué es ---------- */
 
+// 2D version of the radar's schematic plan (same layout as radar.js), for small inline plans.
+const PLANO = {
+  pisos: [
+    { id: "p1", nombre: "1er piso", x: 0, z: 0, w: 14, d: 12 },
+    { id: "p2", nombre: "2º piso", x: 16, z: 0, w: 12.5, d: 12 },
+    { id: "of", nombre: "Oficinas", x: 30, z: 0, w: 7, d: 12 },
+  ],
+  recintos: [
+    { piso: "p1", x: 0, z: 0, w: 7, d: 6.5 }, { piso: "p1", x: 7, z: 0, w: 7, d: 4.5 },
+    { id: "F03", n: "Escalera", piso: "p1", x: 7, z: 4.5, w: 2.4, d: 5.5 }, { id: "F01", n: "Acceso", piso: "p1", x: 9.4, z: 4.5, w: 4.6, d: 5.5 },
+    { id: "F02", n: "Patio", piso: "p1", x: 0, z: 6.5, w: 7, d: 5.5 },
+    { id: "F08", n: "Dorm. 3", piso: "p2", x: 0, z: 0, w: 4.2, d: 5 }, { id: "F07", n: "Dorm. 2", piso: "p2", x: 4.2, z: 0, w: 4.3, d: 5 },
+    { piso: "p2", x: 8.5, z: 0, w: 4, d: 5 }, { id: "F06", n: "Dorm. 1", piso: "p2", x: 0, z: 5, w: 4.2, d: 7 },
+    { id: "F05", n: "Hall", piso: "p2", x: 4.2, z: 5, w: 4.3, d: 4 }, { piso: "p2", x: 4.2, z: 9, w: 2.4, d: 3 },
+    { id: "F04", n: "Pasarela", piso: "p2", x: 8.5, z: 5, w: 4, d: 2.6 }, { piso: "p2", x: 8.5, z: 7.6, w: 4, d: 4.4, vacio: true },
+    { id: "F09", n: "Of. 7", piso: "of", x: 0, z: 0, w: 4, d: 5 }, { piso: "of", x: 4, z: 0, w: 3, d: 5 },
+    { piso: "of", x: 0, z: 5, w: 7, d: 3.5 }, { piso: "of", x: 0, z: 8.5, w: 7, d: 3.5 },
+  ],
+};
+const TINTE = { red: "#fbd9d4", amber: "#fbe3bf", green: "#d3f0df" };
+
+function planoSVG({ pisos = ["p1", "p2", "of"], colores = {}, pin, escala = 14, nombres = true, cls = "" }) {
+  const ps = PLANO.pisos.filter((p) => pisos.includes(p.id));
+  const x0 = Math.min(...ps.map((p) => p.x)) - 0.6, x1 = Math.max(...ps.map((p) => p.x + p.w)) + 0.6;
+  const W = (x1 - x0) * escala, H = 13.8 * escala;
+  const X = (x) => (x - x0) * escala, Z = (z) => (z + 0.6) * escala;
+  let g = ps.map((p) => `<rect class="pl-losa" x="${X(p.x - 0.3)}" y="${Z(-0.3)}" width="${(p.w + 0.6) * escala}" height="${(p.d + 0.6) * escala}" rx="4"/>
+    <text class="pl-piso" x="${X(p.x)}" y="${Z(p.d + 0.3) + 13}">${esc(p.nombre)}</text>`).join("");
+  for (const r of PLANO.recintos.filter((q) => pisos.includes(q.piso))) {
+    const p = ps.find((q) => q.id === r.piso);
+    const x = X(p.x + r.x), z = Z(p.z + r.z), w = r.w * escala, d = r.d * escala;
+    const fill = r.vacio ? "#e9e6df" : TINTE[colores[r.id]] || "#fbfaf8";
+    g += `<rect class="pl-rec ${r.vacio ? "vacio" : ""}" x="${x}" y="${z}" width="${w}" height="${d}" fill="${fill}"/>`;
+    const conPin = pin && pin === r.id;
+    if (r.n && nombres) g += `<text class="pl-n" x="${x + w / 2}" y="${z + d / 2 + (conPin ? 20 : 4)}">${esc(r.n)}</text>`;
+    if (conPin) g += `<g class="pl-pin" transform="translate(${x + w / 2} ${z + d / 2 - 12})"><circle r="15" class="halo"/><path d="M0 9c-5-6-8-9.5-8-13a8 8 0 1 1 16 0c0 3.5-3 7-8 13z"/><circle r="3" cy="-4" fill="#fff"/></g>`;
+  }
+  return `<svg class="plano ${cls}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${g}</svg>`;
+}
+
+const DIA = [
+  { h: "08:05", m: 8 * 60 + 5, f: "foto-02.jpg", fr: "Patio" }, { h: "08:40", m: 8 * 60 + 40, f: "foto-03.jpg", fr: "Escalera" },
+  { h: "08:50", m: 8 * 60 + 50, f: "foto-01.jpg", fr: "Acceso" }, { h: "12:10", m: 12 * 60 + 10, f: "foto-06.jpg", fr: "Dorm. 2" },
+  { h: "14:20", m: 14 * 60 + 20, f: "foto-09.jpg", fr: "Hall" }, { h: "15:00", m: 15 * 60, f: "foto-04.jpg", fr: "Pasarela" },
+  { h: "18:05", m: 18 * 60 + 5, f: "foto-07.jpg", fr: "Of. 7" },
+];
+
+const RECORRIDO = [
+  { t: "0:04", frase: "Acá en la escalera ya sacamos todo el revestimiento.", frente: "Escalera", dato: "Retiro revestimiento: terminado", ok: "coincide con la foto de las 08:40" },
+  { t: "0:16", frase: "La madera está en el patio, mañana empezamos a cortar.", frente: "Patio y acopio", dato: "Madera en obra para el revestimiento", ok: "libera la restricción R01" },
+  { t: "0:29", frase: "En el hall la Marcela va en la segunda puerta.", frente: "Hall 2º piso", dato: "Pintura puertas: en curso", ok: "coincide con el programa" },
+];
+
 const D3 = {
   id: "D3",
   titulo: "Fotos sin texto: hay que adivinar qué es",
-  cita: "\"Tengo que ver el plan para saber qué toca\", \"adivinar\" (OT 22:56).",
+  cita: "\"Tengo que ver el plan para saber qué toca\", \"adivinar\" (OT 22:56). El programa se importa; las fotos dan el avance real.",
   items: [
+    {
+      id: "a", titulo: "La foto se ubica sola", donde: "Panel de la oficina técnica · lo que llegó hoy", ancho: 760,
+      marcas: ["probado 10 de 12"],
+      nota: "El programa ya existe en la obra y se importa (Excel o Primavera); en la demo es un programa reconstruido para la demo. La foto da el avance real contra él.",
+      html: () => `
+        <section class="ubica">
+          <div class="ub-foto"><img src="${foto("foto-09.jpg")}" alt=""><span class="ub-meta">${I("camera", 12)}Marcela Díaz · 14:20 · sin texto</span></div>
+          <div class="ub-main">
+            <div class="ub-top"><span class="tipo">${I("sparkle", 13)}Foto ubicada</span><span class="tag green"><i></i>Segura</span></div>
+            <dl class="ub-kv">
+              <dt>Frente</dt><dd>Hall 2º piso</dd>
+              <dt>Partida</dt><dd>Pintura puertas · Marcela Díaz</dd>
+              <dt>Avance visto</dt><dd>1 de 2 puertas con primera mano, 50%</dd>
+              <dt>Programa</dt><dd>21 al 22 de diciembre: hoy tocaba 50% <span class="tag green"><i></i>al día</span></dd>
+            </dl>
+            <div class="ub-por">${I("question", 12)}<span>Por qué: se ven las puertas del hall con la baranda; Marcela es la capataz de pintura y su única partida de hoy es esa.</span></div>
+            <div class="ub-acc"><button class="btn sm" type="button">${I("edit", 12)}Cambiar frente</button><span>Se corrige con un toque si me equivoco.</span></div>
+          </div>
+          <div class="ub-plano">${planoSVG({ pisos: ["p2"], pin: "F05", escala: 13, colores: { F05: "green" } })}</div>
+        </section>`,
+    },
+    {
+      id: "b", titulo: "Si duda, pregunta", donde: "Teléfono de Sofía Navarro, capataz de aseo", ancho: 406,
+      marcas: ["en la maqueta"],
+      nota: "Con un \"Sí\" la foto queda en el dormitorio 2 y el frente pasa a listo para el aseo de mañana.",
+      html: () => telefono({
+        hora: "12:11", contacto: "Torre de control", sub: "Obra Clorinda", alto: 720,
+        mensajes: [
+          { dia: "Hoy" },
+          { h: "12:10", yo: true, html: `<img class="w-img corta" src="${foto("foto-06.jpg")}" alt="">` },
+          { h: "12:11", html: `<div class="w-cita"><div><b>Tú</b><span>${I("camera", 12)}Foto</span></div><img src="${foto("foto-06.jpg")}" alt=""></div>Sofía, ¿esta foto de las 12:10 es del dormitorio 2? Dudo entre ese y el dormitorio 3: los dos tienen ventanal.`, botones: ["Sí, dormitorio 2", "No, es otro"] },
+        ],
+      }),
+    },
     {
       id: "c", titulo: "Radar 3D de la obra", donde: "Panel de la oficina técnica · vista de la obra (three.js)", ancho: 1120,
       marcas: ["esquema del plano", "wow"],
       nota: "Abajo, los 3 pasos de la escena: al responder Jorge, la oficina 7 pasa de rojo a ámbar con un pulso. Gira despacio solo. Página: radar.html.",
       html: () => `<iframe class="radar-frame" src="radar.html?quieto&estado=llamada" title="Radar 3D de la obra" style="height:660px"></iframe>`,
+    },
+    {
+      id: "d", titulo: "El día en 15 segundos", donde: "Panel · barra de tiempo bajo el radar (usa D3.c)", ancho: 960,
+      marcas: [],
+      html: () => {
+        const ini = 7.5 * 60, fin = 18.5 * 60, pos = (m) => ((m - ini) / (fin - ini)) * 100;
+        const ahora = 14 * 60 + 20;
+        return `
+        <section class="tl-dia">
+          <header class="tl-head"><button type="button" class="tl-play" aria-label="Reproducir">${I("play", 16)}</button>
+            <div><b>Lunes 21, de 08:00 a 18:30 en 15 segundos</b><span>Las fotos caen en el radar a su hora y los frentes cambian de color</span></div>
+            <span class="tl-now">${I("clock", 13)}14:20</span></header>
+          <div class="tl-track">
+            <div class="tl-fill" style="width:${pos(ahora)}%"></div>
+            ${[8, 10, 12, 14, 16, 18].map((h) => `<span class="tl-tick" style="left:${pos(h * 60)}%">${h}:00</span>`).join("")}
+            ${DIA.map((d, i) => `<figure class="tl-ph ${d.m <= ahora ? "on" : ""} ${i % 2 ? "alto" : ""}" style="left:${pos(d.m)}%"><img src="${foto(d.f)}" alt=""><figcaption>${esc(d.h)}<br>${esc(d.fr)}</figcaption></figure>`).join("")}
+            <span class="tl-head-pin" style="left:${pos(ahora)}%"></span>
+          </div>
+        </section>`;
+      },
+    },
+    {
+      id: "e", titulo: "Recorrido hablado", donde: "Panel · lo que llegó hoy, un video de 40 s", ancho: 860,
+      marcas: ["recorrido simulado"],
+      html: () => `
+        <section class="reco">
+          <div class="reco-vid"><img src="${foto("foto-03.jpg")}" alt=""><span class="reco-play">${I("play", 22)}</span><span class="reco-dur">0:40</span>
+            <div class="reco-who"><b>Luis Pérez</b><span>Video sin texto · 17:55</span></div></div>
+          <ol class="reco-list">${RECORRIDO.map((r) => `
+            <li><time>${esc(r.t)}</time>
+              <div><q>${esc(r.frase)}</q>
+                <div class="reco-dato"><span class="chip">${I("flag", 11)}${esc(r.frente)}</span><b>${esc(r.dato)}</b><span class="reco-ok">${I("check", 11)}${esc(r.ok)}</span></div></div></li>`).join("")}
+          </ol>
+        </section>`,
+    },
+    {
+      id: "f", titulo: "El plano se enciende", donde: "Mesa del jurado · plano impreso con anillos de luz", ancho: 860,
+      marcas: ["kit de Daniel", "ilustración"],
+      nota: "Un ESP32 lee el estado de cada frente cada 2 s y prende el anillo bajo ese frente, con los colores del radar.",
+      html: () => {
+        const colores = { F09: "red", F05: "red", F03: "amber", F07: "green", F04: "green", F02: "green" };
+        return `
+        <section class="mesa">
+          <div class="hoja">${planoSVG({ colores: {}, escala: 19, cls: "impreso", nombres: false })}
+            ${Object.entries(colores).map(([id, c]) => {
+              const r = PLANO.recintos.find((q) => q.id === id), p = PLANO.pisos.find((q) => q.id === r.piso);
+              return `<span class="led ${c}" style="left:${(p.x + r.x + r.w / 2 + 0.6) * 19}px;top:${(r.z + r.d / 2 + 0.6) * 19}px"></span>`;
+            }).join("")}
+          </div>
+          <div class="esp">${I("tower", 13)}ESP32 · anillos WS2812B</div>
+        </section>`;
+      },
     },
   ],
 };
