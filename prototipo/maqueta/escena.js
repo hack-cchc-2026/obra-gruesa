@@ -36,7 +36,7 @@ window.ESCENA = {
     { id: "partidas", label: "Partidas de hoy con reporte", valores: ["2 de 3", "2 de 3", "2 de 3", "3 de 3", "3 de 3"],
       sub: ["sin reporte: focos del hall", "sin reporte: focos del hall", "preguntando por los focos", "todas", "todas"] },
     { id: "hh", label: "HH adicionales sin respaldo", opcion: true, valores: ["0", "9", "9", "9", "0"],
-      sub: ["sin posibles adicionales", "1 posible adicional", "1 posible adicional", "1 posible adicional", "respaldo N° 07 enviado"] },
+      sub: ["sin posibles adicionales", "1 posible adicional · ≈ $108.000", "1 posible adicional · ≈ $108.000", "1 posible adicional · ≈ $108.000", "respaldo N° 07 enviado"] },
   ],
 
   // Bars are [start, end) in day units of the window; .3 = 11:00, .6 = 14:00 (workday 08:00 to 18:00).
@@ -92,8 +92,11 @@ window.ESCENA = {
       titulo: "Mañana la tabiquería cerraría la oficina 7 sobre una canalización sin recibir",
       donde: "Tabiquería, segunda cara · Oficina 7 · mar 08:00",
       evidencia: [
-        { tipo: "mensaje", autor: "Jorge Muñoz", hora: "16:45", texto: "no alcanzamos a terminar la canalización, faltaron cajas de derivación" },
-        { tipo: "dato", texto: "Protocolo de recepción de la canalización: pendiente (Paula Fuentes, calidad)" },
+        { tipo: "mensaje", autor: "Jorge Muñoz", hora: "16:45", texto: "no alcanzamos a terminar la canalización, faltaron cajas de derivación",
+          fuente: { tipo: "mensaje", autor: "Jorge Muñoz", rol: "Capataz eléctrico", hora: "16:45", texto: "Oficina 7: no alcanzamos a terminar la canalización, faltaron cajas de derivación. Mañana temprano las compro" } },
+        { tipo: "restriccion", texto: "Protocolo de recepción de la canalización: pendiente (Paula Fuentes, calidad)",
+          fuente: { tipo: "restriccion", descripcion: "Protocolo de recepción de la canalización eléctrica firmado antes de cerrar el tabique",
+            filas: [["Partida", "Tabiquería oficina 7 (cierre de segunda cara)"], ["Categoría", "Condiciones"], ["Responsable", "Paula Fuentes, calidad"], ["Se necesita", "martes 22"], ["Comprometida para", "lunes 21"], ["Estado", "pendiente"]] } },
       ],
       estados: [
         null,
@@ -117,8 +120,12 @@ window.ESCENA = {
       titulo: "Mañana llega 1 de 3 carpinteros a la escalera",
       donde: "Revestimiento madera · Escalera · mar 08:00",
       evidencia: [
-        { tipo: "tarja", texto: "Tarja del martes 22", filas: [["Luis Pérez", "P", "presente"], ["Hugo Castro", "L", "licencia"], ["Iván Torres", "TR", "trasladado de obra"]] },
-        { tipo: "dato", texto: "La restricción \"cuadrilla de 3 confirmada\" figura liberada desde el 17" },
+        { tipo: "tarja", texto: "Tarja del martes 22: Hugo Castro con licencia (L) e Iván Torres trasladado de obra (TR)",
+          fuente: { tipo: "tarja", dia: "2026-12-22", titulo: "Tarja del martes 22", especialidad: "Carpintería", destacar: ["Hugo Castro", "Iván Torres"],
+            nota: "El programa pide 3 carpinteros para el revestimiento de la escalera. La tarja deja 1 presente." } },
+        { tipo: "restriccion", texto: "La restricción \"cuadrilla de 3 confirmada\" figura liberada desde el 17",
+          fuente: { tipo: "restriccion", descripcion: "Cuadrilla de 3 carpinteros confirmada",
+            filas: [["Partida", "Revestimiento escalera con madera nueva"], ["Categoría", "Mano de obra"], ["Responsable", "Luis Pérez, carpintería"], ["Se necesita", "martes 22"], ["Estado", "liberada el jueves 17"], ["Respaldo", "confirmación por WhatsApp del 17 dic"]] } },
       ],
       estados: [
         null,
@@ -137,11 +144,13 @@ window.ESCENA = {
       id: "focos", tipo: "Sin reporte", icono: "eyeoff",
       titulo: "Los focos del hall no tienen reporte hoy y el programa los cierra mañana",
       donde: "Focos empotrados · Hall 2º piso · Jorge Muñoz",
-      evidencia: [{ tipo: "dato", texto: "Ninguna foto ni mensaje de la partida desde el viernes 18" }],
+      evidencia: [{ tipo: "programa", texto: "Ninguno de los 12 mensajes de hoy es de esta partida",
+        fuente: { tipo: "programa", descripcion: "Focos empotrados hall 2º piso",
+          filas: [["Frente", "Hall 2º piso"], ["Especialidad", "Electricidad"], ["Responsable", "Jorge Muñoz"], ["Inicio", "lunes 21"], ["Término", "martes 22"], ["Personas", "1"], ["Estado", "en curso"], ["Novedades de hoy", "ninguna de 12"]] } }],
       estados: [
         null,
         { estado: "persiguiendo", acciones: [{ h: "18:16", t: "Lo pregunto en la misma llamada a Jorge Muñoz, que es el capataz." }] },
-        { estado: "persiguiendo", acciones: [{ h: "18:21", t: "Preguntando en la llamada", vivo: true }] },
+        { estado: "persiguiendo", acciones: [{ h: "18:16", t: "Lo pregunto en la misma llamada a Jorge Muñoz, que es el capataz." }] },
         { estado: "resuelto", resumen: "Jorge confirmó en la llamada que quedaron listos.", acciones: [
           { h: "18:21", t: "En la llamada Jorge dijo: \"sí, los focos quedaron listos\". Lo marqué como avance del día." },
           { h: "18:22", t: "Le pedí una foto por el chat para el respaldo." } ] },
@@ -152,11 +161,19 @@ window.ESCENA = {
     },
     {
       id: "adicional", tipo: "Posible adicional", icono: "money", opcion: true,
+      // The HH value and the notice deadline are assumptions until the follow-up interview gives real ones.
+      evento: { hh: 9, detalleHH: "2 × 4,5 h", valorHH: 12000, plazoDias: 2 },
       titulo: "9 HH de pintura por rehacer un trabajo que no está en el programa",
       donde: "Pintura puertas · Hall 2º piso · Marcela Díaz",
       evidencia: [
-        { tipo: "audio", autor: "Marcela Díaz", hora: "17:40", dur: "0:18", texto: "tuvimos que lijar de nuevo las puertas del hall, el barniz del proveedor venía malo" },
-        { tipo: "tarja", texto: "Tarja de hoy", filas: [["Marcela Díaz", "4,5 h", "13:30 a 18:00"], ["Nicolás Vera", "4,5 h", "13:30 a 18:00"]], total: "9 HH" },
+        { tipo: "audio", autor: "Marcela Díaz", hora: "17:40", dur: "0:18", texto: "tuvimos que lijar de nuevo las puertas del hall, el barniz del proveedor venía malo",
+          fuente: { tipo: "audio", autor: "Marcela Díaz", rol: "Capataz de pintura", hora: "17:40", dur: "0:18", texto: "Tuvimos que lijar de nuevo las puertas del hall, el barniz del proveedor venía malo. Los dos toda la tarde",
+            extraido: [["Trabajo", "lijar de nuevo las puertas del hall"], ["Causa", "barniz del proveedor en mal estado"], ["Personas", "2 (Marcela Díaz y Nicolás Vera)"], ["Tiempo", "toda la tarde, 13:30 a 18:00"]] } },
+        { tipo: "tarja", texto: "Tarja de hoy: Marcela Díaz y Nicolás Vera presentes, \"los dos toda la tarde\" = 9 HH",
+          fuente: { tipo: "tarja", dia: "2026-12-21", titulo: "Tarja del lunes 21", especialidad: "Pintura", destacar: ["Marcela Díaz", "Nicolás Vera"],
+            nota: "2 personas × 4,5 h (13:30 a 18:00, \"toda la tarde\" según el audio) = 9 HH. La tarja no registra la hora; el tramo es la tarde de la jornada." } },
+        { tipo: "foto", texto: "Foto de Marcela Díaz, 14:20: puertas del hall en pintura",
+          fuente: { tipo: "foto", foto: "foto-09.jpg", autor: "Marcela Díaz", rol: "Capataz de pintura", hora: "14:20", frente: "Hall 2º piso", partida: "Pintura puertas" } },
       ],
       estados: [
         null,
@@ -171,6 +188,22 @@ window.ESCENA = {
       ],
     },
   ],
+
+  // Tarja simulada (datos/tarja_simulado.csv). P presente, L licencia, TR trasladado, NJ falta sin justificar, - sin turno.
+  tarja: [
+    { nombre: "Luis Pérez", especialidad: "Carpintería", "2026-12-21": "P", "2026-12-22": "P" },
+    { nombre: "Hugo Castro", especialidad: "Carpintería", "2026-12-21": "P", "2026-12-22": "L" },
+    { nombre: "Iván Torres", especialidad: "Carpintería", "2026-12-21": "NJ", "2026-12-22": "TR" },
+    { nombre: "Marcela Díaz", especialidad: "Pintura", "2026-12-21": "P", "2026-12-22": "P" },
+    { nombre: "Nicolás Vera", especialidad: "Pintura", "2026-12-21": "P", "2026-12-22": "P" },
+    { nombre: "Jorge Muñoz", especialidad: "Electricidad", "2026-12-21": "P", "2026-12-22": "P" },
+    { nombre: "Pedro Vidal", especialidad: "Tabiquería", "2026-12-21": "-", "2026-12-22": "P" },
+    { nombre: "Matías Herrera", especialidad: "Tabiquería", "2026-12-21": "-", "2026-12-22": "P" },
+    { nombre: "Sofía Navarro", especialidad: "Aseo", "2026-12-21": "P", "2026-12-22": "P" },
+    { nombre: "Carla Ibáñez", especialidad: "Aseo", "2026-12-21": "P", "2026-12-22": "P" },
+    { nombre: "Tomás Reyes", especialidad: "Pisos", "2026-12-21": "-", "2026-12-22": "-" },
+  ],
+  codigosTarja: { P: "presente", L: "licencia", TR: "trasladado de obra", NJ: "falta sin justificar", "-": "sin turno" },
 
   resueltasAntes: [
     { titulo: "Madera de la escalera", detalle: "Rodrigo Silva confirmó el despacho para el lunes 21", cuando: "vie 18" },
@@ -190,7 +223,7 @@ window.ESCENA = {
       { de: "Sofía Navarro", h: "08:50", foto: "foto-01.jpg" },
       { de: "Sofía Navarro", h: "09:30", texto: "buenos días a todos" },
       { de: "Sofía Navarro", h: "12:10", foto: "foto-06.jpg" },
-      { de: "Torre de control", h: "12:11", cita: { de: "Sofía Navarro", texto: "Foto", foto: "foto-06.jpg" }, texto: "Sofía, ¿esta foto es del dormitorio 2?", botones: ["Sí", "No, es otro"], usado: 0 },
+      { de: "Torre de control", h: "12:11", cita: { de: "Sofía Navarro", texto: "Foto", foto: "foto-06.jpg" }, texto: "Sofía, ¿esta foto es del dormitorio 2?", botones: ["Sí", "No, es otro"], respondidoDesde: 0 },
       { de: "Sofía Navarro", h: "12:14", texto: "si" },
       { de: "Marcela Díaz", h: "14:20", foto: "foto-09.jpg" },
       { de: "Sofía Navarro", h: "15:00", foto: "foto-04.jpg" },
@@ -207,10 +240,10 @@ window.ESCENA = {
         mensajes: [
           { aviso: "Torre de control es el agente de la obra Clorinda. Escribe a nombre de la oficina técnica y lo que toca a terceros lo aprueba una persona." },
           { dia: "Jueves 17" },
-          { h: "10:02", texto: "Luis, ¿confirmas la cuadrilla de 3 carpinteros para la escalera el martes 22?", botones: ["Sí, confirmo", "No"], usado: 0 },
+          { h: "10:02", texto: "Luis, ¿confirmas la cuadrilla de 3 carpinteros para la escalera el martes 22?", botones: ["Sí, confirmo", "No"], respondidoDesde: 0 },
           { yo: true, h: "10:15", texto: "si confirmado" },
           { dia: "Hoy" },
-          { h: "18:16", texto: "Luis, mañana a las 8 parte el revestimiento de la escalera con 3 carpinteros. En la tarja salen Hugo con licencia e Iván trasladado de obra.\n\n¿Consigues 2 para mañana?", botones: ["Sí, consigo 2", "Consigo 1", "No consigo"], usadoDesde: 3, usado: 1 },
+          { h: "18:16", texto: "Luis, mañana a las 8 parte el revestimiento de la escalera con 3 carpinteros. En la tarja salen Hugo con licencia e Iván trasladado de obra.\n\n¿Consigues 2 para mañana?", botones: ["Sí, consigo 2", "Consigo 1", "No consigo"], respondidoDesde: 3 },
           { yo: true, h: "18:21", texto: "consigo uno para las 10", desde: 3 },
           { h: "18:21", texto: "Gracias, Luis. Se lo paso a Camila Rojas para que decida y te aviso.", desde: 3 },
           { h: "18:29", texto: "Quedó así: mañana parten 2 desde las 10 y el término pasa al sábado 26. Andrés Soto ya está avisado.", desde: 4 },
@@ -233,13 +266,15 @@ window.ESCENA = {
 
   // The call, from src/contrato/ejemplos/calls.json (branch agente/diego/torre-control), call C-1.
   llamada: {
-    a: "Jorge Muñoz", rol: "Capataz eléctrico", hora: "18:20", duracion: "1:10",
+    a: "Jorge Muñoz", rol: "Capataz eléctrico", hora: "18:20", duracion: "1:10", segFin: 68,
+    // Which caption lines ask and answer each falla, so the panel can show the answer during the call.
+    preguntas: { oficina7: { pregunta: 1, respuesta: 2 }, focos: { pregunta: 3, respuesta: 4 } },
     lineas: [
-      { who: "agente", text: "Hola Jorge, te habla la torre de control de la obra Clorinda. Esta llamada es automática y queda registrada." },
-      { who: "agente", text: "Mañana a las 8 entra tabiquería a cerrar la oficina 7. ¿A qué hora queda lista la canalización?" },
-      { who: "persona", text: "Compro las cajas a las 8 y a las 11 está lista." },
-      { who: "agente", text: "Y los focos del hall del segundo piso, ¿quedaron listos hoy?" },
-      { who: "persona", text: "Sí, los focos quedaron listos." },
+      { who: "agente", seg: 1, text: "Hola Jorge, te habla la torre de control de la obra Clorinda. Esta llamada es automática y queda registrada." },
+      { who: "agente", seg: 12, text: "Mañana a las 8 entra tabiquería a cerrar la oficina 7. ¿A qué hora queda lista la canalización?" },
+      { who: "persona", seg: 27, text: "Compro las cajas a las 8 y a las 11 está lista." },
+      { who: "agente", seg: 42, text: "Y los focos del hall del segundo piso, ¿quedaron listos hoy?" },
+      { who: "persona", seg: 55, text: "Sí, los focos quedaron listos." },
     ],
     resumen: "Canalización de la oficina 7 lista mañana a las 11:00. Focos del hall terminados hoy.",
   },

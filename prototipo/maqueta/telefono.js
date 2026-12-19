@@ -95,7 +95,8 @@ function burbuja(m, prev, enGrupo) {
     const cita = m.cita ? `<div class="quote" style="--q:${T.colores[m.cita.de] || "#888"}"><div><b>${esc(m.cita.de)}</b><span>${I("camera", 12)}${esc(m.cita.texto)}</span></div>${m.cita.foto ? `<img src="${foto(m.cita.foto)}" alt="">` : ""}</div>` : "";
     cuerpo = `${nombre}${cita}<div class="txt">${esc(m.texto).replace(/\n/g, "<br>")}${meta(m)}</div>`;
   }
-  const botones = m.botones ? `<div class="quick">${m.botones.map((b) => `<a href="#" class="qr">${esc(b)}</a>`).join("")}</div>` : "";
+  const respondido = m.respondidoDesde !== undefined && paso >= m.respondidoDesde;
+  const botones = m.botones && !respondido ? `<div class="quick">${m.botones.map((b) => `<a href="#" class="qr">${esc(b)}</a>`).join("")}</div>` : "";
   return `<div class="row ${lado}" ${ancla}><div class="stack"><div class="bubble ${m.album ? "media" : ""} ${mismo ? "cont" : "tail"}">${cuerpo}</div>${botones}</div></div>`;
 }
 
@@ -187,24 +188,45 @@ function renderLlamada() {
   reproducir(caps);
 }
 
+const mmss = (seg) => `${String(Math.floor(seg / 60)).padStart(2, "0")}:${String(seg % 60).padStart(2, "0")}`;
+
+function avisarPanel(linea, seg) {
+  if (window.parent !== window) window.parent.postMessage({ tipo: "llamada", linea, reloj: mmss(seg) }, "*");
+}
+
+// Plays the captions word by word. The clock follows the real call: each line starts at its `seg`.
 function reproducir(caps) {
+  const L = E.llamada;
   const ms = 170;
   const pausa = 900;
   const inicios = [];
   let total = 600;
-  E.llamada.lineas.forEach((l) => { inicios.push(total); total += l.text.split(" ").length * ms + pausa; });
-  const duracion = 68; // seconds shown on the clock when the last caption ends (the call lasted 1:10)
-  const t0 = Date.now();
+  L.lineas.forEach((l) => { inicios.push(total); total += l.text.split(" ").length * ms + pausa; });
+  const marcas = [[0, 0], ...inicios.map((t, i) => [t, L.lineas[i].seg]), [total, L.segFin]];
+  const segEn = (t) => {
+    for (let k = 1; k < marcas.length; k++) {
+      const [t0, s0] = marcas[k - 1];
+      const [t1, s1] = marcas[k];
+      if (t <= t1) return Math.round(s0 + ((t - t0) / (t1 - t0)) * (s1 - s0));
+    }
+    return L.segFin;
+  };
+  let linea = -1;
+  let ultimo = "";
+  const inicio = Date.now();
   const reloj = setInterval(() => {
     const el = $("callsub");
     if (!el || fase !== "curso") return clearInterval(reloj);
-    const s = Math.min(Math.round(((Date.now() - t0) / total) * duracion), duracion);
-    el.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+    const seg = segEn(Date.now() - inicio);
+    el.textContent = mmss(seg);
+    const clave = `${linea}|${seg}`;
+    if (clave !== ultimo) { ultimo = clave; avisarPanel(linea, seg); }
   }, 250);
   timers.push(reloj);
   caps.forEach((c, i) => {
-    const palabras = E.llamada.lineas[i].text.split(" ");
+    const palabras = L.lineas[i].text.split(" ");
     timers.push(setTimeout(() => {
+      linea = i;
       caps.forEach((x) => x.classList.replace("now", "past"));
       c.classList.add("shown", "now");
       const span = c.querySelector(".cap-text");
@@ -222,6 +244,7 @@ function scrollCaps() {
 function terminar() {
   fase = "fin";
   renderLlamada();
+  avisarPanel(E.llamada.lineas.length, E.llamada.segFin + 2);
   if (window.parent !== window) window.parent.postMessage({ tipo: "llamada-fin" }, "*");
 }
 

@@ -5,6 +5,8 @@ const clampPaso = (n) => Math.min(Math.max(n, 1), E.pasos.length) - 1;
 let paso = clampPaso(parseInt(params.get("paso") || "1", 10));
 const embed = params.get("embed") === "1";
 const decisiones = {}; // local approvals made by clicking in the panel, keyed by falla id
+const lineaInicial = params.has("llamada") ? parseInt(params.get("llamada"), 10) : -1;
+let enVivo = { linea: lineaInicial, reloj: lineaInicial >= 0 ? `00:${String(window.ESCENA.llamada.lineas[lineaInicial]?.seg ?? 0).padStart(2, "0")}` : "00:00" };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -45,27 +47,30 @@ function render() {
 }
 
 function renderKpis() {
-  const activas = E.fallas.map(estadoDe).filter(Boolean);
-  const decidir = activas.filter((s) => s.estado === "decidir").length;
-  const persigue = activas.filter((s) => s.estado === "persiguiendo").length;
-  const resueltas = activas.filter((s) => s.estado === "resuelto").length;
+  const activas = E.fallas.map((f) => ({ f, s: estadoDe(f) })).filter((x) => x.s);
+  const de = (estado) => activas.filter((x) => x.s.estado === estado);
+  const decidir = de("decidir");
+  const persigue = de("persiguiendo").length;
+  const resueltas = de("resuelto").length;
 
   $("kpis").innerHTML = E.kpis.map((k) => {
     let valor = k.valores?.[paso];
     let sub = esc(k.sub?.[paso] || "");
     let extra = "";
+    let destino = "";
     if (k.id === "fallas") {
-      valor = activas.length ? String(decidir + persigue) : "–";
-      sub = activas.length && !decidir && !persigue ? `<span class="tag green"><i></i>${resueltas} resueltas hoy</span>` : activas.length
-        ? [decidir && `<span class="tag red"><i></i>${decidir} ${decidir === 1 ? "espera" : "esperan"} tu decisión</span>`,
+      valor = activas.length ? String(decidir.length + persigue) : "–";
+      sub = activas.length && !decidir.length && !persigue ? `<span class="tag green"><i></i>${resueltas} resueltas hoy</span>` : activas.length
+        ? [decidir.length && `<button type="button" class="tag red link" data-ir-card="${decidir[0].f.id}"><i></i>${decidir.length} ${decidir.length === 1 ? "espera" : "esperan"} tu decisión</button>`,
            persigue && `<span class="tag amber"><i></i>${persigue} el agente persigue</span>`,
            resueltas && `<span class="tag green"><i></i>${resueltas} ${resueltas === 1 ? "resuelta" : "resueltas"}</span>`].filter(Boolean).join("")
         : "el agente revisa mañana a las 18:16";
     }
+    if (k.id === "hh" && activas.some((x) => x.f.id === "adicional")) destino = "adicional";
     if (k.id === "reporte") extra = `<div class="meter"><span style="width:${parseInt(valor, 10)}%"></span></div>`;
     const tone = k.id === "hh" && valor !== "0" ? "money" : "";
     return `
-    <div class="kpi kpi-${k.id} ${k.opcion ? "opcion" : ""}">
+    <div class="kpi kpi-${k.id} ${k.opcion ? "opcion" : ""} ${destino ? "clickable" : ""}" ${destino ? `data-ir-card="${destino}" role="button" tabindex="0" title="Ver la tarjeta"` : ""}>
       <div class="kpi-label">${esc(k.label)}${k.opcion ? `<span class="tag-opcion">Opción B</span>` : ""}</div>
       <div class="kpi-row"><div class="kpi-value ${tone}">${esc(valor)}</div><div class="kpi-sub">${sub}</div></div>
       ${extra}
@@ -74,10 +79,11 @@ function renderKpis() {
 }
 
 function renderFallas() {
+  const scroll = $("fallas").scrollTop;
   const lista = E.fallas
-    .map((f) => ({ f, s: estadoDe(f) }))
+    .map((f, i) => ({ f, i, s: estadoDe(f) }))
     .filter((x) => x.s)
-    .sort((a, b) => (a.f.opcion ? 1 : 0) - (b.f.opcion ? 1 : 0) || ESTADO[a.s.estado].orden - ESTADO[b.s.estado].orden);
+    .sort((a, b) => ESTADO[a.s.estado].orden - ESTADO[b.s.estado].orden || a.i - b.i);
   const abiertas = lista.filter((x) => ["decidir", "persiguiendo"].includes(x.s.estado)).length;
   $("count").textContent = lista.length ? (abiertas ? `${abiertas} abiertas` : "todo resuelto") : "";
 
@@ -105,30 +111,79 @@ function renderFallas() {
       ${E.resueltasAntes.map((r) => `
         <div class="antes-item">${I("check", 13)}<div><b>${esc(r.titulo)}</b><span>${esc(r.detalle)}</span></div><time>${esc(r.cuando)}</time></div>`).join("")}
     </div>`;
+  $("fallas").scrollTop = scroll;
+  if (paso === 2 && enVivo.linea >= 0) seguirLlamada();
 }
 
-function evidencia(e) {
-  if (e.tipo === "mensaje") return `
-    <li class="ev">${I("chat", 14)}<div><span class="ev-who">${esc(e.autor)}, ${esc(e.hora)}</span> <q>${esc(e.texto)}</q></div></li>`;
-  if (e.tipo === "audio") return `
-    <li class="ev">${I("mic", 14)}<div><span class="ev-who">Audio de ${esc(e.autor)}, ${esc(e.hora)} · ${esc(e.dur)}</span> <q>${esc(e.texto)}</q></div></li>`;
-  if (e.tipo === "tarja") return `
-    <li class="ev">${I("table", 14)}<div class="ev-tarja">
-      <span class="ev-who">${esc(e.texto)}</span>
-      <table>${e.filas.map(([n, c, d]) => `<tr><td>${esc(n)}</td><td><span class="code ${["L", "TR"].includes(c) ? "bad" : ""}">${esc(c)}</span></td><td>${esc(d)}</td></tr>`).join("")}
-      ${e.total ? `<tr class="total"><td>Total</td><td colspan="2"><b>${esc(e.total)}</b></td></tr>` : ""}</table>
-    </div></li>`;
-  return `<li class="ev">${I("flag", 14)}<div>${esc(e.texto)}</div></li>`;
+// While the call is live, the column follows the card being worked on the phone.
+function seguirLlamada() {
+  const el = document.querySelector('.card[data-id="oficina7"]');
+  if (el) $("fallas").scrollTop = Math.max(el.offsetTop - 10, 0);
+}
+
+const EV_ICONO = { mensaje: "chat", audio: "mic", tarja: "table", foto: "camera", restriccion: "flag", programa: "doc" };
+
+function evidencia(f, e, i) {
+  let cuerpo;
+  if (e.tipo === "mensaje") cuerpo = `<span class="ev-who">${esc(e.autor)}, ${esc(e.hora)}</span> <q>${esc(e.texto)}</q>`;
+  else if (e.tipo === "audio") cuerpo = `<span class="ev-who">Audio de ${esc(e.autor)}, ${esc(e.hora)} · ${esc(e.dur)}</span> <q>${esc(e.texto)}</q>`;
+  else cuerpo = esc(e.texto);
+  return `
+    <li><button type="button" class="ev" data-fuente="${f.id}:${i}">${I(EV_ICONO[e.tipo] || "flag", 14)}<span class="ev-body">${cuerpo}</span><span class="ev-go">${I("arrowRight", 12)}</span></button></li>`;
+}
+
+const pesos = (n) => `$${n.toLocaleString("es-CL")}`;
+
+function evento(f) {
+  const v = f.evento;
+  if (!v) return "";
+  return `
+    <div class="evento">
+      <div class="ev-cell"><span class="ev-lbl">Horas</span><b>${v.hh} HH</b><small>${esc(v.detalleHH)}</small></div>
+      <div class="ev-cell"><span class="ev-lbl">Monto</span><b>${pesos(v.hh * v.valorHH)}<sup>*</sup></b><small>${v.hh} × ${pesos(v.valorHH)} la HH</small></div>
+      <div class="ev-cell"><span class="ev-lbl">Plazo de aviso</span><b class="clock">${I("clock", 15)}${v.plazoDias} días<sup>*</sup></b><small>quedan para avisar</small></div>
+      <div class="ev-foot"><span class="sup">supuesto</span>Valor HH y plazo de aviso supuestos hasta tener los del contrato.</div>
+    </div>`;
+}
+
+const PERSONA = E.llamada.a.split(" ")[0];
+
+// Rows of "Lo que hizo el agente" while the call is live (step 3); `enVivo` comes from the phone.
+function accionesEnVivo(f, s) {
+  const q = E.llamada.preguntas[f.id];
+  if (paso !== 2 || !q || enVivo.linea < 0) return null;
+  const L = E.llamada;
+  const terminada = enVivo.linea >= L.lineas.length;
+  const filas = s.acciones.filter((a) => !a.vivo).map((a) => fila(a.h, esc(a.t)));
+  const estado = terminada ? `Llamada terminada · ${esc(L.duracion)}` : `En llamada · <b class="live-clock">${esc(enVivo.reloj)}</b>`;
+  const espera = !terminada && enVivo.linea < q.pregunta && f.id !== "oficina7" ? `<span class="live-note">lo pregunto después de la oficina 7</span>` : "";
+  filas.push(`<li class="${terminada ? "" : "vivo"} live"><time>${esc(L.hora)}</time><span>${I("phone", 12)}${estado}${terminada ? "" : `<span class="dots"><i></i><i></i><i></i></span>`}${espera}</span></li>`);
+  const muestraCaption = !terminada && f.id === "oficina7" && enVivo.linea !== q.respuesta;
+  if (muestraCaption) {
+    const l = L.lineas[enVivo.linea];
+    filas.push(`<li class="caption"><time></time><span><b>${l.who === "agente" ? "Torre de control" : esc(PERSONA)}</b>${esc(l.text)}</span></li>`);
+  }
+  if (enVivo.linea >= q.respuesta) {
+    filas.push(`<li class="respuesta ${enVivo.linea === q.respuesta ? "nueva" : ""}"><time>${esc(L.hora)}</time><span>${I("check", 12)}${esc(PERSONA)} respondió: "${esc(L.lineas[q.respuesta].text)}"</span></li>`);
+  }
+  return filas.join("");
+}
+
+function fila(h, html, cls = "") {
+  return `<li class="${cls}"><time>${esc(h)}</time><span>${html}</span></li>`;
 }
 
 function card(f, s) {
   const st = ESTADO[s.estado];
   const cerrada = s.estado === "resuelto" || s.estado === "rechazado";
-  const acciones = s.acciones.map((a) => `
-    <li class="${a.vivo ? "vivo" : ""}"><time>${esc(a.h)}</time><span>${a.vivo ? `${I("phone", 12)}` : ""}${esc(a.t)}${a.vivo ? `<span class="dots"><i></i><i></i><i></i></span>` : ""}</span></li>`).join("");
+  const vivo = accionesEnVivo(f, s);
+  const acciones = vivo ?? s.acciones.map((a) => fila(a.h,
+    `${a.vivo ? I("phone", 12) : ""}${esc(a.t)}${a.vivo ? `<span class="dots"><i></i><i></i><i></i></span>` : ""}`, a.vivo ? "vivo" : "")).join("");
+  const q = E.llamada.preguntas[f.id];
+  const recienRespondida = vivo && q && enVivo.linea === q.respuesta;
 
   return `
-  <article class="card ${st.cls} ${f.opcion ? "opcion" : ""} ${cerrada ? "cerrada" : ""}" data-id="${f.id}">
+  <article class="card ${st.cls} ${f.opcion ? "opcion" : ""} ${cerrada ? "cerrada" : ""} ${recienRespondida ? "flash" : ""}" data-id="${f.id}">
     ${f.opcion ? `<div class="opcion-band"><b>Opción B</b> · clímax alternativo, a decidir por el equipo</div>` : ""}
     <div class="card-top">
       <span class="tipo">${I(f.icono, 14)}${esc(f.tipo)}</span>
@@ -136,7 +191,8 @@ function card(f, s) {
     </div>
     <h3>${esc(f.titulo)}</h3>
     <div class="donde">${esc(f.donde)}</div>
-    ${cerrada ? `<div class="resumen">${esc(s.resumen || "")}</div>` : `<ul class="evid">${f.evidencia.map(evidencia).join("")}</ul>`}
+    ${evento(f)}
+    ${cerrada ? `<div class="resumen">${esc(s.resumen || "")}</div>` : `<ul class="evid">${f.evidencia.map((e, i) => evidencia(f, e, i)).join("")}</ul>`}
     <div class="hizo">
       <div class="hizo-head"><span class="tc">${I("tower", 11)}</span>Lo que hizo el agente</div>
       <ol class="tl">${acciones}</ol>
@@ -153,6 +209,74 @@ function card(f, s) {
         </div>
       </div>` : ""}
   </article>`;
+}
+
+function irACard(id) {
+  const el = document.querySelector(`.card[data-id="${id}"]`);
+  if (!el) return;
+  $("fallas").scrollTo({ top: Math.max(el.offsetTop - 10, 0), behavior: "smooth" });
+  el.classList.remove("flash");
+  void el.offsetWidth;
+  el.classList.add("flash");
+}
+
+// Evidence drawer: every line on a card opens its exact source.
+const FUENTE_TITULO = { mensaje: "Mensaje del grupo", audio: "Audio del grupo", tarja: "Tarja RR. HH.", foto: "Foto del grupo", restriccion: "Restricción", programa: "Programa" };
+
+function fuenteHtml(src) {
+  if (src.tipo === "mensaje") return `
+    <div class="src-meta">${esc(E.grupo)} · lunes 21, ${esc(src.hora)}</div>
+    <div class="wa-prev"><div class="wa-bubble"><b>${esc(src.autor)}</b><p>${esc(src.texto)}</p><time>${esc(src.hora)}</time></div></div>
+    <dl class="kv"><dt>Autor</dt><dd>${esc(src.autor)}, ${esc(src.rol.toLowerCase())}</dd><dt>Canal</dt><dd>WhatsApp, grupo de terreno</dd></dl>`;
+  if (src.tipo === "audio") return `
+    <div class="src-meta">${esc(E.grupo)} · lunes 21, ${esc(src.hora)} · ${esc(src.autor)}</div>
+    <div class="player">
+      <button type="button" class="play" data-play aria-label="Reproducir">${I("play", 16)}</button>
+      <div class="pl-track"><div class="pl-wave">${Array.from({ length: 48 }, (_, i) => `<i style="height:${5 + Math.round(Math.abs(Math.sin(i * 1.3) * 16 + Math.cos(i * 0.7) * 5))}px"></i>`).join("")}</div><div class="pl-prog" id="plprog"></div></div>
+      <span class="pl-dur">${esc(src.dur)}</span>
+    </div>
+    <div class="transc-box"><div class="src-lbl">Transcripción del agente</div><p>"${esc(src.texto)}"</p></div>
+    <div class="src-lbl">Lo que el agente sacó del audio</div>
+    <dl class="kv">${src.extraido.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>
+    <p class="src-note">Escucha el audio antes de reclamar. La transcripción la hace el agente y puede equivocarse.</p>`;
+  if (src.tipo === "tarja") {
+    const filas = E.tarja.map((t) => {
+      const c = t[src.dia];
+      const cls = src.destacar.includes(t.nombre) ? `hl ${["L", "TR", "NJ"].includes(c) ? "bad" : ""}` : t.especialidad === src.especialidad ? "same" : "other";
+      return `<tr class="${cls}"><td>${esc(t.nombre)}</td><td>${esc(t.especialidad)}</td><td><span class="code ${["L", "TR", "NJ"].includes(c) ? "bad" : ""}">${esc(c)}</span></td><td>${esc(E.codigosTarja[c])}</td></tr>`;
+    }).join("");
+    return `
+    <div class="src-meta">${esc(src.titulo)} · Excel de RR. HH., cargado a las 08:00</div>
+    <table class="tarja-full"><thead><tr><th>Trabajador</th><th>Especialidad</th><th colspan="2">Asistencia</th></tr></thead><tbody>${filas}</tbody></table>
+    <p class="src-callout">${esc(src.nota)}</p>`;
+  }
+  if (src.tipo === "foto") return `
+    <div class="src-meta">${esc(E.grupo)} · lunes 21, ${esc(src.hora)} · ${esc(src.autor)}</div>
+    <img class="src-photo" src="${foto(src.foto)}" alt="Foto de ${esc(src.autor)}, ${esc(src.hora)}">
+    <div class="src-lbl">El agente la asignó a</div>
+    <div class="chips"><span class="chip frente">${esc(src.frente)}</span><span class="chip">${esc(src.partida)}</span></div>`;
+  return `
+    <div class="src-desc">${esc(src.descripcion)}</div>
+    <dl class="kv">${src.filas.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+}
+
+function abrirFuente(clave) {
+  const [id, i] = clave.split(":");
+  const f = E.fallas.find((x) => x.id === id);
+  const e = f && f.evidencia[Number(i)];
+  if (!e || !e.fuente) return;
+  $("drawer-tipo").innerHTML = `${I(EV_ICONO[e.fuente.tipo] || "doc", 14)}${esc(FUENTE_TITULO[e.fuente.tipo])}`;
+  $("drawer-body").innerHTML = fuenteHtml(e.fuente);
+  $("drawer-cita").innerHTML = `Citada en <b>${esc(f.tipo)}</b> · ${esc(f.titulo)}`;
+  $("drawer").hidden = false;
+  document.querySelectorAll(".ev.on").forEach((x) => x.classList.remove("on"));
+  const b = document.querySelector(`[data-fuente="${clave}"]`);
+  if (b) b.classList.add("on");
+}
+
+function cerrarFuente() {
+  $("drawer").hidden = true;
+  document.querySelectorAll(".ev.on").forEach((x) => x.classList.remove("on"));
 }
 
 function renderGantt() {
@@ -282,13 +406,22 @@ function renderStepper() {
 function irA(n) {
   paso = Math.min(Math.max(n, 0), E.pasos.length - 1);
   Object.keys(decisiones).forEach((k) => delete decisiones[k]);
+  enVivo = { linea: -1, reloj: "00:00" };
+  cerrarFuente();
   if (!embed) history.replaceState(null, "", `?paso=${paso + 1}`);
   render();
+if (params.get("fuente")) abrirFuente(params.get("fuente"));
 }
 
 document.addEventListener("click", (e) => {
   const step = e.target.closest("[data-paso]");
   if (step) { e.preventDefault(); irA(Number(step.dataset.paso)); return; }
+  const destino = e.target.closest("[data-ir-card]");
+  if (destino) { irACard(destino.dataset.irCard); return; }
+  const ev = e.target.closest("[data-fuente]");
+  if (ev) { abrirFuente(ev.dataset.fuente); return; }
+  if (e.target.closest("[data-cerrar]")) { cerrarFuente(); return; }
+  if (e.target.closest("[data-play]")) { $("plprog").classList.remove("run"); void $("plprog").offsetWidth; $("plprog").classList.add("run"); return; }
   const btn = e.target.closest("[data-accion]");
   if (!btn) return;
   const id = btn.closest(".card").dataset.id;
@@ -307,17 +440,28 @@ document.addEventListener("click", (e) => {
     return;
   }
   render();
+if (params.get("fuente")) abrirFuente(params.get("fuente"));
 });
 
 document.addEventListener("keydown", (e) => {
   if (e.target.isContentEditable) return;
+  if (e.key === "Escape") { cerrarFuente(); return; }
+  if (e.key === "Enter" && e.target.dataset && e.target.dataset.irCard) { irACard(e.target.dataset.irCard); return; }
   if (embed) { if (e.key.startsWith("Arrow")) window.parent.postMessage({ tipo: "tecla", key: e.key }, "*"); return; }
   if (e.key === "ArrowRight") irA(paso + 1);
   if (e.key === "ArrowLeft") irA(paso - 1);
 });
 
 window.addEventListener("message", (e) => {
-  if (e.data && e.data.tipo === "paso") irA(e.data.paso);
+  const d = e.data || {};
+  if (d.tipo === "paso") irA(d.paso);
+  if (d.tipo === "llamada" && paso === 2) {
+    const cambioLinea = d.linea !== enVivo.linea;
+    enVivo = { linea: d.linea, reloj: d.reloj };
+    if (cambioLinea) { renderFallas(); renderKpis(); }
+    else document.querySelectorAll(".live-clock").forEach((x) => { x.textContent = d.reloj; });
+  }
 });
 
 render();
+if (params.get("fuente")) abrirFuente(params.get("fuente"));

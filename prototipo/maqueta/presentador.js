@@ -60,6 +60,7 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("message", (e) => {
   const d = e.data || {};
   if (d.tipo === "tecla") irA(paso + (d.key === "ArrowRight" ? 1 : d.key === "ArrowLeft" ? -1 : 0));
+  if (d.tipo === "llamada" && e.source === $("tel").contentWindow) $("panel").contentWindow.postMessage(d, "*");
   if (d.tipo === "llamada-fin" && E.pasos[paso].tel.vista === "llamada") setTimeout(() => irA(paso + 1), 1800);
 });
 window.addEventListener("resize", ajustar);
