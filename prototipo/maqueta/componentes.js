@@ -551,7 +551,7 @@ const D2 = {
                 <div class="jg-lbl">Tienen que saberlo</div>
                 <ul class="pl-quien">
                   <li><b>Jorge Muñoz</b><span>las cajas de derivación van en ese muro</span></li>
-                  <li><b>Pedro Vidal</b><span>cierra la segunda cara mañana a las 14:00</span></li>
+                  <li><b>Pedro Vidal</b><span>cierra la segunda cara mañana</span></li>
                   <li><b>Marcela Díaz</b><span>pinta la oficina 7 desde el lunes 28</span></li>
                 </ul>
                 <div class="actions"><button class="btn primary sm" type="button">${I("send", 13)}Avisar a los 3 con el plano</button><button class="btn ghost sm" type="button">Ver los dos planos</button></div>
@@ -1120,7 +1120,166 @@ const D5 = {
   ],
 };
 
-window.DOLORES = { D1, D2, D3, D4, D5 };
+/* ---------- D6. Los cambios y liberaciones no se avisan ---------- */
+
+const ACUSE_PASOS = [
+  { t: "Enviado", h: "18:28", ok: true },
+  { t: "Entregado", h: "18:28", ok: true },
+  { t: "Leído", h: "esperando", ok: false },
+  { t: "Acusado", h: "esperando", ok: false },
+];
+
+const PROPAGA = [
+  { n: "Jorge Muñoz", por: "Las cajas de derivación van en ese muro", est: "acuso", h: "11:24", txt: "Acusó: \"ok, corro las cajas 10 cm\"" },
+  { n: "Pedro Vidal", por: "Cierra la segunda cara de ese tabique", est: "leido", h: "11:31", txt: "Leído, sin acuse" },
+  { n: "Marcela Díaz", por: "Pinta la oficina 7 desde el lunes 28", est: "entregado", h: "11:21", txt: "Entregado, sin leer · la llamo a las 13:20" },
+];
+
+const D6 = {
+  id: "D6",
+  titulo: "Los cambios y liberaciones no se avisan",
+  cita: "\"No se avisa que se liberaron\" el ART (OT 20:16); \"el estructural lo movió 2 cm y el de aguas no se enteró\" (MH).",
+  items: [
+    {
+      id: "a", titulo: "Liberado, avisado al minuto", donde: "Panel y teléfono de Pedro Vidal · martes 22", ancho: 900,
+      marcas: ["simulado"],
+      html: () => pair("Panel · tarjeta de 448 px", `<div class="opts-card">${tarjeta({
+          estado: "green", icono: "check", tipo: "Frente liberado",
+          titulo: "La oficina 7 quedó liberada a las 11:05",
+          donde: "Tabiquería, segunda cara · Oficina 7 · mar 22",
+          evidencia: [{ icono: "doc", t: "Protocolo de recepción de la canalización, firmado por Paula Fuentes" }],
+          acciones: [
+            { h: "11:05", t: "Paula Fuentes firmó el protocolo. Cerré la restricción." },
+            { h: "11:05", t: "Le avisé a Pedro Vidal que el frente está libre desde ya." },
+            { h: "11:07", t: "Pedro respondió \"entramos a las 12\". Avisé a Andrés Soto." },
+          ],
+        })}</div>`)
+        + pair("Teléfono de Pedro Vidal · 390 px", telefono({
+          hora: "11:06", contacto: "Torre de control", sub: "Obra Clorinda", alto: 430,
+          mensajes: [
+            { dia: "Martes 22" },
+            { h: "11:05", texto: "Pedro, la oficina 7 quedó liberada: Paula Fuentes firmó la recepción de la canalización a las 11:05. ¿Entran antes de las 14:00?", botones: ["Entramos a las 12", "Seguimos a las 14:00"] },
+          ],
+        })),
+    },
+    {
+      id: "b", titulo: "ART que no estará", donde: "Panel · revisión del lookahead", ancho: 560,
+      marcas: ["usa D1.h", "ART simulado"],
+      html: () => tarjeta({
+        estado: "red", icono: "alert", tipo: "Restricción que falta",
+        titulo: "El retiro de protección de la pasarela es trabajo junto al vacío y no tiene ART",
+        donde: "Retiro protección y limpieza pasarela · mié 23 · Sofía Navarro",
+        evidencia: [
+          { icono: "doc", t: "Plano 2º piso: pasarela con piso de vidrio sobre el vacío de 540 cm" },
+          { icono: "table", t: "Restricciones de la partida: solo \"pintura sobre la pasarela terminada\"" },
+        ],
+        cuerpo: `<table class="lk-t art-t"><thead><tr><th>Restricción</th><th>Se necesita</th><th>Dueño</th></tr></thead><tbody>
+          <tr><td><b>Pintura sobre la pasarela terminada</b></td><td>mié 23</td><td>Marcela Díaz <span class="tag green"><i></i>liberada</span></td></tr>
+          <tr class="nueva"><td><b>ART de trabajo en altura</b> ${sup("nueva")}</td><td>mar 22, 17:00</td><td>Sofía Navarro <span class="tag amber"><i></i>sugerido</span></td></tr>
+        </tbody></table>`,
+        propuesta: "Agregar el ART como restricción de la partida, con Sofía Navarro de dueña y plazo el martes a las 17:00.",
+        botones: `<button class="btn primary" type="button">${I("check", 14)}Agregar</button><button class="btn" type="button">Otro dueño</button>`,
+      }),
+    },
+    {
+      id: "c", titulo: "Acuse con reloj", donde: "Panel · aviso fuera de turno a un subcontrato", ancho: 760,
+      marcas: ["simulado"],
+      html: () => `
+        <section class="acuse">
+          <div class="ac-main">
+            <div class="jg-lbl">Aviso a Pedro Vidal · Tabiques Sur · WhatsApp</div>
+            <p class="ac-msg">"Pedro, mañana la tabiquería de la oficina 7 entra a las 14:00, no a las 8. La canalización queda lista a las 11."</p>
+            <ol class="ac-pasos">${ACUSE_PASOS.map((p) => `<li class="${p.ok ? "ok" : ""}"><i>${p.ok ? I("check", 11) : ""}</i><b>${p.t}</b><span>${p.h}</span></li>`).join("")}</ol>
+          </div>
+          <div class="ac-side">
+            <div class="ac-reloj"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="52" class="r-bg"/><circle cx="60" cy="60" r="52" class="r-fg" stroke-dasharray="${2 * Math.PI * 52}" stroke-dashoffset="${2 * Math.PI * 52 * (1 - 91 / 92)}"/></svg>
+              <div><b>1 h 31 min</b><span>para llamar</span></div></div>
+            <ol class="ac-esc">
+              <li class="now"><time>20:00</time>Si no acusa, llamo a Pedro</li>
+              <li><time>07:00</time>Si sigue sin acuse, llamo a Andrés Soto antes de que salga la cuadrilla</li>
+            </ol>
+          </div>
+        </section>`,
+    },
+    {
+      id: "d", titulo: "El cambio llega a todos", donde: "Panel · avisos de la rev B del plano", ancho: 860,
+      marcas: ["usa D2.d", "simulado"],
+      html: () => `
+        <section class="propaga">
+          <header class="cr-head"><div><b>ARQ-02 rev B: el tabique norte de la oficina 7 se corre 10 cm</b><span>Llegó a las 11:20 · avisé a las 11:21 a los 3 que trabajan en ese muro</span></div>
+            <div class="cr-stats"><span class="cr-stat"><b>1</b> acusó</span><span class="cr-stat amber"><b>2</b> sin acuse</span></div></header>
+          <ul class="pr-list">${PROPAGA.map((p) => `
+            <li class="${p.est}">
+              <div class="pr-thumb">${planoSVG({ pisos: ["of"], colores: { F09: "yellow" }, escala: 6, nombres: false })}</div>
+              <div class="pr-who"><b>${esc(p.n)}</b><span>${esc(p.por)}</span></div>
+              <div class="pr-est"><span class="pr-dot"></span><span>${esc(p.txt)}</span><time>${esc(p.h)}</time></div>
+            </li>`).join("")}
+          </ul>
+          <footer class="cr-foot">Cada uno recibe el recorte del plano con el cambio marcado, no el PDF entero.</footer>
+        </section>`,
+    },
+    {
+      id: "e", titulo: "Folio en borrador", donde: "Panel · tras aprobar el cambio de la oficina 7", ancho: 620,
+      marcas: ["borrador", "folio simulado"],
+      nota: "Según las bases simuladas de D2.c, la ITO aprueba los cambios por escrito en el libro de obra (Art. 15.3).",
+      html: () => `
+        <section class="folio">
+          <header><span>Libro de obra · Obra Clorinda</span><b>Folio 47</b><span class="tag amber"><i></i>Borrador</span></header>
+          <dl class="fo-kv">
+            <dt>Fecha</dt><dd>Lunes 21 de diciembre de 2026, 18:30</dd>
+            <dt>Asunto</dt><dd>Cambio de horario de la tabiquería de la oficina 7</dd>
+          </dl>
+          <p class="fo-txt">Por falta de cajas de derivación, la canalización eléctrica de la oficina 7 termina el martes 22 a las 11:00. La tabiquería de Tabiques Sur entra el mismo día a las 14:00, después de la recepción de la canalización por calidad.</p>
+          <div class="fo-resp"><span class="chip">${I("chat", 11)}Mensaje de Jorge Muñoz, 16:45</span><span class="chip">${I("phone", 11)}Llamada de 1 min 10 s, 18:20</span><span class="chip">${I("check", 11)}Aprobó Camila Rojas, 18:28</span></div>
+          <div class="fo-firmas"><div><span class="fo-linea"></span><b>Andrés Soto</b><span>Jefe de obra · pendiente</span></div><div><span class="fo-linea"></span><b>ITO</b><span>pendiente</span></div></div>
+          <footer><button class="btn primary" type="button">${I("send", 13)}Mandar a Andrés para firmar</button><button class="btn ghost" type="button">Editar</button></footer>
+        </section>`,
+    },
+    {
+      id: "f", titulo: "Tarjeta ART en el tótem", donde: "Frente de la pasarela · tótem del kit de Daniel", ancho: 780,
+      marcas: ["kit de Daniel", "ilustración"],
+      html: () => `
+        <section class="totem-sc">
+          <div class="totem">
+            <div class="tt-ring green"></div>
+            <div class="tt-screen ok"><b>PASARELA</b><span>ART leído · liberado</span></div>
+            <div class="tt-rfid"><div class="tt-card"><b>ART</b><span>Pasarela · mié 23</span></div><span class="tt-wave"></span></div>
+            <div class="tt-grill">${"<i></i>".repeat(16)}</div>
+          </div>
+          <div class="tt-side">
+            <div class="jg-lbl">Lo que pasa al apoyar la tarjeta</div>
+            <ol class="tt-pasos">
+              <li><time>07:52</time>El prevencionista apoya la tarjeta del ART firmado en el tótem.</li>
+              <li><time>07:52</time>El anillo pasa de rojo a verde y la restricción se cierra en el panel.</li>
+              <li><time>07:52</time>A Sofía Navarro le llega: "Pasarela liberada, el ART está firmado. Pueden entrar."</li>
+            </ol>
+            <p class="ld-priv tt-priv">${I("eyeoff", 12)} La tarjeta identifica el permiso, nunca a un trabajador: no es control de asistencia.</p>
+          </div>
+        </section>`,
+    },
+    {
+      id: "g", titulo: "DIAT con reloj de 24 h", donde: "Panel · accidente avisado por audio", ancho: 560,
+      marcas: ["simulado", "no validado con la OT"],
+      nota: "Plazo de 24 h según el ISL. La DIAT la presenta el empleador del trabajador, aquí Tabiques Sur, a su mutual. La torre arma el borrador y no inventa datos médicos.",
+      html: () => `
+        <section class="diat">
+          <header class="di-head"><div><span class="tipo">${I("alert", 13)}Accidente avisado</span><b>Borrador de DIAT para Tabiques Sur</b></div>
+            <div class="di-reloj"><b>23 h 40 min</b><span>vence mié 23, 15:40</span></div></header>
+          <div class="di-audio"><span class="aud-play sm">${I("play", 12)}</span><div><b>Audio de Pedro Vidal · mar 22, 16:00 · 0:09</b><q>se cortó la mano el Matías con una placa, hace como 20 minutos. Lo llevamos a la mutual</q></div></div>
+          <dl class="aud-kv di-kv">
+            <dt>Trabajador</dt><dd>Matías Herrera <span class="aud-src">de la tarja</span></dd>
+            <dt>Empleador</dt><dd>Tabiques Sur <span class="aud-src">del directorio</span></dd>
+            <dt>Lugar</dt><dd>Oficina 7, 2º piso</dd>
+            <dt>Hora</dt><dd>15:40 <span class="aud-src">según el audio, "hace como 20 minutos"</span></dd>
+            <dt>Lesión</dt><dd class="vacio">La escribe quien firma</dd>
+          </dl>
+          <footer class="ci-foot"><span>La envía una persona, nunca la torre.</span><div class="actions"><button class="btn primary sm" type="button">${I("send", 12)}Mandar a Pedro Vidal</button><button class="btn ghost sm" type="button">Descartar</button></div></footer>
+        </section>`,
+    },
+  ],
+};
+
+window.DOLORES = { D1, D2, D3, D4, D5, D6 };
 
 /* ---------- Page ---------- */
 
