@@ -171,7 +171,12 @@ quien grabó, y así se reporta.
 
 ## Dirección visual
 
-"Deslumbrante, con marcas interesantes y que se vea bien" (Diego L.).
+"Deslumbrante, con marcas interesantes y que se vea bien" (Diego L.), dentro de lo vigente en `main`:
+
+- **D-002:** el diseño es sencillo y de lectura muy rápida, pero no minimalista. El brillo está en las
+  marcas y el movimiento, no en la cantidad de cosas.
+- **D-001:** en el tiempo 5 los riesgos de mañana se revisan uno por uno, como cartas tipo Tinder,
+  cada una con su acción propuesta (Seguir) y su evidencia.
 
 - **Fondo:** sala de análisis oscura (grafito, no negro puro).
 - **Color:** el acento ámbar y el verde de la torre, y los tokens de `prototipo/maqueta/` para no
