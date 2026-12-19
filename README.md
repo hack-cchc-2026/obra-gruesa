@@ -23,11 +23,13 @@ qué necesita para funcionar en una empresa real.
 | --- | --- |
 | `GLOSSARY.md` | el lenguaje de la obra para todo lo que ve una persona: demo, Discord y pitch (el código va en inglés) |
 | `docs/adr/` | decisiones difíciles de revertir, con su porqué |
+| `docs/descubrimiento/` | entrevistas, fuentes, síntesis y dolores de la obra, con el método Lean Startup |
 | `docs/conectar-discord.md` | cómo conectar tu Claude al Discord del equipo |
 | `docs/agents/` | cómo trabajan los agentes: playbook del enjambre, tickets, docs de dominio |
 | `AGENTS.md` | reglas para cualquier agente que trabaje en el repo (`CLAUDE.md` lo importa) |
 | `.claude/settings.json` | activa las skills de Matt Pocock (`mattpocock/skills`), entrega la lista de términos del glosario al iniciar sesión, activa `.githooks/` y le niega a Claude Code el push a `main` |
 | `tools/discord-mcp/` | servidor MCP que conecta los agentes con Discord |
+| `tools/transcripcion/` | pipeline local que transcribe una grabación y separa los hablantes |
 | `src/` | el producto (se crea al empezar a construirlo) |
 
 Las carpetas con punto (`.agents/`, `.claude/`, `.codex/`, `.github/`, `.mcp.json`) están en la ruta
