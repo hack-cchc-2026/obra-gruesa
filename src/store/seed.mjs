@@ -1,11 +1,11 @@
 // Builds the initial state of the Clorinda scene (Monday 2026-12-21, 18:15 Chile) from the CSVs in
-// prototipo/datos/. Photos and fronts are real; people, programa, tarja and messages are simulated.
+// src/datos/. Photos and fronts are real; people, programa, tarja and messages are simulated.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-export const DATA_DIR = join(HERE, "..", "..", "prototipo", "datos");
+export const DATA_DIR = join(HERE, "..", "datos");
 export const PHOTO_DIR = join(DATA_DIR, "fotos");
 
 export const SCENE = {

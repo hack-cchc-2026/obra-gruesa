@@ -114,7 +114,7 @@ over SSE at `GET /api/events` (`event: change`). Clients keep a local copy of th
 | `POST /api/scene/reset` | | Reloads the seed (the scene at 18:15 before the audit) |
 | `POST /api/scene/step` | `{ step }` | Plays the scene up to a step (see `src/escena/`) |
 | `GET /api/report?date=` | | Daily report JSON |
-| `GET /media/fotos/:file` | | Real Clorinda photos from `prototipo/datos/fotos/` |
+| `GET /media/fotos/:file` | | Real Clorinda photos from `src/datos/fotos/` |
 
 Routes live in `src/server/routes/<piece>.mjs`. Each file exports `routes`: an array of
 `{ method, path, handler(req, res, ctx) }`, where `path` may have `:params` and `ctx` is

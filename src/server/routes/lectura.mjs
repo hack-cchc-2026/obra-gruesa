@@ -15,7 +15,7 @@ async function answer(ctx, read) {
 
 function readPhotoRoute(req, res, ctx) {
   const { file, author_id, at, text } = ctx.body || {};
-  if (!file) return ctx.send(400, { error: "Falta file: el nombre de una foto de prototipo/datos/fotos/" });
+  if (!file) return ctx.send(400, { error: "Falta file: el nombre de una foto de src/datos/fotos/" });
   const state = ctx.store.snapshot();
   const name = basename(file);
   const msg = state.messages.find((m) => m.photo === name);

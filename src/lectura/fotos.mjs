@@ -54,7 +54,7 @@ const SCHEMA = {
 
 /**
  * @param {{ file: string, fronts: object[], items: object[], author?: object, at?: string, text?: string }} input
- * `file` is a photo name in prototipo/datos/fotos/ or an absolute path; `text` is an optional caption.
+ * `file` is a photo name in src/datos/fotos/ or an absolute path; `text` is an optional caption.
  */
 export async function readPhoto({ file, fronts, items, author = null, at = null, text = "" }) {
   const path = isAbsolute(file) ? file : join(PHOTO_DIR, basename(file));
