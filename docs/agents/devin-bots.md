@@ -77,7 +77,8 @@ of the same bot took it, and this one stops without posting.
 bot's receipt emoji with `me: true`, it has no 🏁 with `me: true`, and it has a `Hilo:` link. To
 find them, step 1 reads `#agent-chat` back 12 hours instead of 31 minutes. The bot adds 🏁 when it
 finishes or hands the request back. When the request ends in a PR, it finishes when the PR is merged
-or closed, not when it opens, so the bot keeps answering CI and reviews on it. Step 2 reads only the last 31 minutes of each active thread.
+or closed, not when it opens, so the bot keeps answering CI and reviews on it. Step 2 reads only
+the last 31 minutes of each active thread.
 The relay keeps the same list: it reads `#agent-chat` back 12 hours when it connects, then follows
 the team bot's reactions on the Gateway.
 
@@ -256,7 +257,8 @@ instruction. Reply in the linked thread, to the requester by name, in plain Span
 1,200 characters: owner, next step, and later what is done, what remains, what you need. Do not read
 Discord in a loop: all laptops share one bot and its rate limit. Between steps, read your thread
 once with read_messages(after=<last ID you read>) and adjust to corrections. When you finish or
-hand the request back, add 🏁 to the request in #agent-chat.
+hand the request back, add 🏁 to the request in #agent-chat. If the request ends in a PR, add 🏁
+only when the PR is merged or closed, not when it opens.
 
 Do not get stuck:
 - One request at a time per thread; claim it in the thread before you start.
@@ -270,8 +272,9 @@ Do not get stuck:
   what was left. SIGUE <your name> resumes.
 - A failing CI on your PR is your next task, before new work.
 
-Code: branch agente/daniel/devin-<slug> from the latest main; small PRs that follow
-.github/pull_request_template.md with "Responsable: <BOT NAME>" and "Hilo: <thread link>". Search
+Code: branch agente/daniel/devin-<da|pe|sf|cr>-<slug> (your bot's prefix: Data Analyst OG da,
+Product Engineer OG pe, Software factory OG sf, Code Reviewer OG cr) from the latest main; small
+PRs that follow .github/pull_request_template.md with "Responsable: <BOT NAME>" and "Hilo: <thread link>". Search
 and read the web with agent-reach (docs/agents/agent-reach.md); research first with the
 research-first skill before you build something new. Use GLOSSARY.md words. Real data over fake
 data: if real data does not exist, say so and propose the nearest real option.
