@@ -339,18 +339,23 @@ async function humans(channel, msg, emoji) {
 
 async function postConversation(note, prUrl, c, added) {
   const cut = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
-  const lines = [`📝 **${note.title || "Reunión"}** · ${chile(note.created_at)} (Chile)`, prUrl ? `PR: ${prUrl}` : "", ""];
-  if (c) {
-    lines.push(cut(c.resumen ?? "", 600), "");
-    if (added.ideas.length) lines.push(`💡 **Ideas:** ${added.ideas.map((i) => `**${i.id}** ${cut(i.texto, 120)}`).join(" · ")}`);
+  // Shrinks item texts until the message fits in one Discord message (2000 chars).
+  const build = (n) => {
+    const lines = [`📝 **${note.title || "Reunión"}** · ${chile(note.created_at)} (Chile)`];
+    if (prUrl) lines.push(`PR: ${prUrl}`);
+    lines.push("");
+    if (!c) return [...lines, cut((note.summary_text || note.summary_markdown || "").trim(), 1500)].join("\n");
+    lines.push(cut(c.resumen ?? "", 5 * n), "");
+    if (added.ideas.length) lines.push(`💡 **Ideas:** ${added.ideas.map((i) => `**${i.id}** ${cut(i.texto, n)}`).join(" · ")}`);
     if (c.aprendizajes.length) lines.push(`🔎 **Aprendizajes:** ${c.aprendizajes.length} (en el PR y en el rumbo)`);
-    if (added.preguntas.length) lines.push(`❓ **Preguntas:** ${added.preguntas.map((p) => `**${p.id}** ${cut(p.texto, 100)}`).join(" · ")}`);
-    if (c.tareas.length) lines.push(`☑️ **Tareas:** ${c.tareas.map((t) => cut(`${t.texto}${t.responsable ? ` (${t.responsable})` : ""}`, 100)).join(" · ")}`);
+    if (added.preguntas.length) lines.push(`❓ **Preguntas:** ${added.preguntas.map((p) => `**${p.id}** ${cut(p.texto, n)}`).join(" · ")}`);
+    if (c.tareas.length) lines.push(`☑️ **Tareas:** ${c.tareas.map((t) => cut(`${t.texto}${t.responsable ? ` (${t.responsable})` : ""}`, n)).join(" · ")}`);
     lines.push(added.decisiones.length ? `🧭 **${added.decisiones.length} decisión(es) propuesta(s)** abajo: reaccionen ✅ para que pase a vigente o ❌ para descartarla.` : "🧭 Sin decisiones propuestas.");
-  } else {
-    lines.push(cut((note.summary_text || note.summary_markdown || "").trim(), 1500));
-  }
-  const first = await say(lines.filter((l, i) => l || i < 3).join("\n"));
+    return lines.join("\n");
+  };
+  let n = 140;
+  while (build(n).length > 1990 && n > 30) n -= 10;
+  const first = await say(build(n));
   for (const d of added.decisiones) {
     const m = await say(`🧭 **${d.id} · propuesta** — ${d.texto}${d.cita ? `\n> ${cut(d.cita, 200)}` : ""}\nReacciona ${YES} para hacerla vigente o ${NO} para descartarla.`);
     d.msg = m.id;
