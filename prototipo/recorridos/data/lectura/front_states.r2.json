@@ -144,7 +144,8 @@
     "frame_t": null,
     "frame": null,
     "box": null,
-    "confidence": 0.6
+    "confidence": 0.6,
+    "_prompt_observed": "Dormitorio amoblado y terminado"
   },
   {
     "id": "r2-9",
@@ -158,7 +159,8 @@
     "frame_t": null,
     "frame": null,
     "box": null,
-    "confidence": 0.5
+    "confidence": 0.5,
+    "_prompt_observed": "Dormitorio amoblado con ventanal"
   },
   {
     "id": "r2-10",
@@ -172,7 +174,8 @@
     "frame_t": null,
     "frame": null,
     "box": null,
-    "confidence": 0.6
+    "confidence": 0.6,
+    "_prompt_observed": "Dormitorio amoblado"
   },
   {
     "id": "r2-11",

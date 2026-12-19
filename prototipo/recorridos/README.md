@@ -11,6 +11,7 @@ cuadros con el prompt, incluida la instrucción de sistema y el esquema de respu
 Nunca se versionan respuestas que citen cuadros privados. Esta política se aplica a
 las nuevas incorporaciones: la caché heredada no se modifica en este cambio.
 
-La lectura omite el texto sin evidencia pública de las observaciones y los estados
-guardados. Al repetir r1 → r2, la lectura usa ese texto solo dentro del prompt para
-reutilizar las respuestas ya guardadas.
+Sin evidencia pública, `observed` queda vacío en las observaciones y los estados.
+La CLI guarda el texto original en un campo interno para reconstruir el prompt del
+siguiente recorrido, aunque falte la caché del anterior. Ese campo no se envía al
+navegador ni se muestra en el informe de evaluación.

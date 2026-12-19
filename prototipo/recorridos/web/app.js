@@ -144,6 +144,9 @@ const changeTitle = (c) =>
   : c.kind === "fuera_de_programa" ? `Piso nuevo en el ${front(c.front_id).name.toLowerCase().replace("hall", "hall")}`
   : c.item_id ? item(c.item_id).name : front(c.front_id).name;
 const isHero = (c) => c.before?.frame && c.after?.frame && c.after.box && !BEDROOM_FRONTS.has(c.front_id);
+const hasRedactedDescription = (c) => c.observed_before === "" || c.observed_after === "";
+const canInspect = (c) => isHero(c) || hasRedactedDescription(c);
+const observationText = (observed) => observed === "" ? "Sin descripción pública" : observed;
 
 /* ---------- Plano of the nine frentes (schematic from the maqueta radar, not to scale) ---------- */
 const FLOORS = [
@@ -361,7 +364,7 @@ function addObs(o, live) {
   feed.insertAdjacentHTML("afterbegin", `<div class="obs" style="${live ? "" : "animation:none"}">${shot}<div class="obs-body">
     <div class="obs-top"><span class="chip front">${esc(front(o.front_id).name)}</span><span class="chip state ${o.state}">${STATE_LABEL[o.state]}</span>
     <span class="conf" title="confianza">${confWord(o.confidence)}<i style="--c:${Math.round(o.confidence * 100)}%"></i></span></div>
-    <div class="obs-text"><b>${esc(what)}</b>. ${esc(o.observed)}</div></div></div>`);
+    <div class="obs-text"><b>${esc(what)}</b> · ${esc(observationText(o.observed))}</div></div></div>`);
   while (feed.children.length > 8) feed.lastElementChild.remove();
 }
 function hitFront(id, live) {
@@ -421,28 +424,30 @@ function renderCompare() {
   cs.forEach((c) => (tally[c.verdict] = (tally[c.verdict] || 0) + 1));
   $("#cmp-tally").innerHTML = Object.entries(tally).map(([v, n]) => `<span><i style="background:${VERDICT[v].dot}"></i><b>${n}</b>${VERDICT[v].label.toLowerCase()}</span>`).join("");
   $("#cmp-sub").textContent = `${dayLabel(S.prev.date, true)} contra hoy, ${dayLabel(S.obra.today, true)}, frente por frente`;
-  const order = [...cs.filter(isHero), ...cs.filter((c) => !isHero(c))];
+  const order = [...cs.filter(isHero), ...cs.filter((c) => canInspect(c) && !isHero(c)), ...cs.filter((c) => !canInspect(c))];
   $("#cmp-list").innerHTML = order.map((c, i) => {
     const v = VERDICT[c.verdict];
     const th = isHero(c)
       ? `${shotHtml(c.before, 30, 52, { noMarks: true, frontId: c.front_id })}${shotHtml(c.after, 30, 52, { noMarks: true, frontId: c.front_id })}`
       : `<span class="ico-box">${icon(BEDROOM_FRONTS.has(c.front_id) ? "bed" : "eyeoff", 22)}</span>`;
     const why = BEDROOM_FRONTS.has(c.front_id) ? "estado del frente" : c.verdict === "no_visto" ? "el recorrido no pasa" : `${STATE_LABEL[c.from]?.toLowerCase()} → ${STATE_LABEL[c.to]?.toLowerCase()}`;
-    return `<button class="ch ${isHero(c) ? "" : "flat"}" data-ch="${c.id}" style="animation-delay:${i * 60}ms" ${isHero(c) ? "" : "tabindex=-1"}>
+    return `<button class="ch ${canInspect(c) ? "" : "flat"}" data-ch="${c.id}" style="animation-delay:${i * 60}ms" ${canInspect(c) ? "" : "tabindex=-1"}>
       <span class="ch-th">${th}</span><span class="ch-body"><b>${esc(changeTitle(c))}</b><span><i style="background:${v.dot}"></i>${v.label} · ${esc(front(c.front_id).name)} · ${why}</span></span></button>`;
   }).join("");
 }
 function selectChange(id, animate = true) {
   const c = change(id);
-  if (!c || !isHero(c)) return;
+  if (!c || !canInspect(c)) return;
   S.cmpSel = id;
   $$(".ch").forEach((b) => b.classList.toggle("on", b.dataset.ch === id));
   const v = VERDICT[c.verdict];
   const before = changeLabel(c, "before"), after = changeLabel(c, "after");
   const wipe = $("#wipe");
+  const hasFrames = Boolean(c.before?.frame || c.after?.frame);
+  wipe.classList.toggle("no-frames", !hasFrames);
   wipe.style.setProperty("--mc", v.color);
-  $("#wipe-before").innerHTML = shotHtml(c.before, WIPE_W, WIPE_H, { color: "#cfcac1", label: before.label, anim: animate, frontId: c.front_id });
-  $("#wipe-after").innerHTML = shotHtml(c.after, WIPE_W, WIPE_H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id, align: "right" });
+  $("#wipe-before").innerHTML = hasFrames ? shotHtml(c.before, WIPE_W, WIPE_H, { color: "#cfcac1", label: before.label, anim: animate, frontId: c.front_id }) : "";
+  $("#wipe-after").innerHTML = hasFrames ? shotHtml(c.after, WIPE_W, WIPE_H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id, align: "right" }) : '<div class="wipe-empty">Sin cuadros públicos para comparar</div>';
   $("#wipe-tag-l").textContent = `${dayLabel(S.prev.date)} · antes`;
   $("#wipe-tag-r").textContent = `Hoy ${dayLabel(S.obra.today)}`;
   if (animate) {
@@ -456,10 +461,10 @@ function selectChange(id, animate = true) {
     <h2 class="cd-title">${esc(changeTitle(c))}</h2>
     <div class="cd-sub">${{ partida: "Partida", restriccion: "Restricción", fuera_de_programa: "Sin partida en el programa", frente: "Frente" }[c.kind]} · ${esc(front(c.front_id).name)}${c.item_id && c.kind === "restriccion" ? ` · para ${esc(item(c.item_id).name.toLowerCase())}` : ""}</div>
     <div class="transition" style="--mc:${v.color}"><span class="st">${STATE_LABEL[c.from]}</span><span class="arrow">${icon("arrowRight", 26)}</span><span class="st to">${STATE_LABEL[c.to]}</span></div>
-    <div class="seen-pair"><div><small>${dayLabel(S.prev.date)} · antes</small><p>${esc(c.observed_before)}</p></div><div class="now"><small>Hoy · ${dayLabel(S.obra.today)}</small><p>${esc(c.observed_after)}</p></div></div>
+    <div class="seen-pair"><div><small>${dayLabel(S.prev.date)} · antes</small><p>${esc(observationText(c.observed_before))}</p></div><div class="now"><small>Hoy · ${dayLabel(S.obra.today)}</small><p>${esc(observationText(c.observed_after))}</p></div></div>
     <div class="confbar" style="--mc:${v.color}">Confianza ${confWord(c.confidence)}<i style="--c:${pct}%"></i><b>${pct} %</b></div>
     ${impactHtml(c)}
-    <div class="cd-note">Las tomas de los dos días no son idénticas: se compara el estado del frente, no la foto. Arrastra la cortina.</div>`;
+    ${hasFrames ? '<div class="cd-note">Las tomas de los dos días no son idénticas: se compara el estado del frente, no la foto. Arrastra la cortina.</div>' : ""}`;
 }
 // What the change means for the program: the stamp it backs in beat 4.
 function impactHtml(c) {
@@ -481,7 +486,7 @@ function initWipe() {
   const wipe = $("#wipe");
   let drag = false;
   const set = (e) => { const r = wipe.getBoundingClientRect(); wipe.style.setProperty("--split", `${clamp(((e.clientX - r.left) / r.width) * 100, 0, 100)}%`); };
-  wipe.addEventListener("pointerdown", (e) => { drag = true; wipe.classList.remove("glide"); wipe.setPointerCapture(e.pointerId); set(e); });
+  wipe.addEventListener("pointerdown", (e) => { if (wipe.classList.contains("no-frames")) return; drag = true; wipe.classList.remove("glide"); wipe.setPointerCapture(e.pointerId); set(e); });
   wipe.addEventListener("pointermove", (e) => drag && set(e));
   wipe.addEventListener("pointerup", () => (drag = false));
 }
@@ -883,7 +888,7 @@ function onEnter(n) {
   S.here = n;
   renderRail();
   const key = (k) => `${S.run?.id}:${k}`;
-  if (n === 3 && S.changes && S.entered[3] !== key(3)) { S.entered[3] = key(3); selectChange(S.changes.find(isHero)?.id, true); }
+  if (n === 3 && S.changes && S.entered[3] !== key(3)) { S.entered[3] = key(3); selectChange((S.changes.find(isHero) ?? S.changes.find(canInspect))?.id, true); }
   if (n === 4 && S.plan_update && S.entered[4] !== key(4)) { S.entered[4] = key(4); renderGantt(true); }
   if (n === 5 && S.manana && S.entered[5] !== key(5)) { S.entered[5] = key(5); renderDeck(true); }
   if (n === 6) { renderTrack(); renderAccept(); if (S.phone) renderPhone(false); }

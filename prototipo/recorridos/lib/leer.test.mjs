@@ -193,6 +193,7 @@ test("fresh r1 and r2 replay from cache without publishing private observation t
       const privateTs = new Set(cuadros.filter((f) => f.private).map((f) => f.t));
       for (const o of observaciones.filter((o) => privateTs.has(o.frame_t))) {
         assert.equal(o.observed, "");
+        assert.ok(!Object.hasOwn(o, "_prompt_observed"));
       }
     },
   });
@@ -201,7 +202,10 @@ test("fresh r1 and r2 replay from cache without publishing private observation t
   for (const states of [r1, r2]) {
     const privateOnly = states.filter((s) => s.state !== "no_visto" && s.frame === null);
     assert.ok(privateOnly.length > 0);
-    for (const state of privateOnly) assert.equal(state.observed, "");
+    for (const state of privateOnly) {
+      assert.equal(state.observed, "");
+      assert.ok(!Object.hasOwn(state, "_prompt_observed"));
+    }
   }
   const replayCalls = calls.slice(oldCalls);
   assert.ok(replayCalls.length > 0);

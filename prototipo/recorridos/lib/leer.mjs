@@ -204,6 +204,15 @@ export function stateKey(s) {
   return [s.kind, s.front_id, s.item_id ?? null, s.constraint_id ?? null].join("|");
 }
 
+export function statesForStorage(states) {
+  const privateObserved = privatePromptContext.get(states);
+  if (!privateObserved) return states;
+  return states.map((state) => {
+    const observed = privateObserved.get(stateKey(state));
+    return observed === undefined ? state : { ...state, _prompt_observed: observed };
+  });
+}
+
 /**
  * One front_state per key. The state is the one of the most confident observation; the frame shown is
  * the most confident observation with that state not marked private. Partidas active on `date` that
@@ -277,7 +286,7 @@ function contextBlock(obra, previous, date) {
     const privateObserved = privatePromptContext.get(previous);
     for (const s of seen) {
       const ids = [s.item_id, s.constraint_id].filter(Boolean).join(" ");
-      const observed = privateObserved?.get(stateKey(s)) ?? s.observed;
+      const observed = privateObserved?.get(stateKey(s)) ?? s._prompt_observed ?? s.observed;
       lines.push(`- ${s.kind} ${s.front_id}${ids ? ` ${ids}` : ""}: ${s.state}. ${observed}`);
     }
   }

@@ -73,7 +73,7 @@ test("the reading CLI handles claude output", async (t) => {
   });
 });
 
-test("separate CLI readings replay from cache and save redacted states", (t) => {
+test("r2 replays from its cache using saved redacted r1 states without the r1 cache", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "leer-cache-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const path of ["lib", "scripts", "data/obra.json", "data/cache", "data/recorridos"]) {
@@ -91,5 +91,10 @@ test("separate CLI readings replay from cache and save redacted states", (t) => 
     const privateOnly = states.filter((s) => s.state !== "no_visto" && s.frame === null);
     assert.ok(privateOnly.length > 0);
     assert.ok(privateOnly.every((s) => s.observed === ""));
+    if (args[0] === "r1") {
+      const { calls } = JSON.parse(readFileSync(join(dir, "data/lectura/llamadas.r1.json"), "utf8"));
+      assert.ok(calls.length > 0);
+      for (const { cacheKey } of calls) rmSync(join(dir, "data/cache", `${cacheKey}.json`));
+    }
   }
 });
