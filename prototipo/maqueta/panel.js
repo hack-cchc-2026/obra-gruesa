@@ -98,7 +98,7 @@ function renderFallas() {
     <div class="empty">
       <div class="empty-ico">${I("sparkle", 20)}</div>
       <div class="empty-title">A las 18:16 el agente revisa mañana</div>
-      <p>Cruza el programa con la tarja, las restricciones y lo que llegó hoy. Aquí aparece solo lo que va a fallar o lo que cuesta plata; si una partida va bien, no dice nada.</p>
+      <p>Cruza el programa con la tarja, las restricciones y lo que llegó hoy. Aquí aparece solo lo que va a fallar o lo que cuesta HH; si una partida va bien, no dice nada.</p>
       <ul class="empty-list">
         <li>${I("table", 14)}Programa: 5 partidas parten mañana</li>
         <li>${I("users", 14)}Tarja del martes 22: 8 presentes, 2 ausentes</li>
@@ -132,17 +132,14 @@ function evidencia(f, e, i) {
     <li><button type="button" class="ev" data-fuente="${f.id}:${i}">${I(EV_ICONO[e.tipo] || "flag", 14)}<span class="ev-body">${cuerpo}</span><span class="ev-go">${I("arrowRight", 12)}</span></button></li>`;
 }
 
-const pesos = (n) => `$${n.toLocaleString("es-CL")}`;
-
 function evento(f) {
   const v = f.evento;
   if (!v) return "";
   return `
     <div class="evento">
       <div class="ev-cell"><span class="ev-lbl">Horas</span><b>${v.hh} HH</b><small>${esc(v.detalleHH)}</small></div>
-      <div class="ev-cell"><span class="ev-lbl">Monto</span><b>${pesos(v.hh * v.valorHH)}<sup>*</sup></b><small>${v.hh} × ${pesos(v.valorHH)} la HH</small></div>
       <div class="ev-cell"><span class="ev-lbl">Plazo de aviso</span><b class="clock">${I("clock", 15)}${v.plazoDias} días<sup>*</sup></b><small>quedan para avisar</small></div>
-      <div class="ev-foot"><span class="sup">supuesto</span>Valor HH y plazo de aviso supuestos hasta tener los del contrato.</div>
+      <div class="ev-foot"><span class="sup">supuesto</span>Plazo de aviso supuesto hasta tener el del contrato.</div>
     </div>`;
 }
 

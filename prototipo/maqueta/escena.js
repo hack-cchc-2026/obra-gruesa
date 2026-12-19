@@ -36,7 +36,7 @@ window.ESCENA = {
     { id: "partidas", label: "Partidas de hoy con reporte", valores: ["2 de 3", "2 de 3", "2 de 3", "3 de 3", "3 de 3"],
       sub: ["sin reporte: focos del hall", "sin reporte: focos del hall", "preguntando por los focos", "todas", "todas"] },
     { id: "hh", label: "HH adicionales sin respaldo", opcion: true, valores: ["0", "9", "9", "9", "0"],
-      sub: ["sin posibles adicionales", "1 posible adicional · ≈ $108.000", "1 posible adicional · ≈ $108.000", "1 posible adicional · ≈ $108.000", "respaldo N° 07 enviado"] },
+      sub: ["sin posibles adicionales", "1 posible adicional · 2 × 4,5 h", "1 posible adicional · 2 × 4,5 h", "1 posible adicional · 2 × 4,5 h", "respaldo N° 07 enviado"] },
   ],
 
   // Bars are [start, end) in day units of the window; .3 = 11:00, .6 = 14:00 (workday 08:00 to 18:00).
@@ -161,8 +161,8 @@ window.ESCENA = {
     },
     {
       id: "adicional", tipo: "Posible adicional", icono: "money", opcion: true,
-      // The HH value and the notice deadline are assumptions until the follow-up interview gives real ones.
-      evento: { hh: 9, detalleHH: "2 × 4,5 h", valorHH: 12000, plazoDias: 2 },
+      // The notice deadline is an assumption until the follow-up interview gives the real one. Quantified in HH only.
+      evento: { hh: 9, detalleHH: "2 × 4,5 h", plazoDias: 2 },
       titulo: "9 HH de pintura por rehacer un trabajo que no está en el programa",
       donde: "Pintura puertas · Hall 2º piso · Marcela Díaz",
       evidencia: [

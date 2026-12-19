@@ -5,9 +5,7 @@ const I = window.ICONOS;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const foto = (f) => `../datos/fotos/${f}`;
 
-// Assumed HH value until the follow-up interview gives a real one (same as the panel's adicional).
-const VALOR_HH = E.fallas.find((f) => f.id === "adicional").evento.valorHH;
-const pesos = (n) => `$${Math.round(n).toLocaleString("es-CL")}`;
+// Team rule: every cost is in HH (horas-hombre), never in pesos.
 const sup = (t = "supuesto") => `<span class="sup">${esc(t)}</span>`;
 
 /* ---------- Shared building blocks (same classes as panel.css) ---------- */
@@ -133,7 +131,7 @@ const D1 = {
     },
     {
       id: "c", titulo: "Opciones con su costo", donde: "Teléfono del jefe de obra (Andrés Soto) y tarjeta compacta del panel", ancho: 880,
-      marcas: ["HH y montos supuestos"],
+      marcas: ["HH estimadas"],
       html: () => {
         const op = OPCIONES_OFICINA7;
         const panel = `
@@ -150,7 +148,7 @@ const D1 = {
               </div>`).join("")}
             </div>
             ${op.filter((o) => o.bloqueada).map((o) => `<div class="opt-block">${I("x", 13)}<span><b>No la propongo:</b> ${esc(o.titulo)}. ${esc(o.consecuencias[0])}</span></div>`).join("")}
-            <div class="foot-sup">${sup()}<span>* Valor HH ${pesos(VALOR_HH)} y precios supuestos hasta tener los del contrato.</span></div>
+            <div class="foot-sup">${sup()}<span>* HH estimadas por la torre; las confirma el capataz antes de elegir.</span></div>
           </article>`;
         const tel = telefono({
           hora: "16:50", contacto: "Torre de control", sub: "en línea", alto: 820,
@@ -158,15 +156,15 @@ const D1 = {
             { dia: "Hoy" },
             { h: "16:49", texto: "Andrés, mañana la tabiquería entra a las 8 a la oficina 7, pero Jorge tiene la canalización lista recién a las 11. Te dejo dos opciones:" },
             ...op.filter((o) => !o.bloqueada).map((o) => ({ h: "16:49", html: `<div class="w-opt"><b>${o.id}. ${esc(o.titulo)}</b>${o.kv.map(([k, v, s]) => `<span>${esc(k)}: <b>${esc(v)}${s ? "*" : ""}</b></span>`).join("")}<em>${esc(o.consecuencias[0])}</em></div>` })),
-            { h: "16:49", texto: "Yo iría por A. *Valores HH supuestos.", botones: ["Elegir A", "Elegir B", "Llámame"] },
+            { h: "16:49", texto: "Yo iría por A. *HH estimadas.", botones: ["Elegir A", "Elegir B", "Llámame"] },
           ],
         });
         return `<div class="pair"><div class="pair-cap">Teléfono · 390 px</div>${tel}</div><div class="pair"><div class="pair-cap">Panel · tarjeta de 448 px</div>${panel}</div>`;
       },
     },
     {
-      id: "d", titulo: "Cada falla en pesos", donde: "Panel · franja en cada tarjeta de falla", ancho: 448,
-      marcas: ["valor HH supuesto"],
+      id: "d", titulo: "Cada falla en HH", donde: "Panel · franja en cada tarjeta de falla", ancho: 448,
+      marcas: [],
       nota: "La fórmula se abre al tocar el ícono ? de la franja; aquí se muestra abierta.",
       html: () => tarjeta({
         estado: "red", icono: "alert", tipo: "Frente no listo",
@@ -174,17 +172,16 @@ const D1 = {
         donde: "Tabiquería, segunda cara · Oficina 7 · mar 08:00",
         cuerpo: `
           <div class="costo">
-            <div class="costo-row">${I("money", 15)}<span><b>Si nadie hace nada:</b> 2 tabiqueros × 3 h parados = 6 HH ≈ <b>${pesos(6 * VALOR_HH)}</b></span><button type="button" class="costo-i" aria-label="Ver la fórmula">${I("question", 14)}</button></div>
-            <div class="costo-row sub"><span>Y si cierran igual y hay que abrir el tabique: +18 HH ≈ ${pesos(18 * VALOR_HH)}</span>${sup()}</div>
+            <div class="costo-row">${I("clock", 15)}<span><b>Si nadie hace nada:</b> 2 tabiqueros × 3 h parados = <b>6 HH</b></span><button type="button" class="costo-i" aria-label="Ver la fórmula">${I("question", 14)}</button></div>
+            <div class="costo-row sub"><span>Y si cierran igual y hay que abrir el tabique: +18 HH</span>${sup()}</div>
             <div class="costo-pop">
               <div class="src-lbl">Cómo lo calculo</div>
               <table>
                 <tr><td>Personas</td><td>2</td><td>tarja del martes: Pedro Vidal y Matías Herrera</td></tr>
                 <tr><td>Horas paradas</td><td>3 h</td><td>de 08:00 a 11:00, cuando Jorge dice que está la canalización</td></tr>
-                <tr><td>Valor HH</td><td>${pesos(VALOR_HH)}</td><td>${sup()} hasta tener el del contrato</td></tr>
-                <tr class="tot"><td>Total</td><td colspan="2">2 × 3 × ${pesos(VALOR_HH)} = ${pesos(6 * VALOR_HH)}</td></tr>
+                <tr class="tot"><td>Total</td><td colspan="2">2 personas × 3 h = 6 HH</td></tr>
               </table>
-              <p>Rehacer: abrir y volver a cerrar 2 caras, 2 personas × 9 h = 18 HH.</p>
+              <p>Rehacer: abrir y volver a cerrar 2 caras, 2 personas × 9 h = 18 HH (estimado).</p>
             </div>
           </div>`,
         acciones: [{ h: "16:46", t: "Le escribí a Jorge Muñoz para saber a qué hora termina." }],
@@ -219,7 +216,7 @@ const D1 = {
     },
     {
       id: "f", titulo: "Efecto dominó", donde: "Panel de la oficina técnica · Gantt con una falla seleccionada", ancho: 860,
-      marcas: ["escenario: +1 día", "valor HH supuesto"],
+      marcas: ["escenario: +1 día"],
       html: () => domino(),
     },
     {
@@ -276,7 +273,7 @@ const D1 = {
             <div class="split-end">${fin}</div>
           </div>`;
         return `<div class="split">
-          ${col("Sin torre", "sin", SPLIT.sin, `${I("alert", 16)}<span><b>09:00 mar: cuadrilla parada en oficina 7</b><small>2 tabiqueros × 3 h = 6 HH ≈ ${pesos(6 * VALOR_HH)} ${sup()}</small></span>`)}
+          ${col("Sin torre", "sin", SPLIT.sin, `${I("alert", 16)}<span><b>09:00 mar: cuadrilla parada en oficina 7</b><small>2 tabiqueros × 3 h = 6 HH paradas</small></span>`)}
           ${col("Con torre", "con", SPLIT.con, `${I("check", 16)}<span><b>16:52 lun: resuelto, tabiquería a las 14:00</b><small>0 HH paradas · Pedro Vidal avisado la tarde anterior</small></span>`)}
         </div>`;
       },
@@ -294,7 +291,7 @@ const D1 = {
           { icono: "mic", html: `<span class="ev-who">Audio del capataz, 11:20</span> <q>falta que pase calidad a ver la armadura</q>` },
           { icono: "flag", t: "Protocolo de inspección de armadura: pendiente (Paula Fuentes, calidad)" },
         ],
-        cuerpo: `<div class="costo"><div class="costo-row">${I("money", 15)}<span><b>Si llega y no se puede vaciar:</b> 8 m³ perdidos ≈ <b>${pesos(8 * 120000)}</b></span>${sup()}</div></div>`,
+        cuerpo: `<div class="costo"><div class="costo-row">${I("clock", 15)}<span><b>Si llega y no se puede vaciar:</b> 8 m³ perdidos y la cuadrilla esperando, 6 × 2 h = <b>12 HH</b></span>${sup()}</div></div>`,
         acciones: [{ h: "11:22", t: "Le pregunté a Paula Fuentes si alcanza a inspeccionar antes de las 13:00. Sin respuesta." }],
         propuesta: "Proponer a la planta reprogramar el camión a las 16:00 y avisar a Andrés Soto.",
         botones: `<button class="btn primary" type="button">${I("send", 14)}Proponer reprogramar a la planta</button><button class="btn ghost" type="button">Esperar a calidad</button>`,
@@ -305,10 +302,10 @@ const D1 = {
 
 const OPCIONES_OFICINA7 = [
   { id: "A", recomendada: true, titulo: "Mover la tabiquería a las 14:00",
-    kv: [["HH extra", "0"], ["Atraso", "6 h"], ["Costo", "$0"]],
+    kv: [["HH extra", "0"], ["Atraso", "6 h"], ["HH paradas", "0"]],
     consecuencias: ["La tabiquería termina el jueves 24 a mediodía en vez del miércoles 23.", "La pintura de la oficina 7 no se mueve: parte el lunes 28."] },
   { id: "B", titulo: "Adelantar la canalización a las 9",
-    kv: [["HH extra", "4 eléctricas", true], ["Atraso", "1 h"], ["Costo", pesos(4 * VALOR_HH), true]],
+    kv: [["HH extra", "4 eléctricas", true], ["Atraso", "1 h"], ["HH paradas", "2 tabiquería", true]],
     consecuencias: ["Jorge compra las cajas a las 7:30 y suma un ayudante de Eléctrica Andes.", "Depende de que la ferretería tenga las cajas a esa hora."] },
   { id: "C", bloqueada: true, titulo: "cerrar a las 8 sin recibir la canalización",
     consecuencias: ["Rompe el protocolo de calidad y, si algo falla, hay que abrir el tabique."] },
@@ -381,7 +378,7 @@ function domino() {
   <section class="dom">
     <header class="dom-head">
       <div><span class="tipo">${I("alert", 14)}Falla seleccionada</span><b>Canalización eléctrica · oficina 7</b></div>
-      <div class="dom-sum"><b>+1 día de atraso arrastra la tabiquería y deja a la pintura con 1 día de holgura (era 2)</b><span>≈ ${pesos(18 * VALOR_HH)} si Tabiques Sur llega igual: 2 × 9 h esperando ${sup()}</span></div>
+      <div class="dom-sum"><b>+1 día de atraso arrastra la tabiquería y deja a la pintura con 1 día de holgura (era 2)</b><span>18 HH si Tabiques Sur llega igual: 2 × 9 h esperando ${sup()}</span></div>
     </header>
     <div class="gantt dom-g" style="--lw: 210px">
       <div class="g-row g-head"><div class="g-label">Partida</div><div class="g-track" style="grid-template-columns:repeat(${n},1fr)">${dias.map((d, i) => `<div class="g-day ${i === 0 ? "today" : ""} ${d.libre ? "libre" : ""}"><span>${i === 0 ? "Hoy" : d.n}</span>${d.d}</div>`).join("")}</div></div>
