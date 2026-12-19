@@ -34,7 +34,9 @@ repo oficial, la persona que entrega agrega una vez el remoto y luego empuja:
 ```sh
 git remote add hackathon git@github.com:hack-cchc-2026/obra-gruesa.git
 ALLOW_MAIN_PUSH=1 git push hackathon main
-``` Si tu clon es anterior al cambio de repo, apúntalo al nuevo:
+```
+
+Si tu clon es anterior al cambio de repo, apúntalo al nuevo:
 `git remote set-url origin git@github.com:obra-gruesa-equipo/obra-gruesa.git`.
 
 ## 3b. Crea tu `.env`
