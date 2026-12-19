@@ -414,15 +414,7 @@ function llamadaTel({ nombre = "Torre de control", sub, nota, fase = "entrante",
   </div>`;
 }
 
-/* ---------- D2. La información no llega, o llega parcial y vieja ---------- */
-
-const EDAD_FRENTES = [
-  { frente: "Hall 2º piso", partida: "Focos empotrados · mañana 08:00", ultimo: "Sin datos desde el viernes 18", hace: "3 días", nivel: "red", pct: 100, simulado: true },
-  { frente: "Escalera", partida: "Revestimiento madera · mañana 08:00", ultimo: "Foto de Luis Pérez, 08:40", hace: "9 h 36 min", nivel: "amber", pct: 42 },
-  { frente: "Dormitorio 2", partida: "Aseo final · mañana 08:00", ultimo: "Foto de Sofía Navarro, 12:10", hace: "6 h 6 min", nivel: "amber", pct: 28 },
-  { frente: "Oficina 7", partida: "Tabiquería · mañana 08:00", ultimo: "Mensaje de Jorge Muñoz, 16:45", hace: "1 h 31 min", nivel: "green", pct: 8 },
-  { frente: "Hall 2º piso", partida: "Pintura puertas · mañana 08:00", ultimo: "Audio de Marcela Díaz, 17:40", hace: "36 min", nivel: "green", pct: 4 },
-];
+/* ---------- D2. Conseguir la información que hace falta para decidir ---------- */
 
 const CALLADOS = [
   { h: "08:05", de: "Rodrigo Silva", que: "Foto: llegó la madera", por: "Liberó la restricción de la madera; ya está en el lookahead" },
@@ -436,70 +428,202 @@ const CALLADOS = [
   { h: "18:05", de: "Andrés Soto", que: "3 fotos del recorrido", por: "Sin avance nuevo respecto de la mañana" },
 ];
 
+// Directory of the obra: actores_simulado.csv plus the WhatsApp group members (escena.telefono.miembros).
+const DIRECTORIO = [
+  { n: "Andrés Soto", rol: "Jefe de obra", emp: "Clorinda", fr: "Todos", tel: true, grupo: true },
+  { n: "Luis Pérez", rol: "Capataz carpintería", emp: "Maderas del Valle", fr: "Escalera, Dorm. 1", tel: true, grupo: true },
+  { n: "Marcela Díaz", rol: "Capataz pintura", emp: "Clorinda", fr: "Hall, Dorm. 1 y 2, Of. 7", tel: true, grupo: true },
+  { n: "Jorge Muñoz", rol: "Capataz eléctrico", emp: "Eléctrica Andes", fr: "Hall, Of. 7", tel: true, grupo: true },
+  { n: "Pedro Vidal", rol: "Capataz tabiquería", emp: "Tabiques Sur", fr: "Of. 7", tel: true, grupo: true },
+  { n: "Sofía Navarro", rol: "Capataz aseo", emp: "Clorinda", fr: "Acceso, Pasarela, Dorm. 2, Escalera", tel: true, grupo: true },
+  { n: "Rodrigo Silva", rol: "Bodega", emp: "Clorinda", fr: "Patio y acopio", tel: true, grupo: true },
+  { n: "Paula Fuentes", rol: "Calidad", emp: "Clorinda", fr: "Todos", tel: true, grupo: false, hueco: "amber", nota: "No está en el grupo; firma el protocolo de la oficina 7 mañana" },
+  { n: "Tomás Reyes", rol: "Capataz pisos", emp: "Pisos Centro", fr: "Dorm. 3", tel: false, grupo: false, hueco: "red", nota: "Sin teléfono y fuera del grupo; parte el lunes 28" },
+];
+
+// Clauses of the contract bases that a daily decision uses. The bases are simulated: we have no real ones.
+const BASES = [
+  { tema: "Aviso de adicionales", dice: "Por escrito al mandante dentro de 2 días hábiles desde el hecho", art: "Art. 14.2, p. 37", usa: "Reloj del adicional (D7)" },
+  { tema: "Horario de obra", dice: "Lunes a viernes de 08:00 a 18:00, 1 h de colación", art: "Art. 6.1, p. 12", usa: "HH de la tarja: 9 h por persona" },
+  { tema: "Multa por atraso", dice: "Por cada día corrido de atraso del término de obra", art: "Art. 22.1, p. 58", usa: "Si conviene recuperar un día perdido" },
+  { tema: "Quién aprueba cambios", dice: "La ITO, por escrito en el libro de obra", art: "Art. 15.3, p. 39", usa: "A quién llama la torre (D6)" },
+  { tema: "Aumento de plazo", dice: "Se pide dentro de 5 días hábiles desde la causa", art: "Art. 16.1, p. 41", usa: "Reloj de la petición de plazo" },
+];
+
+// Partida states from said to verified, with the age of the newest piece of evidence.
+const VALIDA = [
+  { p: "Pasarela, lista para retirar la protección", f: "Pasarela doble altura", e: 3, ev: "Marcela Díaz la liberó el 20 dic y la foto de Sofía Navarro de las 15:00 lo muestra", hace: "3 h" },
+  { p: "Madera para la escalera", f: "Patio y acopio", e: 2, ev: "Foto de Rodrigo Silva, 08:05", hace: "10 h" },
+  { p: "Puertas del hall, primera mano", f: "Hall 2º piso", e: 2, ev: "Foto 14:20 y mensaje 17:50 de Marcela Díaz", hace: "31 min" },
+  { p: "Focos del hall", f: "Hall 2º piso", e: 1, ev: "Jorge Muñoz en la llamada: \"quedaron listos\"", hace: "Ahora", pide: true },
+  { p: "Canalización oficina 7", f: "Oficina 7", e: 1, ev: "Jorge Muñoz: \"a las 11 está lista\" · mañana", hace: "Ahora" },
+];
+const ESTADOS = ["Dicho", "Con evidencia", "Verificado"];
+
 const D2 = {
   id: "D2",
-  titulo: "La información no llega, o llega parcial y vieja",
-  cita: "\"La información no llega… no está solucionado\" (OT 17:17); \"siempre es parcial y está desactualizada\" (MP).",
+  titulo: "Conseguir la información que hace falta para decidir",
+  cita: "\"La información no llega… no está solucionado\" (OT 17:17); \"siempre es parcial y está desactualizada\" (MP). Cada fuente entra solo si una decisión la usa.",
   items: [
     {
-      id: "a", titulo: "Persigue por chat", donde: "Teléfono de Jorge Muñoz, capataz eléctrico", ancho: 406,
-      marcas: ["en la maqueta"],
-      html: () => telefono({
-        hora: "18:16", contacto: "Torre de control", sub: "Obra Clorinda", alto: 520,
-        mensajes: [
-          { dia: "Hoy" },
-          { h: "18:16", texto: "Jorge, mañana a las 8 entra la tabiquería a cerrar la oficina 7. Tu mensaje de las 16:45 no dice cuándo terminas la canalización. ¿A qué hora queda lista?", botones: ["A las 11", "En la tarde", "Te mando un audio"] },
-        ],
-      }),
-    },
-    {
-      id: "b", titulo: "Llama si no contesta", donde: "Teléfono de Jorge Muñoz y tarjeta del panel, durante la llamada", ancho: 880,
-      marcas: ["en la maqueta"],
-      html: () => pair("Teléfono · 390 px", llamadaTel({ sub: "Obra Clorinda · llamada entrante", nota: "Te llama por la canalización de la oficina 7, que no dice cuándo termina", alto: 560 }))
-        + pair("Panel · tarjeta de 448 px", `<div class="opts-card">${tarjeta({
-          estado: "amber", icono: "alert", tipo: "Frente no listo",
-          titulo: "Mañana la tabiquería cerraría la oficina 7 sobre una canalización sin recibir",
-          donde: "Tabiquería, segunda cara · Oficina 7 · mar 08:00",
-          acciones: [
-            { h: "18:16", t: "Le escribí a Jorge Muñoz para saber a qué hora termina." },
-            { h: "18:19", t: "Sin respuesta. Pedro Vidal llega a las 8, así que lo llamo." },
-            { h: "18:20", cls: "vivo", html: `${I("phone", 12)}En llamada con Jorge Muñoz · 00:31<span class="dots"><i></i><i></i><i></i></span>` },
-            { h: "", cls: "caption", html: `<b>Jorge Muñoz</b>Compro las cajas a las 8 y a las 11 está lista.` },
-          ],
-        })}</div>`),
-    },
-    {
-      id: "c", titulo: "Le muestra la foto mientras habla", donde: "Teléfono de Jorge Muñoz, con la llamada en curso", ancho: 406,
-      marcas: [],
-      nota: "La torre elige la última foto de ese frente: la de Andrés Soto de las 18:05.",
-      html: () => telefono({
-        hora: "18:20", contacto: "Torre de control", sub: "Obra Clorinda", alto: 720, llamada: "En llamada · 00:24",
-        mensajes: [
-          { dia: "Hoy" },
-          { h: "18:16", texto: "Jorge, ¿a qué hora queda lista la canalización de la oficina 7?" },
-          { h: "18:20", html: fotoBurbuja("foto-07.jpg", "La oficina 7 a las 18:05, foto de Andrés Soto. ¿Las cajas que faltan son las de este muro?") },
-        ],
-      }),
-    },
-    {
-      id: "d", titulo: "Cada dato con su edad", donde: "Panel de la oficina técnica · franja de los frentes de mañana", ancho: 720,
-      marcas: ["1 fila simulada"],
+      id: "a", titulo: "Importa el programa", donde: "Panel · primera carga de la obra", ancho: 860, bloque: "Información base",
+      marcas: ["programa reconstruido para la demo"],
+      nota: "El programa ya existe en la obra y se importa. Para Clorinda lo reconstruimos: es el programa_lookahead_simulado.csv.",
       html: () => `
-        <section class="age">
-          <header class="age-head"><div><b>Frentes de mañana: hace cuánto sé algo</b><span>18:16 · cuenta desde el último mensaje, foto o audio de cada frente</span></div><span class="tag red"><i></i>1 sin datos hace 3 días</span></header>
-          <ol class="age-list">${EDAD_FRENTES.map((f) => `
-            <li class="age-row ${f.nivel}">
-              <div class="age-f"><b>${esc(f.frente)}</b><span>${esc(f.partida)}</span></div>
-              <div class="age-u">${esc(f.ultimo)}${f.simulado ? ` ${sup("simulado")}` : ""}</div>
-              <div class="age-bar"><span style="width:${f.pct}%"></span></div>
-              <b class="age-h">${esc(f.hace)}</b>
-            </li>`).join("")}
-          </ol>
-          <footer class="age-foot">${I("chat", 13)}Rojo: un frente que trabaja mañana y lleva más de un día sin datos. A Jorge Muñoz ya le pregunté por los focos.</footer>
+        <section class="imp">
+          <ol class="imp-steps"><li class="ok"><i>${I("check", 11)}</i>Archivo</li><li class="ok"><i>${I("check", 11)}</i>Columnas</li><li class="now"><i>3</i>Revisar</li></ol>
+          <div class="imp-body">
+            <div class="imp-col">
+              <div class="imp-file">${I("table", 18)}<div><b>Clorinda_programa.xlsx</b><span>Hoja "Programa" · 13 filas · también lee XER y XML de Primavera</span></div></div>
+              <div class="jg-lbl">Columnas del archivo → campos de la torre</div>
+              <table class="imp-map"><tbody>
+                ${[["Actividad", "Partida"], ["Inicio", "Inicio"], ["Fin", "Término"], ["Sector", "Frente"], ["Subcontrato", "Responsable"], ["Dotación", "Personas"]].map(([a, b]) => `<tr><td><code>${a}</code></td><td>${I("arrowRight", 12)}</td><td>${b}</td><td>${I("check", 13)}</td></tr>`).join("")}
+              </tbody></table>
+            </div>
+            <div class="imp-col">
+              <div class="imp-ok"><b>Programa cargado: 13 partidas</b><span>Lookahead de 3 semanas: 21 dic a 10 ene · 9 frentes</span></div>
+              <div class="imp-warn"><div class="imp-wh">${I("alert", 14)}<b>3 partidas sin frente: ¿a cuál van?</b></div>
+                <ul>
+                  <li><span>Retiro protección y limpieza pasarela<em>Sector: "Terminaciones 2º piso"</em></span><button class="btn sm" type="button">Pasarela doble altura</button></li>
+                  <li><span>Aseo final escalera y hall<em>Sector: "Escalera y hall"</em></span><button class="btn sm" type="button">Escalera</button></li>
+                  <li><span>Recepción final con el mandante<em>Sector vacío</em></span><button class="btn sm" type="button">Acceso 1er piso</button></li>
+                </ul>
+                <p class="imp-sug">El botón es la sugerencia de la torre; tocarlo la acepta.</p>
+              </div>
+            </div>
+          </div>
         </section>`,
     },
     {
-      id: "e", titulo: "El agente calla", donde: "Panel de la oficina técnica · franja sobre las tarjetas", ancho: 720,
+      id: "b", titulo: "Directorio de la obra", donde: "Panel · contactos que usan las llamadas y D1.e", ancho: 860, bloque: "Información base",
+      marcas: ["simulado", "teléfonos ocultos"],
+      html: () => `
+        <section class="dir">
+          <header class="cr-head"><div><b>Directorio de la obra</b><span>Planilla de contratistas + miembros del grupo de WhatsApp · 9 personas</span></div>
+            <div class="cr-stats"><span class="cr-stat">${I("check", 12)}<b>7</b> completos</span><span class="cr-stat amber"><b>2</b> con huecos</span></div></header>
+          <table class="cr-t dir-t">
+            <thead><tr><th>Persona</th><th>Empresa</th><th>Frentes</th><th>Teléfono</th><th>Grupo</th></tr></thead>
+            <tbody>${DIRECTORIO.map((d) => `
+              <tr class="${d.hueco || ""}"><td><b>${esc(d.n)}</b><span>${esc(d.rol)}</span>${d.nota ? `<div class="dir-nota">${I("alert", 11)}${esc(d.nota)}</div>` : ""}</td>
+                <td>${esc(d.emp)}</td><td>${esc(d.fr)}</td>
+                <td>${d.tel ? `<span class="dir-tel">+56 9 •••• ••••</span>` : `<span class="tag red"><i></i>falta</span>`}</td>
+                <td>${d.grupo ? `<span class="dir-ok">${I("check", 13)}</span>` : `<span class="dir-no">${I("x", 13)}</span>`}</td></tr>`).join("")}
+            </tbody>
+          </table>
+          <footer class="cr-foot">Camila Rojas, oficina técnica, usa el panel. La torre pide los huecos una vez, al cargar, y no de nuevo.</footer>
+        </section>`,
+    },
+    {
+      id: "c", titulo: "Lo que dicen las bases", donde: "Panel · cláusulas que usan las decisiones del día", ancho: 860, bloque: "Información base",
+      marcas: ["bases simuladas"],
+      nota: "No es una caja de preguntas: es una tabla corta sacada de las bases. No tenemos las bases reales de la obra; estas son inventadas para la demo.",
+      html: () => `
+        <section class="bases">
+          <header class="cr-head"><div><b>Bases administrativas · 5 cláusulas que usa la torre</b><span>Bases_Clorinda.pdf · 74 páginas · leídas el 14 dic</span></div></header>
+          <table class="cr-t bases-t">
+            <thead><tr><th>Tema</th><th>Lo que dice</th><th>Dónde</th><th>Lo usa</th></tr></thead>
+            <tbody>${BASES.map((b) => `<tr><td><b>${esc(b.tema)}</b></td><td>${esc(b.dice)}</td><td><a class="bases-art" href="#">${I("doc", 12)}${esc(b.art)}</a></td><td class="bases-usa">${esc(b.usa)}</td></tr>`).join("")}</tbody>
+          </table>
+          <footer class="cr-foot">La multa queda en días a propósito: el monto está en las bases y la torre no lo calcula.</footer>
+        </section>`,
+    },
+    {
+      id: "d", titulo: "Planos y versiones", donde: "Panel · llegó una revisión de plano", ancho: 860, bloque: "Información base",
+      marcas: ["simulado"],
+      nota: "La modificación de la oficina 7 está marcada en amarillo en el plano real de Clorinda. La rev B y su fecha son simuladas.",
+      html: () => `
+        <section class="planos">
+          <div class="pl-files">
+            <div class="jg-lbl">Planos de la obra</div>
+            <ul>
+              <li><span>${I("doc", 14)}ARQ-01 · Planta 1er piso</span><em>rev A</em></li>
+              <li class="nuevo"><span>${I("doc", 14)}ARQ-02 · Planta 2º piso y oficinas</span><em><s>rev A</s> rev B · hoy 11:20</em></li>
+              <li><span>${I("doc", 14)}ELE-02 · Eléctrico 2º piso</span><em>rev A</em></li>
+              <li><span>${I("doc", 14)}EST-01 · Estructura</span><em>rev A</em></li>
+            </ul>
+          </div>
+          <div class="pl-dif">
+            <div class="pl-dif-top"><b>ARQ-02 rev B: cambió 1 frente</b><span class="tag amber"><i></i>Oficina 7</span></div>
+            <div class="pl-dif-body">
+              <div class="pl-mini">${planoSVG({ pisos: ["of"], colores: { F09: "yellow" }, escala: 15 })}</div>
+              <div>
+                <p class="pl-que">El tabique norte de la oficina 7 se corre 10 cm hacia el pasillo.</p>
+                <div class="jg-lbl">Tienen que saberlo</div>
+                <ul class="pl-quien">
+                  <li><b>Jorge Muñoz</b><span>las cajas de derivación van en ese muro</span></li>
+                  <li><b>Pedro Vidal</b><span>cierra la segunda cara mañana a las 14:00</span></li>
+                  <li><b>Marcela Díaz</b><span>pinta la oficina 7 desde el lunes 28</span></li>
+                </ul>
+                <div class="actions"><button class="btn primary sm" type="button">${I("send", 13)}Avisar a los 3 con el plano</button><button class="btn ghost sm" type="button">Ver los dos planos</button></div>
+              </div>
+            </div>
+          </div>
+        </section>`,
+    },
+    {
+      id: "e", titulo: "El video del recorrido", donde: "Panel · video del jefe de obra al cierre", ancho: 860, bloque: "Información base",
+      marcas: ["video simulado", "recolector video_fin_del_dia"],
+      nota: "Para la demo el video se arma con las 3 fotos reales que Andrés Soto mandó a las 18:05.",
+      html: () => `
+        <section class="vid">
+          <div class="vid-top"><div class="vid-play">${I("play", 18)}</div><div><b>Recorrido de Andrés Soto · 18:05 · 1:12</b><span>Mandado al grupo · 3 frentes reconocidos</span></div></div>
+          <div class="vid-frames">${[["foto-05.jpg", "0:04", "Dormitorio 1", "Sin partida esta semana", ""], ["foto-08.jpg", "0:31", "Dormitorio 3", "Despejado para el piso del lunes 28", "green"], ["foto-07.jpg", "0:58", "Oficina 7", "Canalización sin terminar: coincide con Jorge", "amber"]].map(([f, t, fr, q, c]) => `
+            <figure class="vid-fr"><div class="vid-img"><img src="${foto(f)}" alt=""><span>${t}</span></div>
+              <figcaption><span class="chip frente">${I("flag", 11)}${fr}</span><span class="vid-q ${c}">${q}</span></figcaption></figure>`).join("")}
+          </div>
+          <footer class="cr-foot">${I("arrowRight", 12)} Cada cuadro queda en su frente del radar como evidencia del cierre del día.</footer>
+        </section>`,
+    },
+    {
+      id: "f", titulo: "Persigue lo que falta para decidir", donde: "Panel y teléfono de Jorge Muñoz", ancho: 900, bloque: "Información viva",
+      marcas: ["en la maqueta"],
+      html: () => `
+        <div class="falta">
+          <section class="falta-card">
+            <div class="jg-lbl">Decisión de mañana</div>
+            <b class="falta-q">¿Entra la tabiquería a cerrar la oficina 7 a las 8?</b>
+            <ul class="falta-list">
+              <li class="ok">${I("check", 13)}<span>Placas de yeso-cartón en obra<em>guía de despacho, 19 dic</em></span></li>
+              <li class="ok">${I("check", 13)}<span>Tabiques Sur confirmado para el 22<em>WhatsApp de Pedro Vidal, 18 dic</em></span></li>
+              <li class="no">${I("question", 13)}<span>Hora de término de la canalización<em>el mensaje de Jorge de las 16:45 no la dice</em></span></li>
+              <li class="dep">${I("clock", 13)}<span>Protocolo de Paula Fuentes<em>depende de la canalización</em></span></li>
+            </ul>
+            <div class="falta-tl">
+              <div><time>18:16</time>Le escribí a Jorge Muñoz con 3 botones.</div>
+              <div><time>18:19</time>Sin respuesta en 3 min.</div>
+              <div class="vivo"><time>18:20</time>${I("phone", 12)}Llamando a Jorge, con la foto de la oficina 7 en el chat<span class="dots"><i></i><i></i><i></i></span></div>
+            </div>
+          </section>
+          ${telefono({
+            hora: "18:20", contacto: "Torre de control", sub: "Obra Clorinda", alto: 700, llamada: "En llamada · 00:12",
+            mensajes: [
+              { dia: "Hoy" },
+              { h: "18:16", texto: "Jorge, mañana a las 8 entra la tabiquería a cerrar la oficina 7. ¿A qué hora queda lista la canalización?", botones: ["A las 11", "En la tarde", "Te mando un audio"] },
+              { h: "18:20", html: fotoBurbuja("foto-07.jpg", "La oficina 7 a las 18:05. ¿Las cajas que faltan son las de este muro?").replace('class="w-img"', 'class="w-img corta"') },
+            ],
+          })}
+        </div>`,
+    },
+    {
+      id: "g", titulo: "Validación con evidencia", donde: "Panel de la oficina técnica · lo que se sabe de mañana", ancho: 860, bloque: "Información viva",
+      marcas: ["datos de la escena"],
+      html: () => `
+        <section class="valida">
+          <header class="cr-head"><div><b>Lo que se sabe para mañana, y cuánto se sabe</b><span>"Listo" no cierra nada: cada dato sube de estado con evidencia</span></div>
+            <div class="va-leyenda">${ESTADOS.map((e, i) => `<span class="va-k k${i + 1}"><i></i>${e}</span>`).join("")}</div></header>
+          <ol class="va-list">${VALIDA.map((v) => `
+            <li>
+              <div class="va-p"><b>${esc(v.p)}</b><span>${esc(v.f)}</span></div>
+              <div class="va-steps">${ESTADOS.map((e, i) => `<span class="va-s ${i < v.e ? "on k" + v.e : ""}"></span>`).join("")}<em class="k${v.e}">${ESTADOS[v.e - 1]}</em></div>
+              <div class="va-ev">${esc(v.ev)}${v.pide ? `<div class="va-pide">${I("camera", 12)}Le pedí a Jorge una foto de los focos para cerrarlo</div>` : ""}</div>
+              <span class="va-h">${esc(v.hace)}</span>
+            </li>`).join("")}
+          </ol>
+          <footer class="cr-foot">Dicho: alguien lo afirma. Con evidencia: hay foto, guía o documento. Verificado: dos fuentes coinciden o lo firma calidad.</footer>
+        </section>`,
+    },
+    {
+      id: "h", titulo: "El agente calla", donde: "Panel de la oficina técnica · franja sobre las tarjetas", ancho: 780, bloque: "Información viva",
       marcas: [],
       html: () => `
         <section class="calla">
@@ -515,23 +639,6 @@ const D2 = {
           <div class="calla-sub">${I("eyeoff", 13)}Lo que no te muestro: 11 mensajes, y por qué</div>
           <ol class="calla-list">${CALLADOS.map((c) => `<li><time>${esc(c.h)}</time><span class="calla-q"><b>${esc(c.de)}</b> · ${esc(c.que)}</span><span class="calla-r">${esc(c.por)}</span></li>`).join("")}</ol>
         </section>`,
-    },
-    {
-      id: "f", titulo: "La torre mira cuando duda", donde: "Panel de la oficina técnica · tarjeta de falla", ancho: 448,
-      marcas: ["kit de Daniel", "foto de ejemplo"],
-      nota: "En la demo la foto sale de la cámara ESP32-CAM puesta en el hall. Aquí va una foto real del hall como ejemplo.",
-      html: () => tarjeta({
-        estado: "green", icono: "eyeoff", tipo: "Sin reporte",
-        titulo: "Los focos del hall no tenían reporte hoy y el programa los cierra mañana",
-        donde: "Focos empotrados · Hall 2º piso · Jorge Muñoz",
-        cuerpo: `<div class="resumen">Focos terminados hoy, con foto de respaldo.</div>`,
-        acciones: [
-          { h: "18:21", t: "En la llamada Jorge dijo: \"sí, los focos quedaron listos\"." },
-          { h: "18:21", t: "Le pedí una foto a la cámara del hall." },
-          { h: "", cls: "cam", html: `<span class="cam-box"><img src="${foto("foto-09.jpg")}" alt=""><span class="cam-tag">${I("camera", 11)}CÁMARA HALL 2º PISO · 18:21</span></span>` },
-          { h: "18:22", t: "Llegó la foto. Marqué los focos como avance del día y guardé la foto como respaldo." },
-        ],
-      }),
     },
   ],
 };
@@ -557,7 +664,7 @@ const PLANO = {
     { piso: "of", x: 0, z: 5, w: 7, d: 3.5 }, { piso: "of", x: 0, z: 8.5, w: 7, d: 3.5 },
   ],
 };
-const TINTE = { red: "#fbd9d4", amber: "#fbe3bf", green: "#d3f0df" };
+const TINTE = { red: "#fbd9d4", amber: "#fbe3bf", green: "#d3f0df", yellow: "#fff0a8" };
 
 function planoSVG({ pisos = ["p1", "p2", "of"], colores = {}, pin, escala = 14, nombres = true, cls = "" }) {
   const ps = PLANO.pisos.filter((p) => pisos.includes(p.id));
@@ -836,7 +943,184 @@ const D4 = {
   ],
 };
 
-window.DOLORES = { D1, D2, D3, D4 };
+/* ---------- D5. La tarja no calza con terreno ---------- */
+
+// Tarja of Monday 21 (datos/tarja_simulado.csv) against what each person sent that day (mensajes_terreno_simulado.csv).
+const CRUCE = [
+  { n: "Luis Pérez", e: "Carpintería", c: "P", s: "Foto de la escalera, 08:40" },
+  { n: "Hugo Castro", e: "Carpintería", c: "P", s: "En la cuadrilla de Luis; sin señal propia", gris: true },
+  { n: "Iván Torres", e: "Carpintería", c: "NJ", s: "Nada", gris: true },
+  { n: "Marcela Díaz", e: "Pintura", c: "P", s: "Foto 14:20, audio 17:40, mensaje 17:50" },
+  { n: "Nicolás Vera", e: "Pintura", c: "P", s: "\"Los dos\" en el audio de Marcela", gris: true },
+  { n: "Jorge Muñoz", e: "Electricidad", c: "P", s: "Mensaje de la oficina 7, 16:45" },
+  { n: "Pedro Vidal", e: "Tabiquería", c: "–", s: "Nada", gris: true },
+  { n: "Matías Herrera", e: "Tabiquería", c: "–", s: "Nada", gris: true },
+  { n: "Sofía Navarro", e: "Aseo", c: "P", s: "3 fotos y un mensaje desde las 08:50" },
+  { n: "Carla Ibáñez", e: "Aseo", c: "P", s: "En la cuadrilla de Sofía; sin señal propia", gris: true },
+  { n: "Tomás Reyes", e: "Pisos", c: "–", s: "Nada", gris: true },
+];
+const codigo = (c) => `<span class="cod ${c === "P" ? "p" : c === "NJ" ? "nj" : "nd"}">${esc(c)}</span>`;
+
+// Escalera headcount by the LD2450, every 10 min from 08:00 to 18:00 (simulated).
+const CONTEO = (() => {
+  const out = [];
+  for (let m = 0; m <= 600; m += 10) {
+    let n = 2;
+    if (m >= 300 && m < 360) n = 0; // 13:00 to 14:00, colación
+    else if (m >= 420 && m < 520) n = 0; // 15:00 to 16:40, empty
+    else if ((m >= 120 && m < 140) || (m >= 210 && m < 220) || (m >= 570 && m < 580)) n = 1;
+    out.push([m, n]);
+  }
+  return out;
+})();
+
+function radarConteo() {
+  const W = 470, H = 210, L = 34, R = 22, T = 16, B = 30;
+  const x = (m) => L + (m / 600) * (W - L - R), y = (n) => T + (1 - n / 3) * (H - T - B);
+  let d = `M${x(0)} ${y(CONTEO[0][1])}`;
+  for (let i = 1; i < CONTEO.length; i++) d += ` H${x(CONTEO[i][0])} V${y(CONTEO[i][1])}`;
+  const horas = [8, 10, 12, 14, 16, 18].map((h) => `<text x="${x((h - 8) * 60)}" y="${H - 10}" text-anchor="middle">${h}:00</text>`).join("");
+  const ejes = [0, 1, 2, 3].map((n) => `<line x1="${L}" x2="${W - R}" y1="${y(n)}" y2="${y(n)}" class="ln-g"/><text x="${L - 8}" y="${y(n) + 4}" text-anchor="end">${n}</text>`).join("");
+  return `<svg class="ld-chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+    ${ejes}${horas}
+    <rect x="${x(300)}" y="${T}" width="${x(360) - x(300)}" height="${H - T - B}" class="ln-col"/>
+    <text x="${(x(300) + x(360)) / 2}" y="${T + 12}" text-anchor="middle" class="ln-colt">colación</text>
+    <rect x="${x(420)}" y="${T}" width="${x(520) - x(420)}" height="${H - T - B}" class="ln-gap"/>
+    <line x1="${L}" x2="${W - R}" y1="${y(2)}" y2="${y(2)}" class="ln-tarja"/>
+    <path d="${d}" class="ln-cuenta"/>
+  </svg>`;
+}
+
+const D5 = {
+  id: "D5",
+  titulo: "La tarja no calza con terreno",
+  cita: "\"A veces no coincide con terreno\": marca en obra a gente de descanso, o al revés (OT 22:56).",
+  items: [
+    {
+      id: "a", titulo: "Cruce del día", donde: "Panel de la oficina técnica · tarja del lunes contra terreno", ancho: 860,
+      marcas: ["datos de la escena"],
+      nota: "Sale de la tarja y los mensajes simulados de la escena, sin inventar filas. Si bodega va en otra tarja, la torre lo aprende y deja de marcarlo.",
+      html: () => `
+        <section class="cruce">
+          <header class="cr-head"><div><b>Tarja del lunes 21 contra lo que llegó de terreno</b><span>11 personas en la tarja · 13 mensajes, fotos y audios del día</span></div>
+            <div class="cr-stats"><span class="cr-stat"><b>11</b> calzan</span><span class="cr-stat amber"><b>1</b> fuera de la tarja</span></div></header>
+          <div class="cr-dif">
+            <span class="cr-ico">${I("alert", 15)}</span>
+            <div class="cr-dif-t"><b>Rodrigo Silva no está en la tarja y mandó una foto a las 08:05</b><span>"Llegó la madera para la escalera", desde el acopio · Bodega</span></div>
+            <div class="actions"><button class="btn primary sm" type="button">${I("check", 13)}Agregar como presente</button><button class="btn ghost sm" type="button">Va en otra tarja</button></div>
+          </div>
+          <table class="cr-t">
+            <thead><tr><th>Persona</th><th>Tarja</th><th>Lo que llegó hoy</th><th></th></tr></thead>
+            <tbody>${CRUCE.map((r) => `<tr class="${r.gris ? "gris" : ""}"><td><b>${esc(r.n)}</b><span>${esc(r.e)}</span></td><td>${codigo(r.c)}</td><td>${esc(r.s)}</td><td><span class="tag green"><i></i>calza</span></td></tr>`).join("")}</tbody>
+          </table>
+          <footer class="cr-foot">P presente · NJ falta sin justificar · – sin turno. "Sin señal propia" calza porque su capataz mandó señal del frente. Andrés Soto, jefe de obra, no va en la tarja.</footer>
+        </section>`,
+    },
+    {
+      id: "b", titulo: "Gente sin frente", donde: "Panel · revisión de mañana, después de aprobar el cambio de la oficina 7", ancho: 470,
+      marcas: ["usa D1.c", "tarja simulada"],
+      html: () => tarjeta({
+        estado: "red", icono: "users", tipo: "Tarja de mañana",
+        titulo: "Pedro y Matías salen desde las 8 y la oficina 7 parte a las 14:00",
+        donde: "Tabiquería, segunda cara · Oficina 7 · martes 22",
+        evidencia: [
+          { icono: "table", t: "Tarja del martes 22: Pedro Vidal y Matías Herrera presentes desde las 08:00" },
+          { icono: "check", t: "Cambio aprobado por Camila Rojas a las 18:28: la tabiquería entra a las 14:00" },
+        ],
+        cuerpo: `<div class="dif-kv"><span>Si llegan a las 8</span><b>2 personas sin frente hasta las 14:00</b></div>`,
+        propuesta: "Dejar la tarja del martes con Pedro Vidal y Matías Herrera desde las 14:00, como quedó con Tabiques Sur.",
+        botones: `<button class="btn primary" type="button">${I("check", 14)}Corregir la tarja</button><button class="btn" type="button">Llegan a las 8</button>`,
+      }),
+    },
+    {
+      id: "c", titulo: "Cuadrilla de más, como error", donde: "Panel · cierre del día", ancho: 470,
+      marcas: ["variante simulada"],
+      html: () => tarjeta({
+        estado: "red", icono: "users", tipo: "Diferencia en la cuadrilla",
+        titulo: "El reporte de la escalera dice 3 carpinteros y la tarja 2",
+        donde: "Revestimiento madera · Escalera · lunes 21",
+        evidencia: [
+          { icono: "doc", t: "Reporte de Luis Pérez, 17:30: \"3 carpinteros, escalera, todo el día\"" },
+          { icono: "table", t: "Tarja del lunes 21: Luis Pérez y Hugo Castro presentes, Iván Torres falta sin justificar" },
+        ],
+        cuerpo: `<div class="dif-tab"><span>Reporte</span><span>3 × 9 h</span><b>27 HH</b><span>Tarja</span><span>2 × 9 h</span><b>18 HH</b></div><div class="dif-kv"><span>Diferencia</span><b>1 persona · 9 HH</b></div>
+          <p class="dif-nota">Iván Torres es de la cuadrilla de Luis y hoy faltó: puede ser un error de copia.</p>`,
+        propuesta: "Dejar 18 HH en la escalera, como dice la tarja, y anotar en el reporte que Iván Torres no vino.",
+        botones: `<button class="btn primary" type="button">${I("check", 14)}Dejar 18 HH</button><button class="btn" type="button">Vino Iván</button>`,
+      }),
+    },
+    {
+      id: "d", titulo: "Pasa lista con un audio", donde: "Teléfono de Luis Pérez y la tarja del panel", ancho: 820,
+      marcas: ["simulado"],
+      html: () => `
+        <div class="lista">
+          ${telefono({
+            hora: "08:06", contacto: "Torre de control", sub: "Obra Clorinda", alto: 430,
+            mensajes: [
+              { dia: "Lunes 21" },
+              { h: "08:05", yo: true, html: `<div class="w-aud"><span class="w-aud-p">${I("play", 14)}</span><div class="aud-onda">${onda(24, 19)}</div><span class="w-aud-d">0:05</span></div><div class="w-aud-tx">"Estamos el Hugo y yo en la escalera, el Iván no llegó."</div>` },
+              { h: "08:06", texto: "Anotado: Luis y Hugo presentes desde las 08:05, Iván sin llegar." },
+            ],
+          })}
+          <div class="lista-arrow">${I("arrowRight", 20)}</div>
+          <section class="lista-t">
+            <div class="jg-lbl">Tarja del lunes 21 · Carpintería</div>
+            <table class="cr-t">
+              <tbody>
+                <tr class="nuevo"><td><b>Luis Pérez</b></td><td>${codigo("P")}</td><td>desde 08:05</td></tr>
+                <tr class="nuevo"><td><b>Hugo Castro</b></td><td>${codigo("P")}</td><td>desde 08:05</td></tr>
+                <tr class="nuevo"><td><b>Iván Torres</b></td><td>${codigo("NJ")}</td><td>no llegó</td></tr>
+              </tbody>
+            </table>
+            <p class="dif-nota">${I("mic", 12)} Fuente: audio de Luis Pérez, 08:05. El capataz confirma o corrige al cierre.</p>
+          </section>
+        </div>`,
+    },
+    {
+      id: "e", titulo: "Cierre de tarja", donde: "Panel de la oficina técnica · 18:30", ancho: 620,
+      marcas: ["datos de la escena"],
+      html: () => `
+        <section class="cierre">
+          <header class="ci-head"><div><b>Cierre de tarja</b><span>Lunes 21 y martes 22 · 2 cambios propuestos</span></div><span class="ci-n">20 filas sin cambios</span></header>
+          <ol class="ci-list">
+            <li><span class="ci-op add">+</span>
+              <div><b>Rodrigo Silva · Bodega · lunes 21</b><span class="ci-diff"><s>no estaba</s>${I("arrowRight", 11)}${codigo("P")}</span>
+              <span class="ci-src">${I("camera", 12)}Foto de la madera, 08:05</span></div></li>
+            <li><span class="ci-op mod">~</span>
+              <div><b>Pedro Vidal y Matías Herrera · martes 22</b><span class="ci-diff"><s>${codigo("P")} desde 08:00</s>${I("arrowRight", 11)}${codigo("P")} desde 14:00</span>
+              <span class="ci-src">${I("check", 12)}Cambio aprobado por Camila Rojas, 18:28</span></div></li>
+          </ol>
+          <footer class="ci-foot"><span>Al aprobar, la tarja queda lista para el estado de pago.</span><div class="actions"><button class="btn primary" type="button">${I("check", 14)}Aprobar 2 cambios</button><button class="btn ghost" type="button">Revisar uno por uno</button></div></footer>
+        </section>`,
+    },
+    {
+      id: "f", titulo: "Radar que cuenta", donde: "Escalera · sensor LD2450 del kit de Daniel", ancho: 820,
+      marcas: ["kit de Daniel", "ilustración", "datos simulados"],
+      html: () => `
+        <section class="ld">
+          <div class="ld-fan">
+            <svg viewBox="0 0 240 230" width="240" height="230">
+              <defs><radialGradient id="fanG" cx="120" cy="214" r="190" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#22d17a" stop-opacity="0.35"/><stop offset="1" stop-color="#22d17a" stop-opacity="0.02"/></radialGradient></defs>
+              <rect x="40" y="18" width="160" height="196" rx="3" class="ld-esc"/>
+              ${Array.from({ length: 9 }, (_, i) => `<line x1="40" x2="200" y1="${36 + i * 20}" y2="${36 + i * 20}" class="ld-step"/>`).join("")}
+              <path d="M120 214 L14 30 A212 212 0 0 1 226 30 Z" fill="url(#fanG)"/>
+              ${[70, 130, 190].map((r) => `<path d="M${120 - r * 0.5} ${214 - r * 0.866} A${r} ${r} 0 0 1 ${120 + r * 0.5} ${214 - r * 0.866}" class="ld-arc"/>`).join("")}
+              <rect x="108" y="208" width="24" height="12" rx="3" class="ld-sensor"/>
+            </svg>
+            <div class="ld-now"><b>0</b><span>personas ahora · 16:10</span></div>
+          </div>
+          <div class="ld-side">
+            <div class="ld-lbl"><span><i class="k-c"></i>Cuenta del radar</span><span><i class="k-t"></i>En la tarja</span></div>
+            ${radarConteo()}
+            <div class="ld-alert">${I("clock", 14)}<span><b>Escalera vacía de 15:00 a 16:40</b> con 2 carpinteros en la tarja</span></div>
+            <p class="ld-priv">${I("eyeoff", 12)} Cuenta puntos en movimiento: no sabe quiénes son ni guarda imágenes.</p>
+          </div>
+        </section>`,
+    },
+  ],
+};
+
+window.DOLORES = { D1, D2, D3, D4, D5 };
 
 /* ---------- Page ---------- */
 
@@ -846,7 +1130,8 @@ function render() {
   document.title = `${dolor.id} · Propuestas en la UI · Torre de control`;
   document.getElementById("dolor").innerHTML = `
     <span class="c-id">${esc(dolor.id)}</span><div><h1>${esc(dolor.titulo)}</h1><p>${esc(dolor.cita)}</p></div>`;
-  document.getElementById("lista").innerHTML = dolor.items.map((it) => `
+  document.getElementById("lista").innerHTML = dolor.items.map((it, i) => `
+    ${it.bloque && it.bloque !== dolor.items[i - 1]?.bloque ? `<h2 class="bloque">${esc(it.bloque)}</h2>` : ""}
     <section class="frame" id="${dolor.id}-${it.id}" data-id="${dolor.id}-${it.id}" style="width:${Math.max(it.ancho + 46, 640)}px">
       <div class="f-label">
         <span class="f-id">${dolor.id}.${it.id}</span>
