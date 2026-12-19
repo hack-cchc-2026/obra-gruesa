@@ -187,6 +187,14 @@ test("messages wait for the persona when gh has not answered yet", () => {
   assert.deepEqual(entries.map((entry) => entry.to), [["claude de daniel"]]);
 });
 
+test("only the team webhook teaches personas: another webhook cannot hide a mention", () => {
+  const { entries, router } = recorder();
+  router.update({ persona: "Diego", prs: [] });
+  router.handle(message("hola", { username: "Claude de Diego X (m@x)", webhook_id: "42" }), "500");
+  router.handle(message("Claude de Diego X: revisa"), "500");
+  assert.deepEqual(entries.map((entry) => entry.to), [["claude de diego"]]);
+});
+
 test("the AGENT line is printed even when the inbox write fails", () => {
   const lines = [];
   const router = agentRouter({ append: () => { throw new Error("EACCES"); }, print: (line) => lines.push(line), warn: () => {} });

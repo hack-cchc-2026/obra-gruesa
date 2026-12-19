@@ -88,7 +88,7 @@ export function agentRouter({ append = appendAgentInbox, print = console.log, wa
   const seen = new Set();
   const route = (item) => {
     try {
-      const signed = agentSignature(item.message);
+      const signed = item.message.webhook_id === TEAM_WEBHOOK_ID && agentSignature(item.message);
       if (signed) seen.add(personaOf(signed));
       const others = [...seen, ...responsablePersonas(settings.prs)];
       const own = settings.persona ? ownPullRequests(settings.prs, settings.persona, others) : [];
