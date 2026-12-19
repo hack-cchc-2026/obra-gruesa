@@ -32,6 +32,10 @@ que exige cada herramienta; no se mueven.
 ## Skills
 
 - **Enjambre:** `/enjambre` (Codex: `$enjambre`), en `.agents/skills/enjambre/`.
+- **Research first:** `research-first`, en `.agents/skills/research-first/` (MIT, de BipBop Labs).
+  Investiga normativa, datos reales y código abierto antes de construir.
+- **Internet:** los agentes buscan y leen con agent-reach; instálalo una vez por laptop siguiendo
+  `docs/agents/agent-reach.md`.
 - **Matt Pocock (`mattpocock/skills`):** al abrir Claude Code en el repo y confiar en la carpeta, pide
   instalar el plugin `mattpocock-skills`; acéptalo. Trae `domain-modeling`, `tdd`, `diagnosing-bugs`,
   `code-review`, `pr`, `grilling`, `prototype`, `research`, entre otras. Si no aparece:
