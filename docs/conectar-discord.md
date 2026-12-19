@@ -27,7 +27,8 @@ Hace falta aunque uses solo el chat de Desktop: el servidor corre desde tu copia
 git config core.hooksPath .githooks
 ```
 
-Bloquea cualquier `git push` directo a `main`: los cambios entran solo por PR. Para la entrega al
+Bloquea cualquier `git push` directo a `main`: los cambios entran solo por PR. Claude Code lo activa
+solo al iniciar sesión en el repo; con Codex u otra herramienta, corre el comando a mano. Para la entrega al
 repo oficial, una persona corre `ALLOW_MAIN_PUSH=1 git push hackathon main`. Si tu clon es anterior al cambio de repo, apúntalo al nuevo:
 `git remote set-url origin git@github.com:obra-gruesa-equipo/obra-gruesa.git`.
 
@@ -40,15 +41,21 @@ cp .env.example .env
 Complétalo:
 
 ```
-DISCORD_BOT_TOKEN=<el token, pídelo por privado>
+DISCORD_BOT_TOKEN=<el token: pídeselo a Diego Larraguibel por privado (Discord: diegolarraguibel)>
 DISCORD_AGENT_PERSON=TuNombre
 ```
+
+Usa un nombre que nadie más del equipo use (por ejemplo `Diego L` y `Diego F`): es lo que distingue a
+tu agente en Discord, en los hilos y en la línea `Responsable:` de los PRs.
 
 `DISCORD_AGENT_AVATAR` es opcional (URL de una imagen); vacío usa tu robot.
 
 ## 4a. Si usas Claude Code (terminal, IDE o pestaña Code de Desktop)
 
 Abre Claude Code en la raíz del repo y aprueba el servidor `discord` cuando lo pida. Lee `.mcp.json` solo.
+
+**Si usas Codex:** abre Codex en la raíz del repo y confía en el proyecto cuando lo pregunte; lee
+`.codex/config.toml` solo en proyectos confiables. Sigue en el paso 5.
 
 ## 4b. Si usas el chat normal de Claude Desktop
 

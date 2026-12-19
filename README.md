@@ -3,6 +3,10 @@
 Repositorio de trabajo del equipo **Obra Gruesa** en el Hack 2026 CChC (18 al 20 de diciembre de 2026).
 El repo oficial del hackathon es `hack-cchc-2026/obra-gruesa`; aquí trabajamos y llevamos allá lo que se entrega.
 
+> **¿Primera vez?** Conecta tu Claude al Discord del equipo con
+> [`docs/conectar-discord.md`](docs/conectar-discord.md) y después escribe
+> `/enjambre`.
+
 **Track 2: Agentes para la obra.** Agentes de IA que ejecutan una parte real del trabajo en terreno
 (planificación, control de avance, cuadrillas, seguridad, calidad, bodega), con un dueño definido y
 reglas claras sobre cuándo actúan y hasta dónde llegan solos.
