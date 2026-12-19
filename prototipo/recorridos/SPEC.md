@@ -95,6 +95,9 @@ que si el equipo lo aprueba se mueve a `src/` sin rehacerlo.
 
   Las partidas sin lectura no aparecen en `items`.
 - **`seen_progress`:** `terminado` 100, `en_curso` 50, `sin_empezar` 0 y `no_visto` null.
+  Data Analyst OG lo respaldó el 19 dic a las 18:47: es la regla 50/50 de AACE RP 10S-90 y del
+  estándar de valor ganado del PMI para tareas de 1 o 2 periodos. En Chile se controla por recinto
+  terminado (0/100, PPC binario). Si infla el avance, se baja "en curso" a 20.
 - **Restricción con `to: "cumplida"`:** pasa a `liberada`, con su cambio como evidencia.
 - **`kind: "fuera_de_programa"` con avance:** entra en `unplanned`, con la pregunta de quién lo hizo
   y si es adicional.
