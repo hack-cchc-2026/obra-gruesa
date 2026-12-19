@@ -39,6 +39,7 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 // Keeps the requests of the last 12 hours and turns each Discord event into wakes.
 export function createRelay({ team, wake, now = Date.now }) {
   const requests = new Map(); // request message ID -> { bot, thread, claimed, done }
+  let duringSeed = null; // reactions that arrive while the REST read is in flight, replayed after it
 
   function remember(message) {
     const bot = requestedBot(message.content);
@@ -65,12 +66,27 @@ export function createRelay({ team, wake, now = Date.now }) {
     return orders;
   }
 
+  // A corrected `Hilo:` link moves the active thread.
+  function onEdit(message) {
+    const request = requests.get(message.id);
+    if (request && typeof message.content === "string") request.thread = threadOf(message.content);
+  }
+
   // Only reactions of the team bot itself (me: true) claim or close a request.
   function onReaction(added, event, botUserId) {
+    duringSeed?.push([added, event, botUserId]);
+    applyReaction(added, event, botUserId);
+  }
+
+  function applyReaction(added, event, botUserId) {
     const request = requests.get(event.message_id);
     if (!request || event.user_id !== botUserId) return;
     if (sameEmoji(event.emoji?.name, request.bot.emoji)) request.claimed = added;
     if (sameEmoji(event.emoji?.name, DONE)) request.done = added;
+  }
+
+  function startSeed() {
+    duringSeed ??= [];
   }
 
   // Messages of #agent-chat read by REST after (re)connecting, while no event reached the relay.
@@ -83,12 +99,15 @@ export function createRelay({ team, wake, now = Date.now }) {
         if (kind === "pedido") wake(bot, { kind, channel_id: AGENT_CHAT_ID, message_id: message.id });
       }
     }
+    for (const reaction of duringSeed ?? []) applyReaction(...reaction);
+    duringSeed = null;
   }
 
-  return { onMessage, onReaction, seed, threadBots };
+  return { onMessage, onEdit, onReaction, startSeed, seed, threadBots };
 }
 
 // Groups the orders of each bot for DEBOUNCE_MS, wakes it once per message, and stops at the hourly cap.
+// `send` returns false when it did not wake the bot, so a later run can still wake it.
 export function createWaker({ send, now = Date.now, woken = new Map(), save = () => {}, debounceMs = DEBOUNCE_MS, maxPerHour = MAX_WAKES_PER_HOUR }) {
   const pending = new Map();
   const history = new Map();
@@ -106,7 +125,7 @@ export function createWaker({ send, now = Date.now, woken = new Map(), save = ()
     recent.push(now());
     for (let attempt = 1; ; attempt++) {
       try {
-        await send(bot, [...orders.values()]);
+        if ((await send(bot, [...orders.values()])) === false) return void recent.pop();
         break;
       } catch (error) {
         log(`${name}: falló el aviso a Devin (intento ${attempt} de 3): ${error.message}`);
@@ -250,7 +269,10 @@ async function main() {
   const send = async (bot, orders) => {
     const what = orders.map((o) => `${o.kind} ${o.channel_id}/${o.message_id}`).join(", ");
     if (dryRun) return log(`[dry-run] despertaría a ${bot.name}: ${what}`);
-    if (!hooks[bot.name]?.url) return log(`${bot.name} sin webhook; queda para la revisión de respaldo: ${what}`);
+    if (!hooks[bot.name]?.url) {
+      log(`${bot.name} sin webhook; queda para la revisión de respaldo: ${what}`);
+      return false;
+    }
     await postWake(hooks[bot.name], bot, orders);
     log(`Desperté a ${bot.name}: ${what}`);
   };
@@ -259,6 +281,7 @@ async function main() {
 
   let botUserId;
   const seed = async () => {
+    relay.startSeed();
     try {
       const messages = await readAgentChat(token, Date.now());
       relay.seed(messages);
@@ -281,6 +304,7 @@ async function main() {
         log(`[dry-run] visto ${d.channel_id}/${d.id}: ${orders.length ? orders.map((o) => `${o.kind} ${o.bot.name}`).join(", ") : "nada que despertar"}`);
       }
     }
+    if (type === "MESSAGE_UPDATE") relay.onEdit(d);
     if (type === "MESSAGE_REACTION_ADD" || type === "MESSAGE_REACTION_REMOVE") {
       relay.onReaction(type === "MESSAGE_REACTION_ADD", d, botUserId);
       if (dryRun && d.user_id === botUserId) log(`[dry-run] reacción ${type === "MESSAGE_REACTION_ADD" ? "+" : "-"}${d.emoji?.name} del bot en ${d.channel_id}/${d.message_id}`);

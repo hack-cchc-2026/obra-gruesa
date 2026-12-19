@@ -99,6 +99,41 @@ test("after a restart, unclaimed requests of the last 31 minutes wake and claime
   assert.deepEqual(relay.threadBots("1583700000000000099"), []);
 });
 
+test("a corrected Hilo link moves the active thread", () => {
+  const { relay, wakes } = setup();
+  const request = human("Data Analyst OG: dato. Hilo: https://discord.com/channels/1583604830772011060/1583700000000000077");
+  relay.onMessage(request);
+  relay.onReaction(true, { message_id: request.id, user_id: BOT_USER, emoji: { name: "📊" } }, BOT_USER);
+  relay.onEdit({ id: request.id, channel_id: AGENT_CHAT_ID, content: "Data Analyst OG: dato. " + HILO });
+  wakes.length = 0;
+  relay.onMessage(human("ALTO Data Analyst OG", { channel_id: THREAD }));
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Data Analyst OG", "alto"]]);
+});
+
+test("a receipt that arrives while the restart read is in flight is not lost", () => {
+  const { relay, wakes } = setup();
+  const request = { ...human("Code Reviewer OG: revisa " + HILO), id: at(60) };
+  relay.startSeed();
+  relay.onReaction(true, { message_id: request.id, user_id: BOT_USER, emoji: { name: "🔍" } }, BOT_USER);
+  relay.seed([request]);
+  relay.onMessage(human("ALTO Code Reviewer OG", { channel_id: THREAD }));
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Code Reviewer OG", "alto"]]);
+});
+
+test("a bot that was not woken (no webhook) can be woken later for the same message", async () => {
+  const woken = new Map();
+  let hook = false;
+  const sent = [];
+  const waker = createWaker({ send: async (bot, orders) => (hook ? sent.push(orders[0].message_id) : false), woken, debounceMs: 5 });
+  waker.wake(BOTS[0], { kind: "pedido", message_id: "9" });
+  await sleep(30);
+  assert.equal(woken.size, 0);
+  hook = true;
+  waker.wake(BOTS[0], { kind: "pedido", message_id: "9" });
+  await sleep(30);
+  assert.deepEqual(sent, ["9"]);
+});
+
 test("the waker sends one wake per message, groups a burst and stops at the hourly cap", async () => {
   const sent = [];
   const woken = new Map();
