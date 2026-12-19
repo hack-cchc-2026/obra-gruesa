@@ -41,7 +41,8 @@ secreto, inventa una cifra en la demo o el pitch, se salta al integrador, rompe 
 producto sin decisión vigente; alta (4) si es un bug que llega a un PR, retrabajo tras revisión o una
 persona esperando respuesta; media (2) si cuesta tiempo, tokens o cuota; baja (1) si es estilo.
 
-Cuando la suma llega a 10, o pasó un día desde el último plan, el overviewer corre la fase 1. Más
+Cuando la suma llega a 10, o pasó un día desde el último plan (o desde la primera tarjeta, si
+todavía no hay plan), el overviewer corre la fase 1. Más
 adelante lo hará también una automatización de Devin; está documentada en la skill pero no
 configurada, porque Devin está en pausa. Una persona del equipo también puede pedirlo cuando quiera.
 
@@ -52,6 +53,8 @@ alguien del equipo le pone ✅. Cuando termina de revisar, pone ✅ en el resume
 de una cuenta cuyo `author.id` está en `OG_EQUIPO_DISCORD_IDS` o en `equipo.json`; el de un bot o un
 agente no. Lo que queda sin ✅ espera y vuelve en el próximo plan. Las tarjetas obsoletas van juntas
 en un mensaje `E`: su ✅ las borra todas, salvo las que alguien conserve respondiendo "mantén E<n>".
+El ✅ del resumen solo cierra la revisión, no aprueba nada. Si una tarjeta recibió una ocurrencia
+nueva mientras se revisaba el plan, no se borra y vuelve en el próximo.
 
 Con esa aprobación, un agente abre un PR a `main` y el integrador lo mergea como cualquier otro.
 

@@ -86,3 +86,9 @@ test("this repo's rule files cite only paths that exist", () => {
   assert.ok(checked > 0);
   assert.deepEqual(broken, []);
 });
+
+test("a registro entry names its deleted source cards without a path, so it passes", () => {
+  const entry = "## R1. X\n\n- Regla: `docs/rules/git.md`.\n- Tarjetas: 2026-12-19-slug.md (borrada).\n\n### Atajadas\n\n- 2026-12-20, `agente/diego/mapa`, PR #3: algo.\n";
+  assert.deepEqual(broken("docs/lessons/registro.md", entry), []);
+  assert.deepEqual(broken("docs/lessons/registro.md", "- Tarjetas: `docs/lessons/2026-12-19-slug.md`"), ["docs/lessons/2026-12-19-slug.md"]);
+});

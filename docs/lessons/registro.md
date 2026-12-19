@@ -9,6 +9,10 @@ Atajar algo es una de dos cosas, con evidencia: el check de la regla falló en u
 arregló su código, no el check; o un veredicto citó la regla por su id. `lessons-learned` agrega la
 línea en `Atajadas`. Correr el check sin que falle no cuenta.
 
+`tools/check-rule-paths` revisa que cada ruta citada aquí exista, así una entrada cuya regla o check
+se borró queda en rojo. Por eso las tarjetas de origen y las reglas retiradas se nombran sin ruta:
+ya no existen a propósito.
+
 Formato de cada entrada (`lessons-to-config` la escribe en el PR que promueve la regla):
 
 ```markdown
@@ -16,7 +20,7 @@ Formato de cada entrada (`lessons-to-config` la escribe en el PR que promueve la
 
 - Regla: `docs/rules/git.md`, la línea que termina en `(R1)`.
 - Check: `tools/<check>/<check>.test.mjs`, o "sin check" y por qué.
-- Tarjetas: `docs/lessons/AAAA-MM-DD-slug.md` (borradas al promover; quedan en el historial de git).
+- Tarjetas: AAAA-MM-DD-slug.md (borradas al promover; quedan en el historial de git).
 - Promovida: AAAA-MM-DD, PR #<n>. Gravedad: <n>.
 
 ### Atajadas
@@ -29,5 +33,7 @@ Formato de cada entrada (`lessons-to-config` la escribe en el PR que promueve la
 Sin reglas promovidas todavía.
 
 ## Retiradas
+
+Una línea por regla, sin rutas: `- R<n>. Título, retirada AAAA-MM-DD: motivo.`
 
 Ninguna.

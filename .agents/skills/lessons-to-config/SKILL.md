@@ -202,7 +202,9 @@ it is configured, a Devin automation does the same on a schedule:
    there was no run). It prints `nuevo`: gravedad × occurrences added since that base, with the
    gravedad each card's author estimated.
 3. Run phase 1 when `nuevo` is 10 or more, or when the last run is more than 24 hours old and
-   `nuevo` is above 0 or the registro has a rule to sweep. Otherwise do nothing.
+   `nuevo` is above 0 or the registro has a rule to sweep. With no run yet, count the 24 hours from
+   the oldest card on `main`: the last line of
+   `git log --diff-filter=A --format=%cI origin/main -- docs/lessons/`. Otherwise do nothing.
 4. While a plan waits for its closing ✅ (`aprobaciones.mjs` on its summary), do not post another.
    Remind the humans in the thread once a day instead, with the plan's link.
 5. When a teammate puts ✅ on the summary, step 6 (apply) starts. The overviewer writes no rules
@@ -220,7 +222,9 @@ Until then, the overviewer is the trigger.
 When a teammate puts ✅ on the summary, download the plan from the thread and run
 `aprobaciones.mjs` on the IDs of the summary and of every decision message of that plan. Mark each
 decision as "Aplicar" (✅ from a teammate) or "Sin revisar" (no ✅: it waits and comes back in the
-next plan), and each E card as "Eliminar" unless a teammate kept it. Then, in your own worktree,
+next plan). Mark the E cards "Eliminar" only when the E message has a teammate's ✅, minus the ones
+a teammate kept with "mantén E<n>"; without that ✅ they are "Sin revisar". The closing ✅ on the
+summary approves nothing by itself. Then, in your own worktree,
 create `agente/<persona>/lecciones-YYYY-MM-DD` from `origin/main`:
 
 - Read the whole destination first. Fix or remove any rule the new one contradicts or makes
@@ -234,11 +238,18 @@ create `agente/<persona>/lecciones-YYYY-MM-DD` from `origin/main`:
   outputs, with their SHAs, in the PR's Evidencia. A test that passes before the change does not
   check the rule: rewrite it. The check's failure message names `R<n>`.
 - Add the entry to `docs/lessons/registro.md` in the format its header shows: the rule, the check
-  (or "sin check"), the source cards, the date, the gravedad and an empty `Atajadas`.
+  (or "sin check"), the source cards, the date, the gravedad and an empty `Atajadas`. Name the
+  source cards by file name only, without a path or backticks: they are deleted in this PR, and
+  `tools/check-rule-paths` fails on a cited path that no longer exists.
 - For each approved retirement, delete the rule line, its check when nothing else uses it, and move
-  the entry to `Retiradas` in one line with the date and the reason.
+  the entry to `Retiradas` in one line with the id, the title, the date and the reason, with no
+  path.
 - For every applied ticket decision, create its thread in `#agent-chat` with the format of
   `docs/agents/issue-tracker.md`, and link it in the plan, before you delete its cards.
+- Before you delete a card, compare it with the plan's base:
+  `git diff --quiet <base SHA> origin/main -- <card>`. If it changed (a new occurrence came in while
+  the team reviewed), do not delete it. It goes to the next plan with its new lines, and the PR says
+  so.
 - Delete with `git rm` the cards of every applied decision, the cards the human named to delete,
   and the Para eliminar cards the human did not keep. Keep every other card untouched.
 - Check that every link you added resolves, and that `git diff --stat origin/main` touches only the
