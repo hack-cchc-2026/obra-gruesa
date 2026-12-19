@@ -88,7 +88,7 @@ no se muestra funcionando). "Hardware" usa el kit de Daniel.
 
 | Feature | Lo que ve el jurado | Quién más lo hace | Nivel |
 |---|---|---|---|
-| El Gantt se dibuja solo | Las barras de avance real crecen foto a foto hasta quedar el programa de la semana | nadie lo hace desde fotos | wow |
+| El avance se dibuja solo | Sobre el programa importado, las barras de avance real crecen foto a foto durante el día | nadie lo hace desde fotos de WhatsApp | wow |
 | Pronóstico de término | "A este ritmo la escalera termina el martes 29, no el sábado 26" | nPlan, Track3D | wow |
 | Briefing por voz a las 7:00 | 60 s en el celular del jefe: "Hoy tienes tres riesgos…" | nadie revisado | wow |
 
@@ -135,6 +135,6 @@ Un PDF de 5 páginas que tomó 3 días asimilar (OT 41:45)
 
 ## Lo que solo hacemos nosotros
 
-El programa visto en fotos de WhatsApp (D8, D9), la llamada hacia arriba con evidencia (D6) y el adicional
+El avance real visto en fotos de WhatsApp contra el programa que la obra ya tiene (D8, D9), la llamada hacia arriba con evidencia (D6) y el adicional
 que nace del audio del capataz (D7). Ninguna empresa revisada en `investigacion-v2.md` y `investigacion-v3.md`
 hace las tres desde terreno.

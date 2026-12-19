@@ -177,8 +177,8 @@ Detalle y 42 fuentes en [`investigacion-v3.md`](investigacion-v3.md). Cambios al
   clicable (la foto, la fila de la tarja, el audio) y se lee como acción, objetivo y razón.
 - El adicional se trata como un evento de cambio: HH, pesos y un reloj del plazo de aviso. Nadie lo
   hace partiendo del audio del capataz.
-- Nadie infiere el programa desde fotos de WhatsApp ni llama hacia arriba con evidencia: ahí
-  seguimos solos.
+- Nadie mide el avance real desde fotos de WhatsApp contra el programa que la obra ya tiene, ni llama
+  hacia arriba con evidencia: ahí seguimos solos.
 - La llamada: ElevenLabs no vende números y sus "simulaciones" no hacen sonar un teléfono. El camino
   sin costo es una llamada dentro del chat del celular, por WebRTC con el SDK de ElevenLabs: suena en
   la app, funciona por Wi-Fi en el piso -1 y muestra subtítulos. Hay que decir en pantalla que es
@@ -195,9 +195,10 @@ Detalle y 42 fuentes en [`investigacion-v3.md`](investigacion-v3.md). Cambios al
    mostrar las dos.
 2. ¿Podemos citar o mostrar, anonimizado, el panel que se construyó el entrevistado? Sería la prueba
    del dolor en el pitch: "la oficina técnica ya lo intenta sola".
-3. Resuelta por Diego F (16:02): el programa se infiere de las fotos, adaptado a Clorinda. El
-   agente lo propone y la oficina técnica lo corrige en el panel; el Excel, si existe, entra como
-   ayuda, no como requisito.
+3. Resuelta por Diego F (16:02, aclarada a las 17:46): en una obra real el programa ya existe (Excel
+   o exportado de Primavera) y el agente lo importa; lo que aporta es el avance visto en las fotos,
+   contra ese programa. En la demo de Clorinda no hay programa real, así que se reconstruye desde las
+   fotos y la pantalla lo dice ("programa reconstruido para la demo").
 4. ¿El clímax es la llamada al capataz eléctrico (completar información) o la del adicional al jefe
    de obra (plata)? Yo iría por el adicional: es lo que nadie hace y el jurado lo traduce a pesos.
 5. ¿Quién paga Twilio (tarjeta y un saldo mínimo, monto no verificado) y ElevenLabs Starter (US$1 el primer mes)? Sin eso no hay llamada real.

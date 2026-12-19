@@ -14,7 +14,7 @@ Estado: **probado** (hay evaluación con resultado), **en maqueta** (se ve, sin 
 |---|---|---|---|---|---|---|
 | 1 | Lee la foto sin texto | Dice de qué frente y partida es una foto del grupo; si duda, pregunta en vez de afirmar | "Tengo que ver el plan para saber qué toca", "adivinar" [22:56-34:25] | Cero fotos sin clasificar | Datagrid (reporte diario desde fotos) | Probado: frente 10 de 12, partida 11 de 12 |
 | 2 | Entiende el audio del capataz | Transcribe el audio y saca personas, hora, causa y fecha | Los maestros no escriben y capacitarlos "es imposible" [17:27-19:41] | El capataz sigue hablando como siempre, sin app | Klutch, Datagrid | Probado: 19 de 20 respuestas |
-| 3 | Programa visto en fotos | Marca en el Gantt el avance que se ve en las fotos del día, editable | El lookahead se compara "a mano" con el programa maestro [09:34-13:49] | El avance real queda al día, sin que nadie lo tipee | Nadie lo hace desde fotos (Karmen, desde documentos) | En maqueta |
+| 3 | Avance visto en fotos | Importa el programa de la obra y marca en el Gantt el avance que se ve en las fotos del día, editable | El lookahead se compara "a mano" con el programa maestro [09:34-13:49] | El avance real queda al día, sin que nadie lo tipee | Nadie lo hace desde fotos (Karmen, desde documentos) | En maqueta |
 | 4 | Cruce con la tarja | Compara quién está en la tarja con lo que se ve en terreno: "cuadrilla 1 de 3" | La tarja de RR.HH. "a veces no coincide con terreno" [22:56-34:25] | La falla aparece antes de comprometer la partida | WakeCap (con casco y hardware caro) | En maqueta |
 | 5 | Persigue lo que falta por chat | Le escribe al capataz que no reportó o no liberó un frente, en su WhatsApp | "La información no llega", "no está solucionado" [17:17]; sale a preguntar persona por persona | La oficina técnica deja de perseguir | Shackleton, Cascade (por SMS) | En maqueta |
 | 6 | Llama si no contesta | Llamada de voz dentro de la app, con la evidencia en la mano, y anota la respuesta | El mismo; en terreno nadie escribe | Respuesta en minutos y no al día siguiente | Brody llama, pero hacia abajo y sin evidencia | Por construir |
@@ -35,6 +35,7 @@ Estado: **probado** (hay evaluación con resultado), **en maqueta** (se ve, sin 
 
 ## Lo que solo tenemos nosotros
 
-Las features 3, 6 y 9 juntas: el programa inferido desde las fotos de WhatsApp, la llamada hacia
+Las features 3, 6 y 9 juntas: el avance real visto en las fotos de WhatsApp contra el programa que la
+obra ya tiene, la llamada hacia
 arriba con evidencia y el adicional que nace del audio del capataz. Ninguna de las empresas revisadas
 en `investigacion-v2.md` y `investigacion-v3.md` hace estas tres desde terreno.
