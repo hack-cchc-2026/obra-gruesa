@@ -1,0 +1,482 @@
+{
+  "name": "Obra Clorinda",
+  "subtitle": "Remodelación, terminaciones",
+  "labels": {
+    "program": "Programa simulado para la demo",
+    "dates": "Fechas de la demo"
+  },
+  "today": "2026-12-21",
+  "tomorrow": "2026-12-22",
+  "fronts": [
+    {
+      "id": "F01",
+      "name": "Acceso 1er piso",
+      "floor": "1",
+      "description": "Sala de acceso con puerta vidriada",
+      "access_via": null
+    },
+    {
+      "id": "F02",
+      "name": "Patio y acopio",
+      "floor": "1",
+      "description": "Antejardín junto al portón; ahí se acopian los materiales",
+      "access_via": null
+    },
+    {
+      "id": "F03",
+      "name": "Escalera",
+      "floor": "1-2",
+      "description": "Escalera recta de 16 peldaños; único acceso al 2º piso",
+      "access_via": null
+    },
+    {
+      "id": "F04",
+      "name": "Pasarela doble altura",
+      "floor": "2",
+      "description": "Pasarela con piso de vidrio sobre el vacío de 540 cm",
+      "access_via": "F03"
+    },
+    {
+      "id": "F05",
+      "name": "Hall 2º piso",
+      "floor": "2",
+      "description": "Hall con baranda y puertas a los dormitorios",
+      "access_via": "F03"
+    },
+    {
+      "id": "F06",
+      "name": "Dormitorio 1",
+      "floor": "2",
+      "description": "Dormitorio junto al hall",
+      "access_via": "F03"
+    },
+    {
+      "id": "F07",
+      "name": "Dormitorio 2",
+      "floor": "2",
+      "description": "Pieza con ventanal",
+      "access_via": "F03"
+    },
+    {
+      "id": "F08",
+      "name": "Dormitorio 3",
+      "floor": "2",
+      "description": "Pieza con balcón hacia la piscina",
+      "access_via": "F03"
+    },
+    {
+      "id": "F09",
+      "name": "Oficina 7",
+      "floor": "2",
+      "description": "Oficina del lote de oficinas; modificación marcada en amarillo en el plano",
+      "access_via": "F03"
+    }
+  ],
+  "actors": [
+    {
+      "id": "A01",
+      "name": "Camila Rojas",
+      "role": "Oficina técnica (dueño del agente)",
+      "specialty": null,
+      "company": "Constructora Clorinda (simulada)"
+    },
+    {
+      "id": "A02",
+      "name": "Andrés Soto",
+      "role": "Jefe de obra",
+      "specialty": null,
+      "company": "Constructora Clorinda (simulada)"
+    },
+    {
+      "id": "A03",
+      "name": "Luis Pérez",
+      "role": "Capataz",
+      "specialty": "Carpintería",
+      "company": "Maderas del Valle (subcontrato simulado)"
+    },
+    {
+      "id": "A04",
+      "name": "Marcela Díaz",
+      "role": "Capataz",
+      "specialty": "Pintura",
+      "company": "Constructora Clorinda (simulada)"
+    },
+    {
+      "id": "A05",
+      "name": "Jorge Muñoz",
+      "role": "Capataz",
+      "specialty": "Electricidad",
+      "company": "Eléctrica Andes (subcontrato simulado)"
+    },
+    {
+      "id": "A06",
+      "name": "Pedro Vidal",
+      "role": "Capataz",
+      "specialty": "Tabiquería",
+      "company": "Tabiques Sur (subcontrato simulado)"
+    },
+    {
+      "id": "A07",
+      "name": "Paula Fuentes",
+      "role": "Calidad (protocolos)",
+      "specialty": null,
+      "company": "Constructora Clorinda (simulada)"
+    },
+    {
+      "id": "A08",
+      "name": "Rodrigo Silva",
+      "role": "Bodega",
+      "specialty": null,
+      "company": "Constructora Clorinda (simulada)"
+    },
+    {
+      "id": "A09",
+      "name": "Sofía Navarro",
+      "role": "Capataz",
+      "specialty": "Aseo",
+      "company": "Constructora Clorinda (simulada)"
+    },
+    {
+      "id": "A10",
+      "name": "Tomás Reyes",
+      "role": "Capataz",
+      "specialty": "Pisos",
+      "company": "Pisos Centro (subcontrato simulado)"
+    }
+  ],
+  "items": [
+    {
+      "id": "P01",
+      "name": "Retiro revestimiento escalera",
+      "front_id": "F03",
+      "specialty": "Carpintería",
+      "responsible_id": "A03",
+      "start": "2026-12-14",
+      "end": "2026-12-21",
+      "crew_size": 3,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P02",
+      "name": "Revestimiento escalera con madera nueva",
+      "front_id": "F03",
+      "specialty": "Carpintería",
+      "responsible_id": "A03",
+      "start": "2026-12-22",
+      "end": "2026-12-24",
+      "crew_size": 3,
+      "depends_on": [
+        "P01"
+      ],
+      "blocks_access": true
+    },
+    {
+      "id": "P03",
+      "name": "Pintura puertas hall 2º piso",
+      "front_id": "F05",
+      "specialty": "Pintura",
+      "responsible_id": "A04",
+      "start": "2026-12-21",
+      "end": "2026-12-22",
+      "crew_size": 2,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P04",
+      "name": "Focos empotrados hall 2º piso",
+      "front_id": "F05",
+      "specialty": "Electricidad",
+      "responsible_id": "A05",
+      "start": "2026-12-21",
+      "end": "2026-12-22",
+      "crew_size": 1,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P05",
+      "name": "Aseo final dormitorio 2",
+      "front_id": "F07",
+      "specialty": "Aseo",
+      "responsible_id": "A09",
+      "start": "2026-12-22",
+      "end": "2026-12-22",
+      "crew_size": 2,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P06",
+      "name": "Canalización eléctrica oficina 7",
+      "front_id": "F09",
+      "specialty": "Electricidad",
+      "responsible_id": "A05",
+      "start": "2026-12-17",
+      "end": "2026-12-21",
+      "crew_size": 1,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P07",
+      "name": "Tabiquería oficina 7 (cierre de segunda cara)",
+      "front_id": "F09",
+      "specialty": "Tabiquería",
+      "responsible_id": "A06",
+      "start": "2026-12-22",
+      "end": "2026-12-23",
+      "crew_size": 2,
+      "depends_on": [
+        "P06"
+      ],
+      "blocks_access": false
+    },
+    {
+      "id": "P08",
+      "name": "Piso flotante dormitorio 3",
+      "front_id": "F08",
+      "specialty": "Pisos",
+      "responsible_id": "A10",
+      "start": "2026-12-28",
+      "end": "2026-12-30",
+      "crew_size": 2,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P09",
+      "name": "Guardapolvos dormitorio 1",
+      "front_id": "F06",
+      "specialty": "Carpintería",
+      "responsible_id": "A03",
+      "start": "2026-12-29",
+      "end": "2026-12-30",
+      "crew_size": 1,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P10",
+      "name": "Pintura oficina 7",
+      "front_id": "F09",
+      "specialty": "Pintura",
+      "responsible_id": "A04",
+      "start": "2026-12-28",
+      "end": "2026-12-30",
+      "crew_size": 2,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P11",
+      "name": "Retiro protección y limpieza pasarela",
+      "front_id": "F04",
+      "specialty": "Aseo",
+      "responsible_id": "A09",
+      "start": "2026-12-23",
+      "end": "2026-12-23",
+      "crew_size": 1,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P12",
+      "name": "Aseo final escalera y hall",
+      "front_id": "F03",
+      "specialty": "Aseo",
+      "responsible_id": "A09",
+      "start": "2027-01-04",
+      "end": "2027-01-05",
+      "crew_size": 2,
+      "depends_on": [
+        "P02"
+      ],
+      "blocks_access": false
+    },
+    {
+      "id": "P13",
+      "name": "Recepción final con el mandante",
+      "front_id": "F01",
+      "specialty": "Oficina técnica",
+      "responsible_id": "A01",
+      "start": "2027-01-07",
+      "end": "2027-01-08",
+      "crew_size": 0,
+      "depends_on": [],
+      "blocks_access": false
+    },
+    {
+      "id": "P14",
+      "name": "Retiro de protección y limpieza acceso 1er piso",
+      "front_id": "F01",
+      "specialty": "Aseo",
+      "responsible_id": "A09",
+      "start": "2026-12-18",
+      "end": "2026-12-21",
+      "crew_size": 1,
+      "depends_on": [],
+      "blocks_access": false
+    }
+  ],
+  "constraints": [
+    {
+      "id": "R01",
+      "item_id": "P02",
+      "category": "materiales",
+      "description": "Madera para peldaños en obra",
+      "owner_id": "A08",
+      "needed_by": "2026-12-22",
+      "status": "liberada"
+    },
+    {
+      "id": "R02",
+      "item_id": "P02",
+      "category": "condiciones",
+      "description": "Frente despejado: revestimiento antiguo retirado",
+      "owner_id": "A03",
+      "needed_by": "2026-12-22",
+      "status": "liberada"
+    },
+    {
+      "id": "R03",
+      "item_id": "P02",
+      "category": "mano de obra",
+      "description": "Cuadrilla de 3 carpinteros confirmada",
+      "owner_id": "A03",
+      "needed_by": "2026-12-22",
+      "status": "liberada"
+    },
+    {
+      "id": "R04",
+      "item_id": "P03",
+      "category": "materiales",
+      "description": "Pintura verde-gris en obra",
+      "owner_id": "A08",
+      "needed_by": "2026-12-21",
+      "status": "liberada"
+    },
+    {
+      "id": "R05",
+      "item_id": "P04",
+      "category": "materiales",
+      "description": "Focos empotrados en obra",
+      "owner_id": "A08",
+      "needed_by": "2026-12-21",
+      "status": "liberada"
+    },
+    {
+      "id": "R06",
+      "item_id": "P05",
+      "category": "condiciones",
+      "description": "Pintura y piso del dormitorio 2 terminados",
+      "owner_id": "A04",
+      "needed_by": "2026-12-22",
+      "status": "liberada"
+    },
+    {
+      "id": "R07",
+      "item_id": "P07",
+      "category": "condiciones",
+      "description": "Protocolo de recepción de la canalización eléctrica firmado antes de cerrar el tabique",
+      "owner_id": "A07",
+      "needed_by": "2026-12-22",
+      "status": "pendiente"
+    },
+    {
+      "id": "R08",
+      "item_id": "P07",
+      "category": "materiales",
+      "description": "Placas de yeso-cartón en obra",
+      "owner_id": "A08",
+      "needed_by": "2026-12-22",
+      "status": "liberada"
+    },
+    {
+      "id": "R09",
+      "item_id": "P07",
+      "category": "mano de obra",
+      "description": "Subcontrato de tabiquería confirmado para el 22",
+      "owner_id": "A06",
+      "needed_by": "2026-12-22",
+      "status": "liberada"
+    },
+    {
+      "id": "R10",
+      "item_id": "P08",
+      "category": "materiales",
+      "description": "Piso flotante y zócalos en obra",
+      "owner_id": "A08",
+      "needed_by": "2026-12-28",
+      "status": "pendiente"
+    },
+    {
+      "id": "R11",
+      "item_id": "P11",
+      "category": "condiciones",
+      "description": "Terminados los trabajos de pintura sobre la pasarela",
+      "owner_id": "A04",
+      "needed_by": "2026-12-23",
+      "status": "liberada"
+    }
+  ],
+  "commitments": [
+    {
+      "id": "K01",
+      "item_id": "P02",
+      "date": "2026-12-22",
+      "crew_size": 3,
+      "start_time": "08:00"
+    },
+    {
+      "id": "K02",
+      "item_id": "P07",
+      "date": "2026-12-22",
+      "crew_size": 2,
+      "start_time": "08:00"
+    },
+    {
+      "id": "K03",
+      "item_id": "P03",
+      "date": "2026-12-22",
+      "crew_size": 2,
+      "start_time": "08:00"
+    },
+    {
+      "id": "K04",
+      "item_id": "P04",
+      "date": "2026-12-22",
+      "crew_size": 1,
+      "start_time": "09:00"
+    },
+    {
+      "id": "K05",
+      "item_id": "P05",
+      "date": "2026-12-22",
+      "crew_size": 2,
+      "start_time": "14:00"
+    },
+    {
+      "id": "K06",
+      "item_id": "P03",
+      "date": "2026-12-21",
+      "crew_size": 2,
+      "start_time": "08:00"
+    },
+    {
+      "id": "K07",
+      "item_id": "P04",
+      "date": "2026-12-21",
+      "crew_size": 1,
+      "start_time": "08:00"
+    },
+    {
+      "id": "K08",
+      "item_id": "P06",
+      "date": "2026-12-21",
+      "crew_size": 1,
+      "start_time": "08:00"
+    }
+  ]
+}

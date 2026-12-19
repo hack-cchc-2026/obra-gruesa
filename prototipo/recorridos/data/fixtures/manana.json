@@ -1,0 +1,126 @@
+[
+  {
+    "id": "M1",
+    "item_id": "P02",
+    "commitment_id": "K01",
+    "date": "2026-12-22",
+    "status": "en_riesgo",
+    "reasons": [
+      {
+        "type": "acceso_bloqueado",
+        "text": "La escalera es el único acceso al 2º piso y mañana se reviste: pintura (P03), electricidad (P04) y aseo (P05) trabajan arriba",
+        "refs": [
+          "P03",
+          "P04",
+          "P05"
+        ]
+      }
+    ],
+    "ready": [
+      {
+        "text": "Frente despejado: revestimiento antiguo retirado",
+        "change_id": "C01"
+      },
+      {
+        "text": "Madera nueva en obra",
+        "change_id": "C02"
+      }
+    ],
+    "follow": [
+      {
+        "to_id": "A03",
+        "channel": "whatsapp",
+        "text": "Luis, mañana entran a la escalera: el frente está despejado y la madera está en el patio (foto). Arriba trabajan pintura, electricidad y aseo. ¿Pueden partir por el tramo de abajo y dejar paso hasta las 10:00?"
+      }
+    ]
+  },
+  {
+    "id": "M2",
+    "item_id": "P07",
+    "commitment_id": "K02",
+    "date": "2026-12-22",
+    "status": "en_riesgo",
+    "reasons": [
+      {
+        "type": "restriccion_pendiente",
+        "text": "Protocolo de la canalización eléctrica sin firmar (R07)",
+        "refs": [
+          "R07"
+        ]
+      },
+      {
+        "type": "sin_evidencia",
+        "text": "La canalización de la oficina 7 (P06) debía terminar hoy y el recorrido no la muestra",
+        "refs": [
+          "P06"
+        ]
+      }
+    ],
+    "ready": [],
+    "follow": [
+      {
+        "to_id": "A05",
+        "channel": "whatsapp",
+        "text": "Jorge, ¿quedó terminada la canalización de la oficina 7? Mándame una foto del muro antes de que Pedro cierre el tabique mañana a las 8:00."
+      },
+      {
+        "to_id": "A07",
+        "channel": "whatsapp",
+        "text": "Paula, el tabique de la oficina 7 se cierra mañana a las 8:00 y el protocolo de la canalización sigue sin firmar. ¿Alcanzas a revisarlo hoy?"
+      }
+    ]
+  },
+  {
+    "id": "M3",
+    "item_id": "P05",
+    "commitment_id": null,
+    "date": "2026-12-22",
+    "status": "en_riesgo",
+    "reasons": [
+      {
+        "type": "doble_asignacion",
+        "text": "Sofía tiene mañana el aseo del dormitorio 2 y el acceso del 1er piso, que quedó pendiente hoy (P14)",
+        "refs": [
+          "P14"
+        ]
+      }
+    ],
+    "ready": [
+      {
+        "text": "Pintura y piso del dormitorio 2 terminados",
+        "change_id": "C07"
+      }
+    ],
+    "follow": [
+      {
+        "to_id": "A09",
+        "channel": "whatsapp",
+        "text": "Sofía, mañana tienes el aseo del dormitorio 2 y quedó pendiente la limpieza del acceso. ¿Con 2 personas alcanzan las dos, o movemos el acceso al miércoles?"
+      }
+    ]
+  },
+  {
+    "id": "M4",
+    "item_id": "P11",
+    "commitment_id": null,
+    "date": "2026-12-22",
+    "status": "confirmar",
+    "reasons": [
+      {
+        "type": "adelantado_baja_confianza",
+        "text": "La pasarela se ve despejada (confianza media) y estaba programada para el miércoles",
+        "refs": [
+          "P11"
+        ]
+      }
+    ],
+    "ready": [],
+    "follow": [
+      {
+        "to_id": "A09",
+        "channel": "whatsapp",
+        "text": "Sofía, en el recorrido la pasarela se ve sin protección. ¿La retiraron? Mándame una foto desde la escalera para cerrarla."
+      }
+    ]
+  }
+]

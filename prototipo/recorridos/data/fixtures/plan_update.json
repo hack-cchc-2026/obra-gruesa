@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-21",
+  "items": [
+    {
+      "id": "P01",
+      "window": "debia_terminar",
+      "seen_state": "terminado",
+      "seen_progress": 100,
+      "mark": "cumplido",
+      "evidence_change_ids": [
+        "C01"
+      ]
+    },
+    {
+      "id": "P03",
+      "window": "en_ventana",
+      "seen_state": "en_curso",
+      "seen_progress": 50,
+      "mark": "en_plazo",
+      "evidence_change_ids": [
+        "C05"
+      ]
+    },
+    {
+      "id": "P04",
+      "window": "en_ventana",
+      "seen_state": "terminado",
+      "seen_progress": 100,
+      "mark": "adelantado",
+      "evidence_change_ids": [
+        "C04"
+      ]
+    },
+    {
+      "id": "P06",
+      "window": "debia_terminar",
+      "seen_state": "no_visto",
+      "seen_progress": null,
+      "mark": "sin_evidencia",
+      "evidence_change_ids": [
+        "C10"
+      ]
+    },
+    {
+      "id": "P11",
+      "window": "futura",
+      "seen_state": "terminado",
+      "seen_progress": 100,
+      "mark": "adelantado",
+      "evidence_change_ids": [
+        "C06"
+      ]
+    },
+    {
+      "id": "P14",
+      "window": "debia_terminar",
+      "seen_state": "en_curso",
+      "seen_progress": 50,
+      "mark": "no_cumplido",
+      "evidence_change_ids": [
+        "C08"
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "R01",
+      "status": "liberada",
+      "evidence_change_id": "C02"
+    },
+    {
+      "id": "R06",
+      "status": "liberada",
+      "evidence_change_id": "C07"
+    }
+  ],
+  "unplanned": [
+    {
+      "change_id": "C03",
+      "front_id": "F05",
+      "observed": "Piso de madera clara instalado en el hall, limpio",
+      "question": "Se ve piso nuevo en el hall 2º piso y no está en el programa. ¿Quién lo hizo? ¿Es un adicional?"
+    }
+  ],
+  "deviations": [
+    {
+      "item_id": "P14",
+      "planned": "terminado el 2026-12-21",
+      "seen": "en_curso"
+    },
+    {
+      "item_id": "P06",
+      "planned": "terminado el 2026-12-21",
+      "seen": "no_visto"
+    }
+  ]
+}
