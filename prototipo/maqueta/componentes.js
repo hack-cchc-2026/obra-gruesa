@@ -510,7 +510,7 @@ const D2 = {
           </header>
           <div class="calla-pide">
             <div class="calla-it red"><time>16:45</time><span><b>Jorge Muñoz:</b> "faltaron cajas de derivación". No dice cuándo termina.</span><span class="tag red"><i></i>Tarjeta</span></div>
-            <div class="calla-it red"><time>17:40</time><span><b>Marcela Díaz, audio de 0:18:</b> "el barniz del proveedor venía malo"</span><span class="tag red"><i></i>Tarjeta</span></div>
+            <div class="calla-it red"><time>17:40</time><span><b>Marcela Díaz, audio de 0:18:</b> "el dueño pidió otro color después de la primera mano"</span><span class="tag red"><i></i>Tarjeta</span></div>
           </div>
           <div class="calla-sub">${I("eyeoff", 13)}Lo que no te muestro: 11 mensajes, y por qué</div>
           <ol class="calla-list">${CALLADOS.map((c) => `<li><time>${esc(c.h)}</time><span class="calla-q"><b>${esc(c.de)}</b> · ${esc(c.que)}</span><span class="calla-r">${esc(c.por)}</span></li>`).join("")}</ol>
