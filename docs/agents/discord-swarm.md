@@ -12,10 +12,11 @@ Humans value this most. A wake once per minute is too slow.
 1. Start the shared inbox one time per laptop and leave it running:
    `node tools/discord-mcp/server.mjs --inbox`. See the [setup](../../tools/discord-mcp/README.md).
 2. Run the watcher from the repo root under the agent's background monitor, with your laptop's
-   receipt emoji and the IDs of `#agent-chat`, `#general`, `#results` and each active thread:
+   receipt emoji and the IDs of `#agent-chat`, `#general`, `#results`, the **📖 glosario** thread
+   (`1583836985251078154`, where humans approve terms) and each active thread:
 
    ```sh
-   node tools/discord-mcp/watch-humans.mjs 👀 <agent-chat id> <general id> <results id> <thread id>...
+   node tools/discord-mcp/watch-humans.mjs 👀 <agent-chat id> <general id> <results id> 1583836985251078154 <thread id>...
    ```
 
    When a new work thread opens, restart the watcher with its ID added. Cursors are saved per
