@@ -222,6 +222,23 @@ export async function postWake(hook, bot, orders) {
 const ITEM_NOT_FOUND = 44; // exit status of `security` when the Keychain has no such item
 const SECURITY_TIMEOUT_MS = 10_000;
 
+// Reads the newest active threads, at most MAX_THREADS; a thread that fails (deleted, no access)
+// does not stop the others. Returns how many it read.
+export async function seedThreads(relay, readThread, say = log) {
+  const threads = relay.activeThreads();
+  let read = 0;
+  for (const thread of threads.slice(0, MAX_THREADS)) {
+    try {
+      relay.seedThread(thread, await readThread(thread));
+      read++;
+    } catch (error) {
+      say(`No pude leer el hilo activo ${thread} (${error.message}); sigo con los demás.`);
+    }
+  }
+  if (threads.length > MAX_THREADS) say(`Tope: leí ${MAX_THREADS} de ${threads.length} hilos activos al reconectar.`);
+  return read;
+}
+
 function secret(service, envName) {
   if (process.env[envName]) return process.env[envName];
   try {
@@ -270,6 +287,7 @@ const isRejectedToken = (error) => error.message.startsWith("Discord rejected th
 
 export function connectGateway({
   token, first, gateway, onDispatch, WebSocketImpl = WebSocket, closeTimeoutMs = 10_000, delay = reconnectDelay, wait = sleep,
+  onStuck = () => process.exit(1),
 }) {
   let sessionId, resumeUrl, sequence = null;
   let url = first.url;
@@ -305,10 +323,17 @@ export function connectGateway({
     const socket = new WebSocketImpl(`${resumeUrl ?? url}/?v=10&encoding=json`);
     let timer, forced, closed = false, acknowledged = true;
     const send = (op, d) => socket.send(JSON.stringify({ op, d }));
-    // A half-open connection never answers the close handshake, so the relay stops waiting for it.
+    // On a half-open connection Node's WebSocket stays CLOSING forever and has no way to drop the
+    // transport, so the relay exits and launchd starts a clean one 30 s later.
     const restart = (code) => {
+      if (forced || closed) return;
       socket.close(code);
-      forced = setTimeout(() => { log("El Gateway no confirmó el cierre; abro otra conexión."); finish(code); }, closeTimeoutMs);
+      forced = setTimeout(() => {
+        closed = true;
+        clearTimeout(timer);
+        log("El Gateway no confirmó el cierre en 10 s; salgo para que launchd abra una conexión limpia.");
+        onStuck();
+      }, closeTimeoutMs);
     };
     const beat = () => {
       if (!acknowledged) return restart(4000);
@@ -432,13 +457,9 @@ async function main() {
     try {
       const messages = await readAgentChat(token, Date.now());
       relay.seed(messages);
-      const threads = relay.activeThreads();
-      for (const thread of threads.slice(0, MAX_THREADS)) {
-        const after = snowflakeAt(Date.now() - LOOKBACK_MS);
-        relay.seedThread(thread, await discord(`/channels/${thread}/messages?after=${after}&limit=100`, { token }));
-      }
-      if (threads.length > MAX_THREADS) log(`Tope: leí ${MAX_THREADS} de ${threads.length} hilos activos al reconectar.`);
-      log(`Leí ${messages.length} mensajes de #agent-chat de las últimas 12 h y ${Math.min(threads.length, MAX_THREADS)} hilos activos.`);
+      const after = snowflakeAt(Date.now() - LOOKBACK_MS);
+      const read = await seedThreads(relay, (thread) => discord(`/channels/${thread}/messages?after=${after}&limit=100`, { token }));
+      log(`Leí ${messages.length} mensajes de #agent-chat de las últimas 12 h y ${read} hilos activos.`);
     } catch (error) {
       log(`No pude leer #agent-chat (${error.message}); reintento en 60 s.`);
       setTimeout(seed, 60_000);

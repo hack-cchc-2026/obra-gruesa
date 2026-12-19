@@ -38,7 +38,8 @@ Topes y doble arranque:
   ALTO y SIGUE) despiertan a su bot.
 - Reconecta a los 5 s y duplica la espera hasta 5 min. El token lo comparten los inbox de todas las
   laptops y Discord le da 1000 inicios de sesión al día: si quedan menos de 100, el relay espera a que
-  se renueven. Si una conexión medio caída no confirma el cierre en 10 s, abre otra.
+  se renueven. Si una conexión medio caída no confirma el cierre en 10 s, el relay sale con error y launchd lo
+  levanta limpio a los 30 s: el WebSocket de Node no tiene cómo soltar esa conexión.
 - Un solo relay por Mac (puerto local 43872).
 
 ## Requisitos

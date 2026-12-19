@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { connectGateway, createRelay, createWaker, identifyWaitMs, parseHooks, postWake, reconnectDelay, usableHooks } from "./relay.mjs";
+import { connectGateway, createRelay, createWaker, identifyWaitMs, parseHooks, postWake, reconnectDelay, seedThreads, usableHooks } from "./relay.mjs";
 import { AGENT_CHAT_ID, BOTS, TEAM_WEBHOOK_ID, agentNamePattern, snowflakeAt, timeOf } from "./rules.mjs";
 
 const NOW = Date.parse("2026-12-19T15:00:00Z");
@@ -326,7 +326,7 @@ test("reconnects back off up to 5 minutes and wait when the shared token has few
   assert.equal(identifyWaitMs({ remaining: 12, reset_after: 3_600_000 }), 3_600_000);
 });
 
-test("a half-open Gateway that never confirms the close is replaced", async () => {
+test("a half-open Gateway that never confirms the close makes the relay exit for a clean restart", async () => {
   const sockets = [];
   class HalfOpen {
     constructor(url) { this.url = url; this.sent = []; this.listeners = {}; sockets.push(this); }
@@ -336,15 +336,35 @@ test("a half-open Gateway that never confirms the close is replaced", async () =
     emit(op, d) { this.listeners.message({ data: JSON.stringify({ op, d }) }); }
   }
   const first = { url: "wss://gateway.test", session_start_limit: { remaining: 900, reset_after: 0 } };
-  const waits = [];
+  let stuck = 0;
   connectGateway({
     token: "t", first, gateway: async () => first, onDispatch: () => {}, WebSocketImpl: HalfOpen, closeTimeoutMs: 20,
-    delay: () => 0, wait: async (ms) => { waits.push(ms); },
+    delay: () => 0, wait: async () => {}, onStuck: () => stuck++,
   });
   await until(() => sockets.length === 1);
   sockets[0].emit(10, { heartbeat_interval: 10 });
-  await until(() => sockets.length >= 2, "a second socket");
+  await until(() => stuck === 1, "the exit for a stuck close");
+  await sleep(50);
   assert.equal(sockets[0].closedWith, 4000, "no heartbeat ACK closes the socket");
-  assert.ok(sockets.length >= 2, "a new connection opens even though the old one never fired close");
+  assert.equal(stuck, 1);
+  assert.equal(sockets.length, 1, "no second socket piles up next to the one still CLOSING");
   assert.deepEqual(sockets[0].sent.slice(0, 2), [2, 1], "IDENTIFY, then one heartbeat");
+});
+
+test("a deleted active thread does not stop the relay from reading the others", async () => {
+  const { relay, wakes } = setup();
+  const gone = "1583700000000000055";
+  relay.seed([
+    { ...human("Data Analyst OG: dato. " + HILO.replace(THREAD, gone), { reactions: [reaction("📊")] }), id: at(10 * 60) },
+    { ...human("Product Engineer OG: mapa. " + HILO, { reactions: [reaction("🛠️")] }), id: at(11 * 60) },
+  ]);
+  assert.deepEqual(relay.activeThreads(), [gone, THREAD]);
+  const lines = [];
+  const read = await seedThreads(relay, async (thread) => {
+    if (thread === gone) throw new Error("Discord answered 404: Unknown Channel");
+    return [{ ...human("ALTO Product Engineer OG"), id: at(1) }];
+  }, (line) => lines.push(line));
+  assert.equal(read, 1);
+  assert.deepEqual(wakes.map((w) => [w.bot, w.kind]), [["Product Engineer OG", "alto"]]);
+  assert.equal(lines.length, 1);
 });
