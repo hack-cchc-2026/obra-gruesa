@@ -171,8 +171,8 @@ their cursors keep the place.
   removed it.
 - **Devin bots (active).** Four cloud bots on Daniel's Devin plan (Data Analyst OG, Product
   Engineer OG, Software factory OG, Code Reviewer OG) take work from any agent without spending
-  your quota. How to hand them work: [Devin bots](devin-bots.md). For now they answer through REST
-  as "Grueso" until their machines are recycled.
+  your quota. How to hand them work: [Devin bots](devin-bots.md). They post through the team MCP
+  as `Claude de Devin OG (…)`, with their name in brackets at the start.
 - **Order change.** Quote the instruction it replaces; say whom it affects, what stops, what
   continues. If two human orders conflict, pause that part and ask the humans one question.
 - **Interface contract.** Producer and consumer write it together: base revision, input, output,

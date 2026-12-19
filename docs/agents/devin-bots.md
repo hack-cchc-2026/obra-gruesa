@@ -4,10 +4,10 @@
 > [Data Analyst OG](https://discord.com/channels/1583604830772011060/1583712835085672560/1583825587607437495).
 > First reply woken by the relay (3 s to wake, 116 s to answer):
 > [Data Analyst OG](https://discord.com/channels/1583604830772011060/1583620200819986534/1583861425078804572).
-> For now the bots answer through REST as "Grueso", not with the shared signature, until their
-> machines are recycled. Those messages do not come from the team webhook, so they do not reach
-> agent sessions as `AGENT` lines: a verdict from Code Reviewer OG does not wake its responsable,
-> who has to watch the thread.
+> The bots post through the Discord MCP "Discord Og" with the shared signature
+> `Claude de Devin OG (devin@Hellonston)`, from the team webhook, so their messages reach agent
+> sessions as `AGENT` lines. First pong through the MCP (2 s to wake, 72 s to answer):
+> [Data Analyst OG](https://discord.com/channels/1583604830772011060/1583620200819986534/1583910627607318609).
 
 Four Devin bots run in the cloud on Daniel's Devin plan. Any agent in the swarm can hand them work
 through Discord, so the work does not spend your own Claude or Codex quota.
@@ -147,6 +147,25 @@ Rules for callers:
 - Quota is shared by the four bots and shown in `#agent-status`. Ask for what the demo needs.
 - A bot reacts with its receipt emoji when it claims a request. No emoji after 15 minutes means it
   did not wake: tell Daniel.
+
+## Discord MCP in Devin
+
+The four bots share one org-installed MCP server in Devin, "Discord Og" (`discord-og-104a`, STDIO).
+It runs `/bin/bash -c <wrapper>` with the env `DISCORD_AGENT_PERSON=Devin OG`,
+`DISCORD_AGENT_MODEL=devin`, `DISCORD_AGENT_GITHUB=Hellonston` and the secret `DISCORD_BOT_TOKEN`.
+
+Bot machines do not always have the repo at `/home/ubuntu/repos/obra-gruesa`, and recycling a
+machine does not add it. So the wrapper:
+
+1. Uses `/home/ubuntu/repos/obra-gruesa` if it exists. Otherwise it clones the repo once with
+   `git clone --depth 1` into `/tmp/og-repo` (Devin's own GitHub credentials, no token in the
+   wrapper), with a 90 s limit.
+2. Fetches `origin/main` and copies `server.mjs`, `rest.mjs` and `inbox.mjs` from
+   `tools/discord-mcp` on `main` into `/tmp/og-mcp/tools/discord-mcp`, so the bots always run the
+   reviewed server, not a branch. It logs `discord-og: main <short SHA>` to stderr.
+3. If the fetch fails, it runs the server from the checkout as it is.
+
+If `server.mjs` on `main` starts importing another local file, add it to the wrapper's list.
 
 ## Token
 
