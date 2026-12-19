@@ -22,7 +22,7 @@
 //   obra-gruesa-discord-bot (bot token: reads reactions, pins the rumbo).
 // Team members whose reactions count: equipo.json next to state.json, {"discord_ids": ["…"]}.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,8 +40,11 @@ const HILO = process.env.GRANOLA_HILO ?? "https://discord.com/channels/158360483
 const MODEL = process.env.GRANOLA_MODEL ?? "opus";
 const RETRY_FIRST_MIN = 10; // first retry after 10 min, then doubling…
 const RETRY_MAX_H = 6; // …up to every 6 h…
-const GIVE_UP_H = 48; // …and a note still failing 48 h after its first failure is given up.
-const LOCK_MAX_AGE_MIN = 45; // a pass never takes this long (claude has a 15 min timeout)
+const GIVE_UP_H = 48; // …and a note still failing 48 h after its first failure…
+const GIVE_UP_MIN_TRIES = 6; // …and after at least 6 real tries (a sleeping Mac does not count) is given up.
+// A live pass touches its lock before every long step (the longest, `claude -p`, times out at 15 min),
+// so a lock untouched for 45 min belongs to a dead pass even if its PID was reused after a restart.
+const LOCK_MAX_AGE_MIN = 45;
 const HOME = process.env.GRANOLA_HOME ?? join(homedir(), "Library/Application Support/obra-gruesa-granola");
 const STATE = join(HOME, "state.json");
 const TEAM = join(HOME, "equipo.json");
@@ -142,7 +145,7 @@ function classify(title, when, text, rumbo) {
   const c = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
   return {
     titulo: typeof c.titulo === "string" ? one(c.titulo) : "",
-    resumen: typeof c.resumen === "string" ? c.resumen : "",
+    resumen: typeof c.resumen === "string" ? one(c.resumen) : "",
     decisiones: objs(c.decisiones).map((d) => ({ ...d, reemplaza: strs(d.reemplaza), cierra: strs(d.cierra) })),
     ideas: objs(c.ideas),
     aprendizajes: objs(c.aprendizajes),
@@ -362,11 +365,12 @@ function meetingPr(note, title, file, body) {
   mkdirSync(join(CLONE, "docs/meetings"), { recursive: true });
   writeFileSync(join(CLONE, "docs/meetings", file), body);
   git("add", `docs/meetings/${file}`);
-  commitAndPush(branch, `docs: reunión «${title}» desde Granola`);
+  const pushed = commitAndPush(branch, `docs: reunión «${title}» desde Granola`);
+  // Nothing new pushed: the PR of this exact file may already be merged, so reuse it. New push: needs an open PR.
   return openPr(branch, `docs: reunión «${title}»`,
     prBody("el integrador revisa que no hay datos sensibles y mergea.",
       `Agrega \`docs/meetings/${file}\`: conversación «${title}» clasificada (decisiones propuestas, ideas, aprendizajes, preguntas, tareas).`,
-      `Nota de Granola \`${note.id}\`, creada ${chile(note.created_at)} (Chile). Clasificada por \`claude -p\` con \`tools/granola-sync/clasificar.md\`.`), "all");
+      `Nota de Granola \`${note.id}\`, creada ${chile(note.created_at)} (Chile). Clasificada por \`claude -p\` con \`tools/granola-sync/clasificar.md\`.`), pushed ? "open" : "all");
 }
 
 function rumboPr(md) {
@@ -550,6 +554,7 @@ async function handle(note, lines, fileFor, { meetingFile = true } = {}) {
       log(`${note.id}: half done (PR ${p.pr ? "opened" : "pending"}, summary ${p.posted ? "posted" : "pending"}); a normal pass resumes it. Dry run: nothing published.`);
       return;
     }
+    touchLock();
     const c = classify(note.title || "Reunión", chile(note.calendar_event?.scheduled_start_time ?? note.created_at), textOf(note, lines), rumboMarkdown(r));
     const dry = structuredClone(r);
     const file = fileFor(titleOf(c, note));
@@ -557,6 +562,7 @@ async function handle(note, lines, fileFor, { meetingFile = true } = {}) {
     return;
   }
   if (!p) {
+    touchLock();
     const c = classify(note.title || "Reunión", chile(note.calendar_event?.scheduled_start_time ?? note.created_at), textOf(note, lines), rumboMarkdown(r));
     const file = fileFor(titleOf(c, note));
     state.pending[note.id] = { file, c, ids: absorb(r, c, file) };
@@ -596,32 +602,44 @@ function lock() {
     return true;
   } catch {
     let pid = 0;
+    let age = 0;
     try {
       pid = Number(readFileSync(LOCK, "utf8"));
+      age = Date.now() - statSync(LOCK).mtimeMs;
     } catch {
       return lock(); // removed meanwhile
     }
-    const age = Date.now() - statSync(LOCK).mtimeMs;
-    if (age > LOCK_MAX_AGE_MIN * 60_000) {
-      // too old to be a live pass, even if its PID was reused after a restart
-    } else if (!(pid > 0)) {
-      if (age < 60_000) return false; // another pass is writing it
-    } else {
-      try {
-        process.kill(pid, 0);
-        return false; // another pass is running
-      } catch {}
-    }
-    rmSync(LOCK, { force: true }); // stale lock from a dead pass
+    let alive = false;
+    try {
+      alive = pid > 0 && (process.kill(pid, 0), true);
+    } catch {}
+    if (!(pid > 0) && age < 60_000) return false; // another pass is writing it
+    if (alive && age < LOCK_MAX_AGE_MIN * 60_000) return false; // another pass is running and touching it
+    rmSync(LOCK, { force: true }); // dead pass, or a PID reused by an unrelated process
     return lock();
   }
+}
+
+const ownLock = () => {
+  try {
+    return Number(readFileSync(LOCK, "utf8")) === process.pid;
+  } catch {
+    return false;
+  }
+};
+
+// Called before every long step so a live pass never looks dead.
+function touchLock() {
+  if (!ownLock()) throw new Error("lost the lock to another pass; stopping");
+  const now = new Date();
+  utimesSync(LOCK, now, now);
 }
 
 if (!lock()) {
   log("another pass is running; skipping");
   process.exit(0);
 }
-process.on("exit", () => rmSync(LOCK, { force: true }));
+process.on("exit", () => ownLock() && rmSync(LOCK, { force: true }));
 
 Object.assign(state, existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : {});
 state.pending ??= {};
@@ -629,6 +647,7 @@ state.failed ??= {};
 state.rumbo ??= emptyRumbo();
 
 async function attempt(id, label, fn) {
+  touchLock();
   try {
     await fn();
     if (state.failed[id]) {
@@ -679,12 +698,24 @@ if (IMPORT) {
     fresh = notes.filter((n) => !n.deleted_at && !state.done[n.id]).reverse(); // oldest first
     log(`folder "${folder.name}": ${notes.length} notes, ${fresh.length} new`);
     // A half-done note that left the folder (moved or deleted) will not come back on its own.
+    // A listing can miss a note (paging, a slow index), so ask Granola about each one before giving up.
     const live = new Set(notes.filter((n) => !n.deleted_at).map((n) => n.id));
-    for (const id of Object.keys(state.pending)) if (!id.startsWith("import:") && !live.has(id) && !DRY) abandon(id, "salió de la carpeta");
+    for (const id of Object.keys(state.pending)) {
+      if (id.startsWith("import:") || live.has(id) || DRY) continue;
+      let gone = false;
+      try {
+        const n = await granola(`/notes/${id}`);
+        gone = Boolean(n.deleted_at) || !(n.folder_membership ?? []).some((f) => f.id === folder.id);
+      } catch (e) {
+        gone = e.status === 404;
+        if (!gone) log(`${id}: missing from the listing but Granola did not confirm it (${e.message}); keeping it`);
+      }
+      if (gone) abandon(id, "salió de la carpeta");
+    }
   });
   for (const item of fresh) {
     const f = state.failed[item.id];
-    if (f && Date.now() - Date.parse(f.first_at ?? f.at) > GIVE_UP_H * 3_600_000) {
+    if (f && f.tries >= GIVE_UP_MIN_TRIES && Date.now() - Date.parse(f.first_at ?? f.at) > GIVE_UP_H * 3_600_000) {
       if (!DRY) abandon(item.id, `sigue fallando tras ${GIVE_UP_H} h: ${f.error}`);
       continue;
     }
