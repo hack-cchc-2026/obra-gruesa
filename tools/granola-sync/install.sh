@@ -4,6 +4,10 @@
 set -eu
 HOME_DIR="$HOME/Library/Application Support/obra-gruesa-granola"
 PLIST="$HOME/Library/LaunchAgents/cl.obragruesa.granola-sync.plist"
+for bin in node gh claude git; do
+  command -v "$bin" >/dev/null 2>&1 || { echo "Falta \`$bin\` en el PATH; no se instaló nada (ver README)."; exit 1; }
+done
+gh auth status >/dev/null 2>&1 || { echo "gh no tiene sesión iniciada (gh auth login); no se instaló nada."; exit 1; }
 NODE="$(command -v node)"
 GH_DIR="$(dirname "$(command -v gh)")"
 CLAUDE_DIR="$(dirname "$(command -v claude)")"

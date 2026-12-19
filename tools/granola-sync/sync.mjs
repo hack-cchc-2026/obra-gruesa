@@ -22,7 +22,7 @@
 //   obra-gruesa-discord-bot (bot token: reads reactions, pins the rumbo).
 // Team members whose reactions count: equipo.json next to state.json, {"discord_ids": ["…"]}.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, closeSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,6 +95,14 @@ const speaker = (t) => t.speaker?.diarization_label ?? t.speaker?.name ?? (t.spe
 const chile = (iso) =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 
+// "YYYY-MM-DD HH:MM" in Chile time → ISO UTC, with that date's offset (summer or winter time).
+function fromChile(local) {
+  const [Y, M, D, h, m] = local.split(/[- :]/).map(Number);
+  const guess = Date.UTC(Y, M - 1, D, h, m);
+  const shown = new Date(guess).toLocaleString("sv-SE", { timeZone: "America/Santiago" });
+  return new Date(guess - (Date.parse(`${shown.replace(" ", "T")}Z`) - guess)).toISOString();
+}
+
 const slug = (text) =>
   text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "reunion";
 
@@ -122,6 +130,7 @@ function classify(title, when, text, rumbo) {
   const raw = String(res.result).trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   const c = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
   return {
+    titulo: typeof c.titulo === "string" ? c.titulo.trim() : "",
     resumen: typeof c.resumen === "string" ? c.resumen : "",
     decisiones: objs(c.decisiones).map((d) => ({ ...d, reemplaza: strs(d.reemplaza), cierra: strs(d.cierra) })),
     ideas: objs(c.ideas),
@@ -191,6 +200,9 @@ function view(r) {
       ...r.decisiones.filter((d) => d.estado === "rechazada").map((d) => `${d.id} (rechazada): ${d.texto}`),
       ...vigentes.filter((d) => replacedBy.has(d.id)).map((d) => `${d.id} (reemplazada por ${replacedBy.get(d.id)}): ${d.texto}`),
       ...r.ideas.filter((i) => closedBy.has(i.id)).map((i) => `${i.id} (cerrada por ${closedBy.get(i.id)}): ${i.texto}`),
+      ...r.preguntas.filter((p) => closedBy.has(p.id)).map((p) => `${p.id} (cerrada por ${closedBy.get(p.id)}): ${p.texto}`),
+      ...r.preguntas.filter((p) => !closedBy.has(p.id) && p.respondida).map((p) => `${p.id} (respondida en ${p.respondida}, sin ✅: revisar): ${p.texto}`),
+      ...r.decisiones.filter((d) => d.estado === "sin publicar").map((d) => `${d.id} (su conversación no se pudo publicar; no se votó): ${d.texto}`),
     ],
   };
 }
@@ -227,7 +239,7 @@ function rumboMarkdown(r) {
     "",
     ...list(r.aprendizajes.slice(-15).reverse(), (a) => `- ${a.hecho === false ? "(opinión) " : ""}${a.texto} — ${a.fuente || "sin fuente"}${from(a)}`),
     "",
-    "## Descartado o reemplazado",
+    "## Cerrado (descartado, reemplazado o respondido)",
     "",
     ...list(v.cerrado, (t) => `- ${t}`),
     "",
@@ -264,7 +276,7 @@ function rumboShort(r) {
 // Granola summary and the note owner stay out of the repo; the transcript only with GRANOLA_TRANSCRIPT=1.
 function meetingMarkdown(note, c, added, lines) {
   const out = [
-    `# ${note.title || "Reunión sin título"}`,
+    `# ${titleOf(c, note)}`,
     "",
     `- Fecha: ${chile(note.calendar_event?.scheduled_start_time ?? note.created_at)} (Chile)`,
     `- Asistentes: ${(note.attendees ?? []).length || "sin registro"} (los nombres no se suben)`,
@@ -332,16 +344,16 @@ const prBody = (doneWhen, what, evidence) =>
     evidence,
   ].join("\n");
 
-function meetingPr(note, file, body) {
+function meetingPr(note, title, file, body) {
   const branch = `agente/${PERSON}/reunion-${file.replace(/\.md$/, "")}`;
   freshBranch(branch);
   mkdirSync(join(CLONE, "docs/meetings"), { recursive: true });
   writeFileSync(join(CLONE, "docs/meetings", file), body);
   git("add", `docs/meetings/${file}`);
-  commitAndPush(branch, `docs: reunión «${note.title || file}» desde Granola`);
-  return openPr(branch, `docs: reunión «${note.title || file}»`,
+  commitAndPush(branch, `docs: reunión «${title}» desde Granola`);
+  return openPr(branch, `docs: reunión «${title}»`,
     prBody("el integrador revisa que no hay datos sensibles y mergea.",
-      `Agrega \`docs/meetings/${file}\`: conversación «${note.title}» clasificada (decisiones propuestas, ideas, aprendizajes, preguntas, tareas).`,
+      `Agrega \`docs/meetings/${file}\`: conversación «${title}» clasificada (decisiones propuestas, ideas, aprendizajes, preguntas, tareas).`,
       `Nota de Granola \`${note.id}\`, creada ${chile(note.created_at)} (Chile). Clasificada por \`claude -p\` con \`tools/granola-sync/clasificar.md\`.`));
 }
 
@@ -508,32 +520,41 @@ async function publishRumbo(r) {
 const state = { done: {}, pending: {}, failed: {} };
 const save = () => !DRY && writeFileSync(STATE, JSON.stringify(state, null, 2));
 
+const textOf = (note, lines) => (lines.length ? lines.join("\n") : (note.summary_markdown || note.summary_text || "").trim());
+const titleOf = (c, note) => (c.titulo || note.title || "Reunión").trim();
+
 // Steps saved in state.pending[id]: classification (with the IDs it created), PR, summary message,
 // decision messages. A retry skips what already happened.
-async function handle(note, lines, file, { meetingFile = true } = {}) {
+// `fileFor(title)` names the meeting file; the title is the classifier's, so it has no outsider names.
+async function handle(note, lines, fileFor, { meetingFile = true } = {}) {
   const r = state.rumbo;
-  const p = state.pending[note.id] ?? { file };
-  if (!p.c) {
-    const when = chile(note.calendar_event?.scheduled_start_time ?? note.created_at);
-    const text = lines.length ? lines.join("\n") : (note.summary_markdown || note.summary_text || "").trim();
-    const c = classify(note.title || file, when, text, rumboMarkdown(r));
-    if (DRY) {
-      const dry = structuredClone(r);
-      log(`would add docs/meetings/${p.file}:\n${meetingMarkdown(note, c, lookup(dry, absorb(dry, c, p.file)), lines)}`);
+  const p = state.pending[note.id];
+  if (DRY) {
+    if (p) {
+      log(`${note.id}: half done (PR ${p.pr ? "opened" : "pending"}, summary ${p.posted ? "posted" : "pending"}); a normal pass resumes it. Dry run: nothing published.`);
       return;
     }
-    p.ids = absorb(r, c, p.file);
-    p.c = c;
-    state.pending[note.id] = p;
+    const c = classify(note.title || "Reunión", chile(note.calendar_event?.scheduled_start_time ?? note.created_at), textOf(note, lines), rumboMarkdown(r));
+    const dry = structuredClone(r);
+    const file = fileFor(titleOf(c, note));
+    log(`would add docs/meetings/${file}:\n${meetingMarkdown(note, c, lookup(dry, absorb(dry, c, file)), lines)}`);
+    return;
+  }
+  if (!p) {
+    const c = classify(note.title || "Reunión", chile(note.calendar_event?.scheduled_start_time ?? note.created_at), textOf(note, lines), rumboMarkdown(r));
+    const file = fileFor(titleOf(c, note));
+    state.pending[note.id] = { file, c, ids: absorb(r, c, file) };
     save();
+    return handle(note, lines, fileFor, { meetingFile });
   }
   const added = lookup(r, p.ids);
+  const title = titleOf(p.c, note);
   if (meetingFile && !p.pr) {
-    p.pr = meetingPr(note, p.file, meetingMarkdown(note, p.c, added, lines));
+    p.pr = meetingPr(note, title, p.file, meetingMarkdown(note, p.c, added, lines));
     save();
   }
   if (!p.posted) {
-    await sayAll(conversationLines(note.title || "Reunión", chile(note.created_at), p.pr, p.c, added));
+    await sayAll(conversationLines(title, chile(note.created_at), p.pr, p.c, added));
     p.posted = true;
     save();
   }
@@ -552,19 +573,25 @@ mkdirSync(HOME, { recursive: true });
 // One pass at a time: launchd and a manual --import share state.json.
 function lock() {
   try {
-    closeSync(openSync(LOCK, "wx"));
-    writeFileSync(LOCK, String(process.pid));
+    writeFileSync(LOCK, String(process.pid), { flag: "wx" });
     return true;
   } catch {
-    const pid = Number(readFileSync(LOCK, "utf8"));
+    let pid = 0;
     try {
-      if (!(pid > 0)) throw new Error("bad lock");
-      process.kill(pid, 0);
-      return false; // another pass is running
+      pid = Number(readFileSync(LOCK, "utf8"));
     } catch {
-      rmSync(LOCK, { force: true }); // stale lock from a dead pass
-      return lock();
+      return lock(); // removed meanwhile
     }
+    if (!(pid > 0)) {
+      if (Date.now() - statSync(LOCK).mtimeMs < 60_000) return false; // another pass is writing it
+    } else {
+      try {
+        process.kill(pid, 0);
+        return false; // another pass is running
+      } catch {}
+    }
+    rmSync(LOCK, { force: true }); // stale lock from a dead pass
+    return lock();
   }
 }
 
@@ -600,18 +627,28 @@ if (IMPORT) {
   if (state.done[id]) throw new Error(`${file} was already imported.`);
   const title = (md.match(/^# (.+)$/m)?.[1] ?? file).trim();
   const date = md.match(/Fecha: (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/)?.[1];
-  const created = date ? new Date(`${date.replace(" ", "T")}:00-03:00`).toISOString() : new Date().toISOString();
-  await handle({ id, title, created_at: created, summary_markdown: md }, [], file, { meetingFile: false });
+  const created = date ? fromChile(date) : new Date().toISOString();
+  await handle({ id, title, created_at: created, summary_markdown: md }, [], () => file, { meetingFile: false });
 } else {
-  const folders = await all("/folders?page_size=30", "folders");
-  const folder = folders.find((f) => f.name.trim().toLowerCase() === FOLDER.toLowerCase());
-  if (!folder) throw new Error(`No Granola folder named "${FOLDER}" visible to this key.`);
-  const notes = await all(`/notes?page_size=30&folder_id=${encodeURIComponent(folder.id)}`, "notes");
-  const fresh = notes.filter((n) => !n.deleted_at && !state.done[n.id]).reverse(); // oldest first
-  log(`folder "${folder.name}": ${notes.length} notes, ${fresh.length} new`);
+  let fresh = [];
+  await attempt("granola", "listing Granola notes", async () => {
+    const folders = await all("/folders?page_size=30", "folders");
+    const folder = folders.find((f) => f.name.trim().toLowerCase() === FOLDER.toLowerCase());
+    if (!folder) throw new Error(`No Granola folder named "${FOLDER}" visible to this key.`);
+    const notes = await all(`/notes?page_size=30&folder_id=${encodeURIComponent(folder.id)}`, "notes");
+    fresh = notes.filter((n) => !n.deleted_at && !state.done[n.id]).reverse(); // oldest first
+    log(`folder "${folder.name}": ${notes.length} notes, ${fresh.length} new`);
+  });
   for (const item of fresh) {
     if ((state.failed[item.id]?.tries ?? 0) >= MAX_TRIES) {
       log(`${item.id}: skipped after ${MAX_TRIES} failed tries (${state.failed[item.id].error})`);
+      const p = state.pending[item.id];
+      for (const d of p ? lookup(state.rumbo, p.ids).decisiones : []) {
+        if (!d.msg && d.estado === "propuesta" && !DRY) {
+          d.estado = "sin publicar";
+          save();
+        }
+      }
       continue;
     }
     await attempt(item.id, `note ${item.id}`, async () => {
@@ -621,17 +658,20 @@ if (IMPORT) {
         return;
       }
       const lines = (await transcript(item.id)).map((t) => `${speaker(t)}: ${t.text}`);
-      const file = `${chile(note.created_at).slice(0, 10)}-${slug(note.title ?? "")}-${note.id.slice(-6).toLowerCase()}.md`;
-      await handle(note, lines, file);
+      await handle(note, lines, (title) => `${chile(note.created_at).slice(0, 10)}-${slug(title)}-${note.id.slice(-6).toLowerCase()}.md`);
     });
   }
 }
 
 if (!DRY) {
   await attempt("reactions", "reading reactions", async () => {
-    const news = await readReactions(state.rumbo);
+    state.rumbo.announce = [...(state.rumbo.announce ?? []), ...(await readReactions(state.rumbo))];
     save();
-    for (const n of news) await say(n);
+    while (state.rumbo.announce.length) {
+      await say(state.rumbo.announce[0]);
+      state.rumbo.announce.shift();
+      save();
+    }
   });
   await attempt("rumbo", "publishing the rumbo", async () => {
     await publishRumbo(state.rumbo);
