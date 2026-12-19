@@ -360,14 +360,18 @@ function aPantalla(x, y, z) {
   return [(v.x * 0.5 + 0.5) * stage.clientWidth, (-v.y * 0.5 + 0.5) * stage.clientHeight];
 }
 
-// Labels sit at the front edge of each room; lower-priority ones step down when they would overlap.
+// Each label sits on top of its own volume. If that spot is taken (a photo or a more urgent label),
+// it moves to the next free spot around the anchor and a short leader line points back to the volume.
+const guias = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+guias.setAttribute("class", "rd-guias");
+capaLab.prepend(guias);
+
 function moverOverlay() {
   // Photo billboards are fixed obstacles: labels move instead of covering a photo.
   const puestos = fotos.map((sp) => {
     const [x0, yb] = aPantalla(sp.position.x, sp.position.y, sp.position.z);
     const [, yt] = aPantalla(sp.position.x, sp.position.y + sp.scale.y, sp.position.z);
-    const [x1] = aPantalla(sp.position.x + sp.scale.x, sp.position.y, sp.position.z);
-    const hw = Math.abs(x1 - x0) / 2;
+    const hw = ((yb - yt) * (sp.scale.x / sp.scale.y)) / 2; // sprites face the camera, so width follows height
     return { l: x0 - hw, r: x0 + hw, t: yt, b: yb };
   });
   for (const { p, el } of etiquetasPiso) {
@@ -375,20 +379,29 @@ function moverOverlay() {
     el.style.left = `${sx}px`;
     el.style.top = `${sy + 34}px`;
   }
+  let lineas = "";
   const orden = Object.values(frentes).sort((a, b) => a.prio - b.prio);
   for (const f of orden) {
-    const [sx, sy] = aPantalla(f.cx, 0, f.z + f.r.d - 0.5);
-    const w = f.lab.offsetWidth, h = f.lab.offsetHeight;
-    let top = sy - h / 2;
-    for (let i = 0; i < 4; i++) {
-      const choca = puestos.some((q) => sx - w / 2 < q.r && sx + w / 2 > q.l && top < q.b + 3 && top + h > q.t - 3);
-      if (!choca) break;
-      top += h + 4;
+    const [ax, ay] = aPantalla(f.cx, Math.max(f.alto, 0.05), f.cz);
+    const w = f.lab.offsetWidth, h = f.lab.offsetHeight, g = 10;
+    const opciones = [[0, 0], [0, h / 2 + g + h / 2], [0, -(h + g)], [w / 2 + g + 20, 0], [-(w / 2 + g + 20), 0], [0, 2 * (h + g)], [0, -2 * (h + g)]];
+    let elegido = opciones[0];
+    for (const [dx, dy] of opciones) {
+      const l = ax + dx - w / 2, t = ay + dy - h / 2;
+      if (!puestos.some((q) => l < q.r + 2 && l + w > q.l - 2 && t < q.b + 2 && t + h > q.t - 2)) { elegido = [dx, dy]; break; }
     }
-    puestos.push({ l: sx - w / 2, r: sx + w / 2, t: top, b: top + h });
-    f.lab.style.left = `${sx}px`;
-    f.lab.style.top = `${top}px`;
+    const [dx, dy] = elegido;
+    const l = ax + dx - w / 2, t = ay + dy - h / 2;
+    puestos.push({ l, r: l + w, t, b: t + h });
+    f.lab.style.left = `${ax + dx}px`;
+    f.lab.style.top = `${t}px`;
+    if (dx || dy) {
+      // Leader from the volume's top center to the nearest edge of the label.
+      const ex = Math.max(l, Math.min(ax, l + w)), ey = Math.max(t, Math.min(ay, t + h));
+      lineas += `<line x1="${ax}" y1="${ay}" x2="${ex}" y2="${ey}"/><circle cx="${ax}" cy="${ay}" r="3"/>`;
+    }
   }
+  guias.innerHTML = lineas;
 }
 
 const t0 = performance.now();
