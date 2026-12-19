@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ask as llmAsk, hashKey } from "./llm.mjs";
+import { ask as llmAsk, calls, hashKey } from "./llm.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const BATCH_SIZE = 8;
@@ -131,16 +131,19 @@ export async function readWalkthrough({ walkthrough, obra, previous_states = [],
     ].join("\n\n");
     const images = batch.map((f) => join(dir, f.file));
     const frameHashes = images.map((p) => createHash("sha256").update(readFileSync(p)).digest("hex").slice(0, 16));
+    const callsBefore = calls.length;
     const answer = await ask({
       system: SYSTEM, prompt, images, schema: SCHEMA,
       cacheKey: `lectura-${hashKey(SYSTEM, SCHEMA, prompt, frameHashes)}`,
     });
+    const newCalls = calls.slice(callsBefore);
+    const fromCache = newCalls.length > 0 && newCalls.every((call) => call.path === "cache");
     const ts = new Set(batch.map((f) => f.t));
     const infos = (answer.frames || []).filter((f) => ts.has(f.t));
     const obs = normalizeObservations(answer.observations || [], obra, ts);
     frameInfos.push(...infos);
     observations.push(...obs);
-    onFrame({ frames: batch.map((f) => f.t), observaciones: obs, cuadros: infos });
+    onFrame({ frames: batch.map((f) => f.t), observaciones: obs, cuadros: infos, fromCache });
   }
   return aggregate({ walkthrough, obra, date, frameInfos, observations });
 }

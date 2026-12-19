@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { readWalkthrough } from "./leer.mjs";
-import { CACHE_DIR } from "./llm.mjs";
+import { CACHE_DIR, calls } from "./llm.mjs";
 
 const obra = {
   name: "Obra de prueba",
@@ -53,6 +53,23 @@ test("frames go in batches of 8 and onFrame fires once per batch", async () => {
   await readWalkthrough({ walkthrough: walkthrough(10), obra, ask, onFrame: (b) => batches.push(b.frames) });
   assert.equal(prompts.length, 2);
   assert.deepEqual(batches, [[0, 2, 4, 6, 8, 10, 12, 14], [16, 18]]);
+});
+
+test("onFrame marks only batches with at least one call and all cache hits as fromCache", async (t) => {
+  const callsBefore = calls.length;
+  t.after(() => { calls.length = callsBefore; });
+  const { ask } = fakeAsk([]);
+  const pathsByBatch = [["cache", "api"], ["cache", "cache"], []];
+  const fromCache = [];
+  await readWalkthrough({
+    walkthrough: walkthrough(17), obra,
+    ask: async (input) => {
+      calls.push(...pathsByBatch.shift().map((path) => ({ path })));
+      return ask(input);
+    },
+    onFrame: (batch) => fromCache.push(batch.fromCache),
+  });
+  assert.deepEqual(fromCache, [false, true, false]);
 });
 
 test("one state per key, from the most confident observation", async () => {
