@@ -195,8 +195,8 @@ export function stateKey(s) {
 
 /**
  * One front_state per key. The state is the one of the most confident observation; the frame shown is
- * the most confident observation not marked private. Partidas active on `date` that never appear,
- * and frentes with no row at all, become `no_visto`.
+ * the most confident observation with that state not marked private. Partidas active on `date` that
+ * never appear, and frentes with no row at all, become `no_visto`.
  */
 export function aggregate({ walkthrough, obra, date, frameInfos, observations }) {
   const privateTs = new Set(frameInfos.filter((f) => f.private).map((f) => f.t));
@@ -212,7 +212,7 @@ export function aggregate({ walkthrough, obra, date, frameInfos, observations })
   for (const group of groups.values()) {
     const byConfidence = [...group].sort((a, b) => b.confidence - a.confidence || a.frame_t - b.frame_t);
     const state = byConfidence[0].state;
-    const evidence = byConfidence.find((o) => !privateTs.has(o.frame_t));
+    const evidence = byConfidence.find((o) => o.state === state && !privateTs.has(o.frame_t));
     const best = evidence ?? byConfidence[0];
     const row = {
       kind: best.kind, front_id: best.front_id, item_id: best.item_id, constraint_id: best.constraint_id,

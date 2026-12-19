@@ -89,7 +89,7 @@ test("a private frame that is the only evidence keeps the state without exposing
   assert.equal(f06.box, null);
 });
 
-test("the highest-confidence non-private frame supplies evidence without changing the state", async () => {
+test("the public frame with the chosen state wins over a more confident public frame with a different state", async () => {
   const { ask } = fakeAsk([
     obs({ frame_t: 0, kind: "partida", front_id: "F03", item_id: "P01", state: "terminado", confidence: 0.9 }),
     obs({ frame_t: 2, kind: "partida", front_id: "F03", item_id: "P01", state: "terminado", confidence: 0.6 }),
@@ -98,9 +98,34 @@ test("the highest-confidence non-private frame supplies evidence without changin
   const states = await readWalkthrough({ walkthrough: walkthrough(3), obra, ask });
   const p01 = states.find((s) => s.item_id === "P01");
   assert.equal(p01.state, "terminado");
-  assert.equal(p01.frame, "t003.jpg");
-  assert.equal(p01.frame_t, 4);
-  assert.deepEqual(p01.box, [0, 0, 1, 1]);
+  assert.equal(p01.frame, "t002.jpg");
+  assert.equal(p01.frame_t, 2);
+  assert.deepEqual(p01.box, [0.1, 0.1, 0.5, 0.5]);
+});
+
+test("of two public frames with different states, the evidence matches the chosen state", async () => {
+  const { ask } = fakeAsk([
+    obs({ frame_t: 0, kind: "partida", item_id: "P01", state: "en_curso", confidence: 0.7 }),
+    obs({ frame_t: 2, kind: "partida", item_id: "P01", state: "terminado", confidence: 0.9 }),
+  ]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(2), obra, ask });
+  const p01 = states.find((s) => s.item_id === "P01");
+  assert.equal(p01.state, "terminado");
+  assert.equal(p01.frame, "t002.jpg");
+  assert.equal(p01.frame_t, 2);
+});
+
+test("a public frame with a different state is not evidence for a private observation", async () => {
+  const { ask } = fakeAsk([
+    obs({ frame_t: 0, kind: "partida", item_id: "P01", state: "en_curso", confidence: 0.8 }),
+    obs({ frame_t: 2, kind: "partida", item_id: "P01", state: "terminado", confidence: 0.9 }),
+  ], [2]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(2), obra, ask });
+  const p01 = states.find((s) => s.item_id === "P01");
+  assert.equal(p01.state, "terminado");
+  assert.equal(p01.frame, null);
+  assert.equal(p01.frame_t, null);
+  assert.equal(p01.box, null);
 });
 
 test("the cached r2 reading does not expose t028.jpg for F06", async () => {
