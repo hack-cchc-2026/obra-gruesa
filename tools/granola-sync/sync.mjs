@@ -8,7 +8,8 @@
 //   3. #reuniones gets the classification, plus one message per decision that team members confirm
 //      with ✅ or reject with ❌.
 // Every pass also reads those reactions and rebuilds docs/RUMBO.md: pushed to the rolling branch
-// agente/<persona>/rumbo (with its own PR) and mirrored in a pinned message in #reuniones.
+// agente/<persona>/rumbo (with its own PR) and mirrored in a pinned message in #reuniones for humans.
+// Agents read the rumbo from main only, so a change reaches them when the integrator merges that PR.
 // Each step is saved as soon as it happens, so a failed pass resumes where it stopped and never
 // classifies or posts twice. Setup and rules: tools/granola-sync/README.md.
 //
@@ -352,7 +353,7 @@ function rumboPr(md) {
   commitAndPush(RUMBO_BRANCH, "docs: rumbo del equipo actualizado desde #reuniones");
   return openPr(RUMBO_BRANCH, "docs: rumbo del equipo (se actualiza solo)",
     prBody("el integrador verifica el SHA del momento y mergea; la rama se vuelve a abrir sola con el próximo cambio.",
-      "Actualiza `docs/RUMBO.md`. La rama se reescribe sola sobre `main` cada vez que cambia el rumbo; los agentes la leen antes de que se mergee.",
+      "Actualiza `docs/RUMBO.md`. La rama se reescribe sola sobre `main` cada vez que cambia el rumbo. Los agentes leen el rumbo solo desde `main`: el cambio les llega con este merge.",
       "Generado desde el estado del sync y las reacciones ✅/❌ del equipo en #reuniones."));
 }
 

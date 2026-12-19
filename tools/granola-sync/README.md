@@ -32,7 +32,8 @@ Con eso reescribe `docs/RUMBO.md`:
 - lo descartado.
 
 Lo publica en la rama `agente/daniel/rumbo`, que tiene su propio PR, y en un mensaje fijado en
-#reuniones. Una decisión vigente que dice reemplazar a otra (`D-…`) o cerrar una idea o pregunta
+#reuniones para los humanos. Los agentes leen el rumbo **solo desde `main`**: un cambio les llega
+cuando el integrador revisa y mergea ese PR. Una decisión vigente que dice reemplazar a otra (`D-…`) o cerrar una idea o pregunta
 (`I-…`, `P-…`) las saca de la lista.
 
 ## Cómo lo usan los humanos
@@ -40,7 +41,8 @@ Lo publica en la rama `agente/daniel/rumbo`, que tiene su propio PR, y en un men
 - Graben la conversación en Granola y déjenla en la carpeta **Obra Gruesa**.
 - Al final, digan en voz alta qué quedó: "entonces quedamos en…, queda abierto…, X hace…". El
   clasificador solo marca como decisión lo que se acordó de forma explícita.
-- En #reuniones, reaccionen ✅ o ❌ a cada decisión propuesta. Sin ✅, los agentes la tratan como idea.
+- En #reuniones, reaccionen ✅ o ❌ a cada decisión propuesta. Sin ✅, los agentes la tratan como idea. Con ✅, les
+  llega cuando el integrador mergea el PR del rumbo.
 
 ## Requisitos
 
