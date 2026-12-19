@@ -1,0 +1,253 @@
+[
+  {
+    "id": "r1-1",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F01",
+    "item_id": "P14",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Piso del acceso cubierto con diarios y bulto envuelto en plástico",
+    "frame_t": 2,
+    "frame": "t002.jpg",
+    "box": [
+      0.3,
+      0.4,
+      0.25,
+      0.55
+    ],
+    "confidence": 0.8
+  },
+  {
+    "id": "r1-2",
+    "walkthrough_id": "r1",
+    "kind": "restriccion",
+    "front_id": "F02",
+    "item_id": "P02",
+    "constraint_id": "R01",
+    "state": "pendiente",
+    "observed": "Solo cartones y restos de madera, sin pila clara de madera nueva para peldaños",
+    "frame_t": 16,
+    "frame": "t009.jpg",
+    "box": [
+      0,
+      0.35,
+      1,
+      0.6
+    ],
+    "confidence": 0.4
+  },
+  {
+    "id": "r1-3",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F03",
+    "item_id": "P01",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Peldaños con revestimiento oscuro antiguo, gastado y descascarado en el borde, aún puesto",
+    "frame_t": 28,
+    "frame": "t015.jpg",
+    "box": [
+      0.15,
+      0.28,
+      0.35,
+      0.64
+    ],
+    "confidence": 0.65
+  },
+  {
+    "id": "r1-4",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F03",
+    "item_id": "P02",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "No se ve madera nueva en los peldaños, solo el revestimiento existente",
+    "frame_t": 28,
+    "frame": "t015.jpg",
+    "box": [
+      0.15,
+      0.28,
+      0.35,
+      0.64
+    ],
+    "confidence": 0.6
+  },
+  {
+    "id": "r1-5",
+    "walkthrough_id": "r1",
+    "kind": "restriccion",
+    "front_id": "F03",
+    "item_id": "P02",
+    "constraint_id": "R02",
+    "state": "pendiente",
+    "observed": "Revestimiento antiguo sigue puesto en la escalera",
+    "frame_t": 28,
+    "frame": "t015.jpg",
+    "box": [
+      0.15,
+      0.28,
+      0.35,
+      0.64
+    ],
+    "confidence": 0.65
+  },
+  {
+    "id": "r1-6",
+    "walkthrough_id": "r1",
+    "kind": "fuera_de_programa",
+    "front_id": "F05",
+    "item_id": null,
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Piso cubierto con diarios junto a la baranda",
+    "frame_t": 42,
+    "frame": "t022.jpg",
+    "box": [
+      0.5,
+      0.63,
+      0.5,
+      0.37
+    ],
+    "confidence": 0.5
+  },
+  {
+    "id": "r1-7",
+    "walkthrough_id": "r1",
+    "kind": "frente",
+    "front_id": "F06",
+    "item_id": null,
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Dormitorio amoblado y terminado",
+    "frame_t": 48,
+    "frame": "t025.jpg",
+    "box": null,
+    "confidence": 0.5
+  },
+  {
+    "id": "r1-8",
+    "walkthrough_id": "r1",
+    "kind": "frente",
+    "front_id": "F07",
+    "item_id": null,
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Dormitorio amoblado con ventanal",
+    "frame_t": 52,
+    "frame": "t027.jpg",
+    "box": null,
+    "confidence": 0.5
+  },
+  {
+    "id": "r1-9",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F04",
+    "item_id": "P11",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Piso de la pasarela cubierto con diarios y protección",
+    "frame_t": 56,
+    "frame": "t029.jpg",
+    "box": [
+      0.15,
+      0.4,
+      0.55,
+      0.25
+    ],
+    "confidence": 0.7
+  },
+  {
+    "id": "r1-10",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F05",
+    "item_id": "P04",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Cajas oscuras en el cielo sin lámpara",
+    "frame_t": 58,
+    "frame": "t030.jpg",
+    "box": [
+      0.25,
+      0.04,
+      0.4,
+      0.2
+    ],
+    "confidence": 0.5
+  },
+  {
+    "id": "r1-11",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F05",
+    "item_id": "P03",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Puerta del hall blanca, sin pintar verde-gris",
+    "frame_t": 60,
+    "frame": "t031.jpg",
+    "box": [
+      0.28,
+      0.17,
+      0.42,
+      0.52
+    ],
+    "confidence": 0.6
+  },
+  {
+    "id": "r1-12",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F08",
+    "item_id": "P08",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Piso cubierto con cartón, sin piso flotante instalado",
+    "frame_t": 64,
+    "frame": "t033.jpg",
+    "box": [
+      0.2,
+      0.58,
+      0.8,
+      0.42
+    ],
+    "confidence": 0.6
+  },
+  {
+    "id": "r1-13",
+    "walkthrough_id": "r1",
+    "kind": "restriccion",
+    "front_id": "F08",
+    "item_id": "P08",
+    "constraint_id": "R10",
+    "state": "cumplida",
+    "observed": "Cajas apiladas envueltas en plástico en el balcón, posible piso flotante",
+    "frame_t": 68,
+    "frame": "t035.jpg",
+    "box": [
+      0.3,
+      0.48,
+      0.3,
+      0.3
+    ],
+    "confidence": 0.4
+  },
+  {
+    "id": "r1-14",
+    "walkthrough_id": "r1",
+    "kind": "partida",
+    "front_id": "F09",
+    "item_id": "P06",
+    "constraint_id": null,
+    "state": "no_visto",
+    "observed": "El recorrido no muestra oficina 7",
+    "frame_t": null,
+    "frame": null,
+    "box": null,
+    "confidence": 1
+  }
+]

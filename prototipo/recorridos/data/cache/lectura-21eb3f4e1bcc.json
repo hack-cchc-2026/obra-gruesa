@@ -1,0 +1,144 @@
+{
+  "key": "lectura-21eb3f4e1bcc",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 18314,
+    "cost_usd": 0.0862539,
+    "created_at": "2026-12-19T22:02:35.401Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 0,
+        "seen": "Puerta vidriada abierta del acceso con piso cubierto de cartón al fondo; en el patio, pila de tableros de madera clara",
+        "front_id": "F02",
+        "private": false
+      },
+      {
+        "t": 2,
+        "seen": "Interior del acceso visto a través de la puerta vidriada, piso con cartón y bulto en plástico",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 4,
+        "seen": "Muro verde-gris del acceso con enchufes, piso cubierto con cartón y bulto en plástico",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 6,
+        "seen": "Sala de acceso con piso cubierto de cartón, balde y puerta interior verde-gris",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 8,
+        "seen": "Pieza amoblada vista por una puerta entreabierta, objetos cubiertos con plástico",
+        "front_id": null,
+        "private": true
+      },
+      {
+        "t": 10,
+        "seen": "Dormitorio amoblado con objetos cubiertos con plástico",
+        "front_id": null,
+        "private": true
+      },
+      {
+        "t": 12,
+        "seen": "Dormitorio amoblado, cuadro movido",
+        "front_id": null,
+        "private": true
+      },
+      {
+        "t": 14,
+        "seen": "Dormitorio amoblado, cuadro movido y borroso",
+        "front_id": null,
+        "private": true
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 0,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con cartón, protección aún puesta",
+        "box": [
+          0.2,
+          0.62,
+          0.2,
+          0.15
+        ],
+        "confidence": 0.7
+      },
+      {
+        "frame_t": 0,
+        "kind": "restriccion",
+        "front_id": "F02",
+        "item_id": "P02",
+        "constraint_id": "R01",
+        "state": "cumplida",
+        "observed": "Pila de tableros de madera clara de largo parejo junto a la puerta del acceso",
+        "box": [
+          0,
+          0.79,
+          0.55,
+          0.21
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 2,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con cartón y bulto envuelto en plástico",
+        "box": [
+          0.15,
+          0.65,
+          0.4,
+          0.3
+        ],
+        "confidence": 0.8
+      },
+      {
+        "frame_t": 4,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso cubierto con cartón y bulto en plástico junto al muro",
+        "box": [
+          0,
+          0.82,
+          1,
+          0.18
+        ],
+        "confidence": 0.8
+      },
+      {
+        "frame_t": 6,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con cartón, balde de pintura en la esquina",
+        "box": [
+          0,
+          0.75,
+          0.6,
+          0.25
+        ],
+        "confidence": 0.75
+      }
+    ]
+  }
+}

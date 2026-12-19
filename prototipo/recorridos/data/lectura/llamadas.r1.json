@@ -1,0 +1,45 @@
+{
+  "ms": 103873,
+  "calls": [
+    {
+      "cacheKey": "lectura-44167e9b5222",
+      "path": "cli",
+      "model": "claude-sonnet-5-5",
+      "ms": 19276,
+      "cost_usd": 0.0902454,
+      "created_at": "2026-12-19T22:00:52.419Z"
+    },
+    {
+      "cacheKey": "lectura-cc98e570f006",
+      "path": "cli",
+      "model": "claude-sonnet-5-5",
+      "ms": 24015,
+      "cost_usd": 0.0918734,
+      "created_at": "2026-12-19T22:01:16.439Z"
+    },
+    {
+      "cacheKey": "lectura-deae04fd81c1",
+      "path": "cli",
+      "model": "claude-sonnet-5-5",
+      "ms": 21870,
+      "cost_usd": 0.0906345,
+      "created_at": "2026-12-19T22:01:38.310Z"
+    },
+    {
+      "cacheKey": "lectura-7a9ce5b87115",
+      "path": "cli",
+      "model": "claude-sonnet-5-5",
+      "ms": 21871,
+      "cost_usd": 0.08934999999999998,
+      "created_at": "2026-12-19T22:02:00.182Z"
+    },
+    {
+      "cacheKey": "lectura-d1c1a8a0a6a9",
+      "path": "cli",
+      "model": "claude-sonnet-5-5",
+      "ms": 16830,
+      "cost_usd": 0.07639409999999999,
+      "created_at": "2026-12-19T22:02:17.014Z"
+    }
+  ]
+}

@@ -1,0 +1,267 @@
+[
+  {
+    "id": "r2-1",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F01",
+    "item_id": "P14",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Piso del acceso cubierto con cartón y bulto envuelto en plástico",
+    "frame_t": 2,
+    "frame": "t002.jpg",
+    "box": [
+      0.15,
+      0.65,
+      0.4,
+      0.3
+    ],
+    "confidence": 0.8
+  },
+  {
+    "id": "r2-2",
+    "walkthrough_id": "r2",
+    "kind": "restriccion",
+    "front_id": "F02",
+    "item_id": "P02",
+    "constraint_id": "R01",
+    "state": "cumplida",
+    "observed": "Pila de tablas de madera clara de largo parejo junto al portón",
+    "frame_t": 20,
+    "frame": "t011.jpg",
+    "box": [
+      0,
+      0.5,
+      0.62,
+      0.18
+    ],
+    "confidence": 0.85
+  },
+  {
+    "id": "r2-3",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F03",
+    "item_id": "P01",
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Peldaños sin revestimiento antiguo, superficie gris",
+    "frame_t": 36,
+    "frame": "t019.jpg",
+    "box": [
+      0.42,
+      0.1,
+      0.58,
+      0.9
+    ],
+    "confidence": 0.7
+  },
+  {
+    "id": "r2-4",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F03",
+    "item_id": "P02",
+    "constraint_id": null,
+    "state": "sin_empezar",
+    "observed": "Peldaños grises sin madera nueva",
+    "frame_t": 36,
+    "frame": "t019.jpg",
+    "box": [
+      0.42,
+      0.1,
+      0.58,
+      0.9
+    ],
+    "confidence": 0.55
+  },
+  {
+    "id": "r2-5",
+    "walkthrough_id": "r2",
+    "kind": "restriccion",
+    "front_id": "F03",
+    "item_id": "P02",
+    "constraint_id": "R02",
+    "state": "cumplida",
+    "observed": "Revestimiento antiguo retirado de los peldaños",
+    "frame_t": 36,
+    "frame": "t019.jpg",
+    "box": [
+      0.42,
+      0.1,
+      0.58,
+      0.9
+    ],
+    "confidence": 0.65
+  },
+  {
+    "id": "r2-6",
+    "walkthrough_id": "r2",
+    "kind": "fuera_de_programa",
+    "front_id": "F05",
+    "item_id": null,
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Piso de madera clara nuevo y limpio en el hall",
+    "frame_t": 42,
+    "frame": "t022.jpg",
+    "box": [
+      0,
+      0.62,
+      1,
+      0.38
+    ],
+    "confidence": 0.75
+  },
+  {
+    "id": "r2-7",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F04",
+    "item_id": "P11",
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Piso de vidrio de la pasarela limpio, sin protección",
+    "frame_t": 50,
+    "frame": "t026.jpg",
+    "box": [
+      0,
+      0.76,
+      0.9,
+      0.24
+    ],
+    "confidence": 0.7
+  },
+  {
+    "id": "r2-8",
+    "walkthrough_id": "r2",
+    "kind": "frente",
+    "front_id": "F06",
+    "item_id": null,
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Dormitorio amoblado y terminado",
+    "frame_t": 54,
+    "frame": "t028.jpg",
+    "box": null,
+    "confidence": 0.6
+  },
+  {
+    "id": "r2-9",
+    "walkthrough_id": "r2",
+    "kind": "frente",
+    "front_id": "F07",
+    "item_id": null,
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Dormitorio amoblado con ventanal",
+    "frame_t": 58,
+    "frame": "t030.jpg",
+    "box": null,
+    "confidence": 0.5
+  },
+  {
+    "id": "r2-10",
+    "walkthrough_id": "r2",
+    "kind": "frente",
+    "front_id": "F08",
+    "item_id": null,
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Dormitorio amoblado",
+    "frame_t": 64,
+    "frame": "t033.jpg",
+    "box": null,
+    "confidence": 0.6
+  },
+  {
+    "id": "r2-11",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F05",
+    "item_id": "P04",
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Tres focos empotrados con lámpara en el cielo del hall",
+    "frame_t": 72,
+    "frame": "t037.jpg",
+    "box": [
+      0.35,
+      0.08,
+      0.6,
+      0.15
+    ],
+    "confidence": 0.9
+  },
+  {
+    "id": "r2-12",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F05",
+    "item_id": "P03",
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Puerta del hall pintada verde-gris",
+    "frame_t": 74,
+    "frame": "t038.jpg",
+    "box": [
+      0.5,
+      0.2,
+      0.2,
+      0.5
+    ],
+    "confidence": 0.9
+  },
+  {
+    "id": "r2-13",
+    "walkthrough_id": "r2",
+    "kind": "restriccion",
+    "front_id": "F07",
+    "item_id": "P05",
+    "constraint_id": "R06",
+    "state": "cumplida",
+    "observed": "Muros pintados, guardapolvo verde y piso claro terminado en el dormitorio 2",
+    "frame_t": 84,
+    "frame": "t043.jpg",
+    "box": [
+      0,
+      0.1,
+      1,
+      0.9
+    ],
+    "confidence": 0.75
+  },
+  {
+    "id": "r2-14",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F08",
+    "item_id": "P08",
+    "constraint_id": null,
+    "state": "terminado",
+    "observed": "Piso flotante claro instalado, con guardapolvo verde, sin cartón",
+    "frame_t": 96,
+    "frame": "t049.jpg",
+    "box": [
+      0,
+      0.62,
+      1,
+      0.38
+    ],
+    "confidence": 0.8
+  },
+  {
+    "id": "r2-15",
+    "walkthrough_id": "r2",
+    "kind": "partida",
+    "front_id": "F09",
+    "item_id": "P06",
+    "constraint_id": null,
+    "state": "no_visto",
+    "observed": "El recorrido no muestra oficina 7",
+    "frame_t": null,
+    "frame": null,
+    "box": null,
+    "confidence": 1
+  }
+]

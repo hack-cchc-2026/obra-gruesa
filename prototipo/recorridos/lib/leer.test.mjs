@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { readWalkthrough } from "./leer.mjs";
+
+const obra = {
+  name: "Obra de prueba",
+  today: "2026-12-21",
+  fronts: [
+    { id: "F01", name: "Acceso", floor: "1", description: "" },
+    { id: "F03", name: "Escalera", floor: "1-2", description: "" },
+    { id: "F06", name: "Dormitorio 1", floor: "2", description: "" },
+    { id: "F09", name: "Oficina 7", floor: "2", description: "" },
+  ],
+  items: [
+    { id: "P01", name: "Retiro revestimiento escalera", front_id: "F03", specialty: "Carpintería", start: "2026-12-14", end: "2026-12-21" },
+    { id: "P02", name: "Revestimiento escalera", front_id: "F03", specialty: "Carpintería", start: "2026-12-22", end: "2026-12-24" },
+    { id: "P06", name: "Canalización oficina 7", front_id: "F09", specialty: "Electricidad", start: "2026-12-17", end: "2026-12-21" },
+  ],
+  constraints: [{ id: "R01", item_id: "P02", description: "Madera en obra" }],
+};
+
+function walkthrough(n) {
+  const dir = mkdtempSync(join(tmpdir(), "leer-test-"));
+  const frames = Array.from({ length: n }, (_, i) => ({ t: 2 * i, file: `t${String(i + 1).padStart(3, "0")}.jpg` }));
+  for (const f of frames) writeFileSync(join(dir, f.file), `frame ${f.t}`);
+  return { id: "rx", date: "2026-12-21", dir, frames };
+}
+
+const obs = (o) => ({ item_id: null, constraint_id: null, box: [0.1, 0.1, 0.5, 0.5], observed: "algo", ...o });
+
+/** A fake model: answers each batch with the observations whose frame_t is in it. */
+function fakeAsk(observations, privateTs = []) {
+  const prompts = [];
+  const ask = async ({ prompt, images }) => {
+    prompts.push(prompt);
+    const ts = [...prompt.matchAll(/- t = (\d+) s:/g)].map((m) => Number(m[1]));
+    assert.equal(ts.length, images.length);
+    return {
+      frames: ts.map((t) => ({ t, seen: "", front_id: null, private: privateTs.includes(t) })),
+      observations: observations.filter((o) => ts.includes(o.frame_t)),
+    };
+  };
+  return { ask, prompts };
+}
+
+test("frames go in batches of 8 and onFrame fires once per batch", async () => {
+  const { ask, prompts } = fakeAsk([]);
+  const batches = [];
+  await readWalkthrough({ walkthrough: walkthrough(10), obra, ask, onFrame: (b) => batches.push(b.frames) });
+  assert.equal(prompts.length, 2);
+  assert.deepEqual(batches, [[0, 2, 4, 6, 8, 10, 12, 14], [16, 18]]);
+});
+
+test("one state per key, from the most confident observation", async () => {
+  const { ask } = fakeAsk([
+    obs({ frame_t: 0, kind: "partida", front_id: "F03", item_id: "P01", state: "en_curso", confidence: 0.5 }),
+    obs({ frame_t: 18, kind: "partida", front_id: "F03", item_id: "P01", state: "terminado", confidence: 0.9 }),
+    obs({ frame_t: 2, kind: "partida", front_id: "F03", item_id: "P01", state: "terminado", confidence: 0.7 }),
+  ]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(10), obra, ask });
+  const p01 = states.filter((s) => s.item_id === "P01");
+  assert.equal(p01.length, 1);
+  assert.equal(p01[0].state, "terminado");
+  assert.equal(p01[0].frame_t, 18);
+  assert.equal(p01[0].frame, "t010.jpg");
+});
+
+test("a private frame is not the highlight when another frame shows the same", async () => {
+  const { ask } = fakeAsk([
+    obs({ frame_t: 4, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.9 }),
+    obs({ frame_t: 6, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.6 }),
+  ], [4]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(4), obra, ask });
+  const f06 = states.find((s) => s.front_id === "F06");
+  assert.equal(f06.frame_t, 6);
+});
+
+test("a private frame that is the only evidence keeps the state but loses its box", async () => {
+  const { ask } = fakeAsk([obs({ frame_t: 4, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.9 })], [4]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(4), obra, ask });
+  const f06 = states.find((s) => s.front_id === "F06");
+  assert.equal(f06.frame_t, 4);
+  assert.equal(f06.box, null);
+});
+
+test("active partidas never seen and fronts without rows become no_visto", async () => {
+  const { ask } = fakeAsk([obs({ frame_t: 0, kind: "partida", front_id: "F03", item_id: "P01", state: "terminado", confidence: 0.9 })]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(2), obra, ask });
+  const unseen = states.filter((s) => s.state === "no_visto").map((s) => [s.kind, s.front_id, s.item_id]);
+  assert.deepEqual(unseen, [["partida", "F09", "P06"], ["frente", "F01", null], ["frente", "F06", null]]);
+  assert.ok(!states.some((s) => s.item_id === "P02"), "P02 starts tomorrow: not expected today");
+});
+
+test("unknown ids and states that do not fit the kind are dropped; partida front comes from the programa", async () => {
+  const { ask } = fakeAsk([
+    obs({ frame_t: 0, kind: "partida", front_id: "F01", item_id: "P01", state: "terminado", confidence: 0.8 }),
+    obs({ frame_t: 0, kind: "partida", front_id: "F03", item_id: "P99", state: "terminado", confidence: 0.8 }),
+    obs({ frame_t: 0, kind: "restriccion", front_id: "F01", constraint_id: "R01", state: "terminado", confidence: 0.8 }),
+    obs({ frame_t: 0, kind: "restriccion", front_id: "F01", constraint_id: "R01", state: "cumplida", confidence: 0.8, box: [0.8, 0.8, 0.5, 0.5] }),
+    obs({ frame_t: 99, kind: "frente", front_id: "F01", state: "terminado", confidence: 0.8 }),
+  ]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(2), obra, ask });
+  const seen = states.filter((s) => s.state !== "no_visto");
+  assert.deepEqual(seen.map((s) => [s.kind, s.front_id, s.item_id, s.constraint_id, s.state]), [
+    ["partida", "F03", "P01", null, "terminado"],
+    ["restriccion", "F01", "P02", "R01", "cumplida"],
+  ]);
+  assert.deepEqual(seen[1].box, [0.8, 0.8, 0.2, 0.2]);
+});
+
+test("previous states reach the prompt, without the unseen ones", async () => {
+  const { ask, prompts } = fakeAsk([]);
+  const previous_states = [
+    { kind: "partida", front_id: "F03", item_id: "P01", constraint_id: null, state: "sin_empezar", observed: "Peldaños con revestimiento" },
+    { kind: "partida", front_id: "F09", item_id: "P06", constraint_id: null, state: "no_visto", observed: "No se ve" },
+  ];
+  await readWalkthrough({ walkthrough: walkthrough(2), obra, ask, previous_states });
+  assert.match(prompts[0], /partida F03 P01: sin_empezar\. Peldaños con revestimiento/);
+  assert.doesNotMatch(prompts[0], /No se ve/);
+});
