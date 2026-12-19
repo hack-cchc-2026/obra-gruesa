@@ -68,132 +68,124 @@ function telefono({ hora, contacto, sub, mensajes, alto = 780, llamada }) {
 /* ---------- D1. Comprometer trabajo que no se puede cumplir ---------- */
 
 // D1.a: tomorrow's compromisos en riesgo, one card at a time. Same cases, ids and people as
-// prototipo/recorridos/data/fixtures/manana.json on agente/diego/recorridos (M1 to M4).
+// prototipo/recorridos/data/fixtures/manana.json on agente/diego/recorridos (5d444cd): M1 to M4 are
+// cards; M5 and M6 are "depende" (blocked by M1) and only show up in the counts.
+// The face is decided at a glance (title, one evidence, one action); "ver más" holds the rest.
 const PILA = [
   {
     id: "M1", estado: "riesgo", partida: "Revestimiento escalera", cuando: "08:00 · Luis Pérez · 3 personas",
-    titulo: "La escalera es la única subida y mañana se reviste",
-    vis: () => `<figure class="pl-foto"><img src="${frameR("r2-escalera")}" alt=""><figcaption>Recorrido 2 · frente despejado</figcaption></figure>`,
-    ev: [
-      { k: "red", i: "users", t: "Arriba trabajan 3 partidas", s: "pintura 08:00 · focos 09:00 · aseo 14:00" },
-      { k: "green", i: "check", t: "Frente despejado", s: "recorrido 2" },
-      { k: "green", i: "check", t: "Madera nueva en obra", s: "recorrido 2, patio" },
-    ],
+    titulo: "La única subida se reviste mañana",
+    cara: () => `<figure class="cf-foto"><img src="${frameR("r2-escalera")}" alt=""><span class="cf-chip red">${I("users", 13)}5 personas trabajan arriba</span><figcaption>Recorrido 2</figcaption></figure>`,
+    accion: { i: "chat", t: "WhatsApp a Luis", s: "Parten por abajo y dejan paso hasta las 10:00" },
+    cadena: {
+      origen: { t: "Revestimiento escalera", s: "08:00 · Luis Pérez · 3 personas" },
+      arriba: [
+        { t: "Pintura puertas hall", s: "08:00 · 2 personas" },
+        { t: "Focos hall", s: "09:00 · 1 persona" },
+        { t: "Aseo dormitorio 2", s: "14:00 · 2 personas" },
+      ],
+    },
+    listo: ["Frente despejado", "Madera nueva en obra"],
     opciones: [
-      { t: "Parten por el tramo de abajo y dejan paso hasta las 10:00", pro: "Pintura y focos suben", contra: "El aseo de las 14:00 no sube", rec: true },
+      { t: "Parten por abajo y dejan paso hasta las 10:00", pro: "Pintura y focos suben", contra: "El aseo de las 14:00 no sube", rec: true },
       { t: "Revestir desde el miércoles", pro: "Arriba trabajan sin cruce", contra: "3 carpinteros sin frente el martes" },
     ],
-    acciones: [
-      { i: "chat", t: "WhatsApp a Luis", s: "con la opción 1", cls: "primary" },
-      { i: "phone", t: "Llamar a Luis" },
-    ],
+    otras: [{ i: "phone", t: "Llamar a Luis" }, { i: "edit", t: "Editar el mensaje" }],
   },
   {
     id: "M2", estado: "riesgo", partida: "Tabique oficina 7", cuando: "08:00 · Pedro Vidal · 2 personas",
-    titulo: "Se cierra el tabique sin la canalización recibida",
-    cadena: [
-      { k: "amber", i: "eyeoff", t: "Canalización eléctrica", q: "Jorge Muñoz", s: "debía terminar hoy; el recorrido no la muestra" },
-      { k: "red", i: "flag", t: "Protocolo firmado", q: "Paula Fuentes", s: "sin firmar" },
-      { k: "gris", i: "clock", t: "Cierre del tabique", q: "Pedro Vidal", s: "mañana 08:00" },
-    ],
-    ev: [{ k: "green", i: "check", t: "Placas en obra y Tabiques Sur confirmado", s: "" }],
-    acciones: [
-      { i: "chat", t: "WhatsApp a Jorge", s: "pide foto del muro", cls: "primary" },
-      { i: "chat", t: "WhatsApp a Paula", s: "¿firma hoy?" },
-      { i: "phone", t: "Llamar a Jorge" },
-    ],
-    sigue: "Si no hay foto a las 18:00, te aviso",
+    titulo: "Se cierra el tabique sin protocolo",
+    cara: () => `<div class="cf-dato red"><span class="cf-di">${I("flag", 22)}</span><div><b>Protocolo de la canalización</b><span>sin firmar · Paula Fuentes</span></div></div>
+      <div class="cf-dato-sub">Cierre mañana 08:00 · Pedro Vidal</div>`,
+    accion: { i: "chat", t: "WhatsApp a Jorge", s: "Que mande foto del muro hoy" },
   },
   {
     id: "M3", estado: "riesgo", partida: "Aseo dormitorio 2", cuando: "14:00 · Sofía Navarro · 2 personas",
     titulo: "Sofía tiene dos frentes mañana",
-    vis: () => `<div class="pl-dos">
-        <div class="pd-f amber"><b>Acceso 1er piso</b><span>quedó pendiente hoy</span></div>
-        <div class="pd-f"><b>Dormitorio 2</b><span>14:00 · 2 personas</span></div>
-      </div>`,
-    ev: [
-      { k: "amber", i: "users", t: "Dos frentes, una cuadrilla", s: "el acceso debía terminar hoy" },
-      { k: "green", i: "check", t: "Dormitorio 2 listo para el aseo", s: "pintura y piso terminados" },
-    ],
-    acciones: [
-      { i: "chat", t: "WhatsApp a Sofía", s: "¿alcanzan las dos?", cls: "primary" },
-      { i: "phone", t: "Llamar a Sofía" },
-    ],
+    cara: () => `<div class="cf-dos"><div class="amber"><b>Acceso 1er piso</b><span>quedó de hoy</span></div><span class="cf-mas">+</span><div><b>Dormitorio 2</b><span>14:00</span></div></div>
+      <div class="cf-dato-sub">Una cuadrilla de 2 personas</div>`,
+    accion: { i: "chat", t: "WhatsApp a Sofía", s: "¿Alcanzan o el acceso pasa al miércoles?" },
   },
   {
     id: "M4", estado: "confirmar", partida: "Retiro protección pasarela", cuando: "programada mié 23 · Sofía Navarro",
-    titulo: "La pasarela se ve lista un día antes",
-    vis: () => `<div class="pl-par"><figure><img src="${frameR("r1-pasarela")}" alt=""><figcaption>Recorrido 1</figcaption></figure><figure><img src="${frameR("r2-pasarela")}" alt=""><figcaption>Recorrido 2</figcaption></figure></div>`,
-    ev: [
-      { k: "amber", i: "eyeoff", t: "Se ve sin protección", s: "confianza media" },
-    ],
-    acciones: [
-      { i: "chat", t: "WhatsApp a Sofía", s: "foto desde la escalera", cls: "primary" },
-      { i: "check", t: "Ya está hecho" },
-    ],
+    titulo: "La pasarela se ve lista antes",
+    cara: () => `<figure class="cf-foto"><img src="${frameR("r2-pasarela")}" alt=""><span class="cf-chip amber">confianza media</span><figcaption>Recorrido 2</figcaption></figure>`,
+    accion: { i: "chat", t: "WhatsApp a Sofía", s: "Foto desde la escalera" },
   },
 ];
 const PILA_ESTADO = { riesgo: ["red", "Compromiso en riesgo"], confirmar: ["amber", "Por confirmar"] };
 
-// One stack card. `modo` "panel" is the OT dashboard; "tel" is the phone version (no visual column).
-function cartaPila(c, n, modo = "panel") {
+function caraPila(c, n, { abierta = false, tel = false } = {}) {
   const [k, label] = PILA_ESTADO[c.estado];
   return `
-  <article class="pc ${k} ${modo}">
+  <article class="pc ${k} ${tel ? "tel" : ""} ${abierta ? "abierta" : ""}">
     <header class="pc-top"><span class="pc-pill ${k}"><i></i>${label}</span><span class="pc-n">${n} de ${PILA.length}</span></header>
-    <div class="pc-partida"><b>${esc(c.partida)}</b><span>${esc(c.cuando)}</span></div>
     <h3 class="pc-t">${esc(c.titulo)}</h3>
-    ${c.cadena ? `<ol class="pc-cad">${c.cadena.map((n) => `<li class="${n.k}"><span class="pc-ei">${I(n.i, 15)}</span><b>${esc(n.t)}</b><em>${esc(n.q)}</em><span>${esc(n.s)}</span></li>`).join(`<li class="pc-fl" aria-hidden="true">${I("arrowRight", 16)}</li>`)}</ol>` : ""}
-    <div class="pc-body ${c.vis ? "" : "solo"}">
-      ${c.vis ? `<div class="pc-vis">${c.vis()}</div>` : ""}
-      <ul class="pc-ev">${c.ev.map((e) => `<li class="${e.k}"><span class="pc-ei">${I(e.i, 14)}</span><div><b>${esc(e.t)}</b>${e.s ? `<span>${esc(e.s)}</span>` : ""}</div></li>`).join("")}</ul>
-    </div>
-    ${c.opciones && modo === "panel" ? `<div class="pc-ops">${c.opciones.map((o, i) => `
-      <div class="op2 ${o.rec ? "rec" : ""}"><div class="op2-h"><span class="op2-n">${i + 1}</span>${o.rec ? `<span class="op2-rec">Recomendada</span>` : ""}</div>
-        <b>${esc(o.t)}</b><span class="op2-pro">${I("check", 12)}${esc(o.pro)}</span><span class="op2-con">${I("x", 12)}${esc(o.contra)}</span></div>`).join("")}
-      <div class="op2 abierta"><div class="op2-h"><span class="op2-n">3</span></div><b>Otra opción</b><span class="op2-in">Escríbela o díctala${I("mic", 14)}</span></div>
-    </div>` : ""}
-    ${modo === "tel" ? "" : `<footer class="pc-acts">${c.acciones.map((a) => `<button type="button" class="pa ${a.cls || ""} ${a.i === "chat" ? "wa" : ""}">${I(a.i, 16)}<span><b>${esc(a.t)}</b>${a.s ? `<em>${esc(a.s)}</em>` : ""}</span></button>`).join("")}</footer>`}
-    ${c.sigue ? `<div class="pc-sigue">${I("clock", 12)}${esc(c.sigue)}</div>` : ""}
+    <div class="pc-cara">${c.cara()}</div>
+    ${tel ? "" : `<button type="button" class="pa-big">${I(c.accion.i, 20)}<span><b>${esc(c.accion.t)}</b><em>${esc(c.accion.s)}</em></span></button>`}
+    ${abierta ? verMas(c) : tel ? "" : `<button type="button" class="pc-mas">Ver más</button>`}
   </article>`;
 }
 
-// The OT dashboard: header, progress through the 4 cards, and the stack on card `idx`.
-function panelPila(idx) {
-  const c = PILA[idx];
+// The "ver más" layer: why (dependency chain), the options with pro and contra, other actions.
+function verMas(c) {
+  const ch = c.cadena;
+  return `
+  <div class="vm">
+    <div class="vm-sec"><div class="jg-lbl">Por qué</div>
+      <div class="vm-cad">
+        <div class="vm-nodo red">${I("alert", 15)}<div><b>${esc(ch.origen.t)}</b><span>${esc(ch.origen.s)}</span></div></div>
+        <div class="vm-flecha"><span>única subida</span>${I("arrowRight", 16)}</div>
+        <ul class="vm-arriba">${ch.arriba.map((a) => `<li><b>${esc(a.t)}</b><span>${esc(a.s)}</span><em>depende</em></li>`).join("")}</ul>
+      </div>
+      <div class="vm-listo">${c.listo.map((l) => `<span>${I("check", 12)}${esc(l)}</span>`).join("")}</div>
+    </div>
+    <div class="vm-sec"><div class="jg-lbl">Opciones</div>
+      <div class="pc-ops">${c.opciones.map((o, i) => `
+        <div class="op2 ${o.rec ? "rec" : ""}"><div class="op2-h"><span class="op2-n">${i + 1}</span>${o.rec ? `<span class="op2-rec">Recomendada</span>` : ""}</div>
+          <b>${esc(o.t)}</b><span class="op2-pro">${I("check", 12)}${esc(o.pro)}</span><span class="op2-con">${I("x", 12)}${esc(o.contra)}</span></div>`).join("")}
+        <div class="op2 abierta"><div class="op2-h"><span class="op2-n">3</span></div><b>Otra opción</b><span class="op2-in">Escríbela o díctala${I("mic", 14)}</span></div>
+      </div>
+    </div>
+    <div class="vm-otras">${c.otras.map((a) => `<button type="button" class="pa">${I(a.i, 15)}<b>${esc(a.t)}</b></button>`).join("")}<button type="button" class="pc-mas">Ver menos</button></div>
+  </div>`;
+}
+
+// The OT dashboard: header with counts, progress through the 4 cards, the stack on card `idx`.
+function panelPila(idx, abierta = false) {
   return `
   <section class="pila">
     <header class="pi-head">
-      <div class="pi-t"><b>Mañana, martes 22</b><span>Programa y restricciones, revisados a las 16:45</span></div>
-      <div class="pi-stats"><span class="pi-s red"><b>3</b>en riesgo</span><span class="pi-s amber"><b>1</b>por confirmar</span><span class="pi-s green"><b>2</b>sin problema</span></div>
+      <div class="pi-t"><b>Mañana, martes 22</b><span>Programa y restricciones, 16:45</span></div>
+      <div class="pi-stats"><span class="pi-s red"><b>3</b>en riesgo</span><span class="pi-s amber"><b>1</b>por confirmar</span><span class="pi-s gris"><b>2</b>dependen de la escalera</span></div>
     </header>
-    <ol class="pi-prog">${PILA.map((p, i) => `<li class="${i < idx ? "hecho" : i === idx ? "ahora" : ""} ${PILA_ESTADO[p.estado][0]}"><i>${i < idx ? I("check", 11) : i + 1}</i><span>${esc(p.partida)}</span>${i < idx ? `<em>WhatsApp enviado</em>` : ""}</li>`).join("")}</ol>
-    <div class="pi-stage">
+    <ol class="pi-prog">${PILA.map((p, i) => `<li class="${i < idx ? "hecho" : i === idx ? "ahora" : ""} ${PILA_ESTADO[p.estado][0]}"><i>${i < idx ? I("check", 11) : i + 1}</i><span>${esc(p.partida)}</span></li>`).join("")}</ol>
+    <div class="pi-stage ${abierta ? "abierta" : ""}">
       <button type="button" class="pi-nav" aria-label="Anterior" ${idx === 0 ? "disabled" : ""}>${I("back", 20)}</button>
       <div class="pi-stack">
-        ${PILA.slice(idx + 1, idx + 3).map((_, j) => `<div class="pi-ghost g${j + 1}"></div>`).reverse().join("")}
-        ${cartaPila(c, idx + 1)}
+        ${abierta ? "" : PILA.slice(idx + 1, idx + 3).map((_, j) => `<div class="pi-ghost g${j + 1}"></div>`).reverse().join("")}
+        ${caraPila(PILA[idx], idx + 1, { abierta })}
       </div>
       <button type="button" class="pi-nav" aria-label="Siguiente">${I("arrowRight", 20)}</button>
     </div>
-    <p class="pi-hint">Flechas del teclado o desliza · nada se envía sin tu toque</p>
   </section>`;
 }
 
-// Phone version for the jefe de obra: the same stack, card 3 being swiped right.
+// Phone version for the jefe de obra: card 3 being swiped right sends its one action.
 function telPila() {
+  const c = PILA[2];
   return `
-  <div class="ph tp" style="height:800px">
+  <div class="ph tp" style="height:720px">
     <div class="tp-status"><span>17:02</span><span>Torre de control</span></div>
-    <header class="tp-head"><span class="ph-ava">${I("tower", 20)}</span><div><b>Mañana, martes 22</b><span>3 en riesgo · 1 por confirmar</span></div></header>
+    <header class="tp-head"><span class="ph-ava">${I("tower", 20)}</span><div><b>Mañana, martes 22</b><span>3 en riesgo · 1 por confirmar · 2 dependen</span></div></header>
     <ol class="tp-prog">${PILA.map((p, i) => `<li class="${i < 2 ? "hecho" : i === 2 ? "ahora" : ""}"></li>`).join("")}</ol>
     <div class="tp-stack">
       <div class="pi-ghost g1"></div>
-      <div class="tp-drag">${cartaPila(PILA[2], 3, "tel")}<span class="tp-stamp">${I("chat", 15)}WhatsApp a Sofía</span></div>
+      <div class="tp-drag">${caraPila(c, 3, { tel: true })}<span class="tp-stamp">${I("chat", 15)}${esc(c.accion.t)}</span></div>
     </div>
     <div class="tp-env"><div class="jg-lbl">Al deslizar se envía</div>
-      <div class="draft-bubble">Sofía, mañana tienes el aseo del dormitorio 2 y quedó pendiente la limpieza del acceso. ¿Con 2 personas alcanzan las dos, o movemos el acceso al miércoles?</div></div>
-    <div class="tp-next">${I("arrowRight", 12)}Sigue: ${esc(PILA[3].partida)}</div>
+      <div class="draft-bubble">Sofía, mañana tienes el aseo del dormitorio 2 y quedó pendiente la limpieza del acceso. ¿Con 2 personas alcanzan las dos, o movemos el acceso al miércoles?</div>
+      <a class="tp-vermas" href="#">Ver más</a></div>
     <div class="tp-bar"><a class="tp-b no" href="#" aria-label="Después">${I("x", 22)}</a><span>Desliza a la derecha para enviar</span><a class="tp-b si" href="#" aria-label="WhatsApp a Sofía">${I("chat", 22)}</a></div>
   </div>`;
 }
@@ -204,17 +196,22 @@ const D1 = {
   cita: "\"Lo que importa es cuando se equivoca\" (mentor de producto); frente no listo cuando llega el hormigón (mentor de hormigón).",
   items: [
     {
-      id: "a", titulo: "Revisa mañana antes de comprometer", donde: "Panel de la oficina técnica · tarjeta 2 de 4", ancho: 980,
-      marcas: ["datos de la escena", "programa reconstruido para la demo"],
-      html: () => panelPila(1),
-    },
-    {
-      id: "a2", titulo: "Una tarjeta con opciones", donde: "Panel de la oficina técnica · tarjeta 1 de 4", ancho: 980,
+      id: "a", titulo: "Revisa mañana antes de comprometer", donde: "Panel de la oficina técnica · tarjeta 1 de 4", ancho: 980,
       marcas: ["datos de la escena", "foto real del recorrido"],
       html: () => panelPila(0),
     },
     {
-      id: "a3", titulo: "La misma pila en el teléfono", donde: "Teléfono del jefe de obra · 390 px", ancho: 420,
+      id: "a2", titulo: "Ver más de la tarjeta", donde: "Panel de la oficina técnica · tarjeta 1 de 4 abierta", ancho: 980,
+      marcas: ["datos de la escena", "foto real del recorrido"],
+      html: () => panelPila(0, true),
+    },
+    {
+      id: "a3", titulo: "Tarjeta con un dato", donde: "Panel de la oficina técnica · tarjeta 2 de 4", ancho: 980,
+      marcas: ["datos de la escena"],
+      html: () => panelPila(1),
+    },
+    {
+      id: "a4", titulo: "La misma pila en el teléfono", donde: "Teléfono del jefe de obra · 390 px", ancho: 420,
       marcas: ["datos de la escena"],
       html: () => telPila(),
     },
