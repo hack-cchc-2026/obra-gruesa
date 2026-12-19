@@ -37,7 +37,8 @@ export function applyToPlan({ obra, changes }) {
     } else if (change.kind === 'restriccion' && change.to === 'cumplida') {
       constraints.push({ id: change.constraint_id, status: 'liberada', evidence_change_id: change.id });
     } else if (change.kind === 'fuera_de_programa' &&
-      (change.verdict === 'fuera_de_programa' || change.verdict === 'avance')) {
+      (change.verdict === 'fuera_de_programa' || change.verdict === 'avance' ||
+        (change.from === 'no_visto' && (change.to === 'en_curso' || change.to === 'terminado')))) {
       unplanned.push({
         change_id: change.id,
         front_id: change.front_id,
