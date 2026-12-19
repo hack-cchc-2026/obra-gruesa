@@ -1,6 +1,6 @@
 # Rumbo del equipo
 
-Actualizado 2026-12-19 01:29 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
+Actualizado 2026-12-19 01:59 (Chile) por el sync de reuniones (`tools/granola-sync`). No se edita a mano.
 
 Solo las **decisiones vigentes** orientan el producto: alguien del equipo las confirmó con ✅ en
 #reuniones. Las propuestas, ideas, preguntas y aprendizajes son contexto, no órdenes.
@@ -40,6 +40,6 @@ Solo las **decisiones vigentes** orientan el producto: alguien del equipo las co
 - El proveedor planifica 6 minutos por m³ de descarga (~1 h por camión), pero en obra a veces toma 1,5 a 2 horas y el atraso se acumula en las entregas siguientes. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 - El hormigón dura unas 2 horas desde que se produce y cerca de 1,5 horas se van en el traslado; si llega fuera de tiempo, la obra no lo recibe. — mentor, proveedor de hormigón _(2026-12-18-mentoria-proveedor-hormigon.md)_
 
-## Descartado o reemplazado
+## Cerrado (descartado, reemplazado o respondido)
 
 - _Nada todavía._
