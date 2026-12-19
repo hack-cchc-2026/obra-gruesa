@@ -95,7 +95,34 @@ for (const matches of [true, false]) {
     const extracted = events.filter(([e]) => e === "frames.extraido").map(([, d]) => d.t);
     const batches = events.filter(([e]) => e === "lectura.lote").map(([, d]) => d);
     assert.deepEqual(extracted, [0, 2]);
-    assert.deepEqual(batches.map((d) => d.desde_cache), [matches ? true : undefined]);
+    assert.deepEqual(batches.map((d) => d.desde_cache), [false]);
     assert.ok(events.findIndex(([e]) => e === "lectura.lote") > events.findLastIndex(([e]) => e === "frames.extraido"));
+  });
+}
+
+for (const fromCache of [true, false, undefined]) {
+  const name = fromCache === undefined ? "no cache signal" : fromCache ? "all cache hits" : "a cache miss";
+  test(`a real reader batch with ${name} reports the correct cache status`, async () => {
+    const r2 = await readJson("recorridos/r2/meta.json");
+    const walkthrough = { ...r2, id: "sub-test", frames: r2.frames.slice(0, 1) };
+    const cachedWalkthrough = fromCache === true ? undefined : r2;
+    const { modules, sources } = await loadModules({ forceFixtures: true });
+    const read = modules.readWalkthrough;
+    sources["leer.mjs"] = "real";
+    modules.readWalkthrough = async ({ onFrame, ...args }) => {
+      return read({
+        ...args,
+        onFrame: (batch) => onFrame({ ...batch, fromCache: args.walkthrough.id === "r1" ? true : fromCache }),
+      });
+    };
+    const batches = [];
+    await runPipeline({
+      walkthrough, cachedWalkthrough, framesDir: path.join(DATA, "recorridos/r2/frames"),
+      obra: await readJson("obra.json"), paceMs: 0, modules, sources,
+      emit: (event, data) => { if (event === "lectura.lote") batches.push(data); },
+    });
+
+    assert.ok(batches.length > 0);
+    assert.ok(batches.every((batch) => batch.desde_cache === (fromCache === true)));
   });
 }

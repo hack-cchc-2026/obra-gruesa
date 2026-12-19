@@ -77,6 +77,7 @@ async function previousStates({ modules, sources, obra }) {
 /**
  * Runs the pipeline. Uploaded `video` is always cut into `outDir`. When `cachedWalkthrough` is
  * set, the reader uses that walkthrough's metadata and its existing frames in `framesDir`.
+ * The real reader reports `fromCache: true` in onFrame only if all model calls for that batch hit cache.
  * `emit(event, data)` receives every SSE event. `paceMs` spaces events out so a cached reading still
  * looks alive: a frame waits at least paceMs/5 and a reading batch at least 4 × paceMs.
  */
@@ -120,10 +121,10 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, cache
       walkthrough: reading,
       obra,
       previous_states: cachedWalkthrough?.id === "r1" ? [] : before,
-      onFrame: async ({ frames: batch, observaciones }) => {
+      onFrame: async ({ frames: batch, observaciones, fromCache }) => {
         const wait = batchPace - (Date.now() - batchStart);
         if (wait > 0) await sleep(wait);
-        emit("lectura.lote", { frames: batch, observaciones, ...(cachedWalkthrough ? { desde_cache: true } : {}) });
+        emit("lectura.lote", { frames: batch, observaciones, desde_cache: sources["leer.mjs"] === "real" && fromCache === true });
         batchStart = Date.now();
       },
     });
