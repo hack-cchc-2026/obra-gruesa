@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+test("the reading CLI prints only a safe message when claude fails", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "leer-cli-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ["lib", "scripts", "data/recorridos/r1/frames"]) {
+    mkdirSync(join(dir, folder), { recursive: true });
+  }
+  for (const file of ["lib/llm.mjs", "lib/leer.mjs", "scripts/leer.mjs"]) {
+    copyFileSync(new URL(`../${file}`, import.meta.url), join(dir, file));
+  }
+  writeFileSync(join(dir, "data/obra.json"), JSON.stringify({ fronts: [], items: [], constraints: [] }));
+  writeFileSync(join(dir, "data/recorridos/r1/meta.json"), JSON.stringify({
+    id: "r1", frames: [{ t: 0, file: "t001.jpg" }],
+  }));
+  writeFileSync(join(dir, "data/recorridos/r1/frames/t001.jpg"), "frame 0");
+  writeFileSync(join(dir, "claude"), [
+    "#!/bin/sh",
+    "/bin/cat >/dev/null",
+    'if [ "$1" = "--version" ]; then exit 0; fi',
+    'printf "%s" "$FAKE_STDOUT"',
+    'printf "%s" "$FAKE_STDERR" >&2',
+    'exit "$FAKE_CODE"',
+  ].join("\n"), { mode: 0o700 });
+
+  for (const [name, code, stdout] of [
+    ["nonzero exit with stderr", 17, ""],
+    ["plain text on stdout", 0, "synthetic stdout detail"],
+    ["error envelope on stdout", 0, '{"is_error":true,"result":"synthetic result detail"}'],
+    ["non-JSON model response", 0, '{"result":"synthetic model detail"}'],
+    ["malformed JSON model response", 0, '{"result":"{synthetic JSON detail}"}'],
+  ]) {
+    await t.test(name, () => {
+      const run = spawnSync(process.execPath, ["scripts/leer.mjs", "r1"], {
+        cwd: dir,
+        env: {
+          ...process.env, PATH: dir, ANTHROPIC_API_KEY: "", LLM_MODE: "",
+          FAKE_STDOUT: stdout, FAKE_STDERR: "synthetic stderr detail", FAKE_CODE: String(code),
+        },
+        encoding: "utf8",
+      });
+      assert.equal(run.error, undefined);
+      assert.equal(run.status, 1);
+      assert.equal(run.stdout, "");
+      assert.match(run.stderr, new RegExp(`^El CLI claude [^\\n]+ \\(código ${code}\\)\\n$`));
+      assert.doesNotMatch(run.stderr, /synthetic/);
+    });
+  }
+});

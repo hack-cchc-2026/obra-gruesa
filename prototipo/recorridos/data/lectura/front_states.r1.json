@@ -122,8 +122,8 @@
     "constraint_id": null,
     "state": "terminado",
     "observed": "Dormitorio amoblado y terminado",
-    "frame_t": 48,
-    "frame": "t025.jpg",
+    "frame_t": null,
+    "frame": null,
     "box": null,
     "confidence": 0.5
   },
@@ -136,8 +136,8 @@
     "constraint_id": null,
     "state": "terminado",
     "observed": "Dormitorio amoblado con ventanal",
-    "frame_t": 52,
-    "frame": "t027.jpg",
+    "frame_t": null,
+    "frame": null,
     "box": null,
     "confidence": 0.5
   },

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { readWalkthrough } from "./leer.mjs";
+import { CACHE_DIR } from "./llm.mjs";
 
 const obra = {
   name: "Obra de prueba",
@@ -78,11 +79,42 @@ test("a private frame is not the highlight when another frame shows the same", a
   assert.equal(f06.frame_t, 6);
 });
 
-test("a private frame that is the only evidence keeps the state but loses its box", async () => {
+test("a private frame that is the only evidence keeps the state without exposing the frame", async () => {
   const { ask } = fakeAsk([obs({ frame_t: 4, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.9 })], [4]);
   const states = await readWalkthrough({ walkthrough: walkthrough(4), obra, ask });
   const f06 = states.find((s) => s.front_id === "F06");
-  assert.equal(f06.frame_t, 4);
+  assert.equal(f06.state, "terminado");
+  assert.equal(f06.frame, null);
+  assert.equal(f06.frame_t, null);
+  assert.equal(f06.box, null);
+});
+
+test("the highest-confidence non-private frame supplies evidence without changing the state", async () => {
+  const { ask } = fakeAsk([
+    obs({ frame_t: 0, kind: "partida", front_id: "F03", item_id: "P01", state: "terminado", confidence: 0.9 }),
+    obs({ frame_t: 2, kind: "partida", front_id: "F03", item_id: "P01", state: "terminado", confidence: 0.6 }),
+    obs({ frame_t: 4, kind: "partida", front_id: "F03", item_id: "P01", state: "en_curso", confidence: 0.8, box: [0, 0, 1, 1] }),
+  ], [0]);
+  const states = await readWalkthrough({ walkthrough: walkthrough(3), obra, ask });
+  const p01 = states.find((s) => s.item_id === "P01");
+  assert.equal(p01.state, "terminado");
+  assert.equal(p01.frame, "t003.jpg");
+  assert.equal(p01.frame_t, 4);
+  assert.deepEqual(p01.box, [0, 0, 1, 1]);
+});
+
+test("the cached r2 reading does not expose t028.jpg for F06", async () => {
+  const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+  const states = await readWalkthrough({
+    walkthrough: readJson(new URL("../data/recorridos/r2/meta.json", import.meta.url)),
+    obra: readJson(new URL("../data/obra.json", import.meta.url)),
+    previous_states: readJson(new URL("../data/lectura/front_states.r1.json", import.meta.url)),
+    ask: async ({ cacheKey }) => readJson(join(CACHE_DIR, `${cacheKey}.json`)).answer,
+  });
+  const f06 = states.find((s) => s.kind === "frente" && s.front_id === "F06");
+  assert.equal(f06.state, "terminado");
+  assert.equal(f06.frame, null);
+  assert.equal(f06.frame_t, null);
   assert.equal(f06.box, null);
 });
 

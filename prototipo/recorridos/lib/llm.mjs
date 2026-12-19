@@ -115,24 +115,25 @@ async function askCli({ system, prompt, images, schema }) {
     "--safe-mode", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
   ];
   const res = await run("claude", args, { input: text, cwd, timeout: TIMEOUT_MS });
-  if (res.code !== 0 && !res.stdout.trim()) {
-    throw new LlmUnavailable(`El CLI claude falló (código ${res.code}): ${res.stderr.slice(0, 300)}`);
-  }
+  const failure = () => new LlmUnavailable(`El CLI claude falló (código ${res.code})`);
+  if (res.code !== 0) throw failure();
+
   let out;
+  let answer;
   try {
     out = JSON.parse(res.stdout);
+    if (!out.is_error) answer = out.structured_output ?? parseJsonText(out.result);
   } catch {
-    throw new LlmUnavailable(`El CLI claude devolvió algo que no es JSON: ${res.stdout.slice(0, 300)}`);
+    throw failure();
   }
-  if (out.is_error) throw new LlmUnavailable(`El CLI claude devolvió un error: ${String(out.result).slice(0, 300)}`);
-  const answer = out.structured_output ?? parseJsonText(out.result);
+  if (out.is_error) throw failure();
   const model = Object.keys(out.modelUsage || {}).find((m) => m.includes("sonnet")) || CLI_MODEL;
   return { path: "cli", model, cost_usd: out.total_cost_usd ?? null, answer };
 }
 
 function parseJsonText(text) {
   const m = String(text).match(/\{[\s\S]*\}|\[[\s\S]*\]/);
-  if (!m) throw new LlmUnavailable(`La respuesta del modelo no trae JSON: ${String(text).slice(0, 200)}`);
+  if (!m) throw new LlmUnavailable("La respuesta del modelo no trae JSON");
   return JSON.parse(m[0]);
 }
 
@@ -143,17 +144,16 @@ function mediaType(path) {
 
 function run(cmd, args, { input, cwd, timeout }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, env: process.env, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(cmd, args, { cwd, env: process.env, stdio: ["pipe", "pipe", "ignore"] });
     let stdout = "";
-    let stderr = "";
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
       reject(new LlmUnavailable(`El CLI claude no respondió en ${timeout / 1000} s`));
     }, timeout);
     child.stdout.on("data", (d) => { stdout += d; });
-    child.stderr.on("data", (d) => { stderr += d; });
     child.on("error", (err) => { clearTimeout(timer); reject(err); });
-    child.on("close", (code) => { clearTimeout(timer); resolve({ code, stdout, stderr }); });
+    child.on("close", (code) => { clearTimeout(timer); resolve({ code, stdout }); });
+    child.stdin.on("error", (err) => { if (err.code !== "EPIPE") reject(err); });
     child.stdin.end(input);
   });
 }

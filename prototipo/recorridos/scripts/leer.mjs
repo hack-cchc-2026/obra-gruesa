@@ -27,6 +27,9 @@ const states = await readWalkthrough({
   onFrame: ({ frames, observaciones }) => {
     console.log(`lote t=${frames[0]}..${frames.at(-1)} s: ${observaciones.length} observaciones`);
   },
+}).catch((err) => {
+  console.error(err.message);
+  process.exit(1);
 });
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, `front_states.${id}.json`), JSON.stringify(states, null, 2) + "\n");

@@ -195,8 +195,8 @@ export function stateKey(s) {
 
 /**
  * One front_state per key. The state is the one of the most confident observation; the frame shown is
- * the most confident with that state, preferring frames not marked private. Partidas active on `date`
- * that never appear, and frentes with no row at all, become `no_visto`.
+ * the most confident observation not marked private. Partidas active on `date` that never appear,
+ * and frentes with no row at all, become `no_visto`.
  */
 export function aggregate({ walkthrough, obra, date, frameInfos, observations }) {
   const privateTs = new Set(frameInfos.filter((f) => f.private).map((f) => f.t));
@@ -208,20 +208,21 @@ export function aggregate({ walkthrough, obra, date, frameInfos, observations })
     groups.get(k).push(o);
   }
 
-  const rows = [];
+  const seen = [];
   for (const group of groups.values()) {
     const byConfidence = [...group].sort((a, b) => b.confidence - a.confidence || a.frame_t - b.frame_t);
     const state = byConfidence[0].state;
-    const sameState = byConfidence.filter((o) => o.state === state);
-    const best = sameState.find((o) => !privateTs.has(o.frame_t)) || sameState[0];
-    const isPrivate = privateTs.has(best.frame_t);
-    rows.push({
+    const evidence = byConfidence.find((o) => !privateTs.has(o.frame_t));
+    const best = evidence ?? byConfidence[0];
+    const row = {
       kind: best.kind, front_id: best.front_id, item_id: best.item_id, constraint_id: best.constraint_id,
-      state, observed: best.observed, frame_t: best.frame_t, frame: fileByT.get(best.frame_t) ?? null,
-      box: best.kind === "frente" && isPrivate ? null : best.box, confidence: best.confidence,
-    });
+      state, observed: best.observed, frame_t: evidence?.frame_t ?? null,
+      frame: fileByT.get(evidence?.frame_t) ?? null, box: evidence?.box ?? null, confidence: best.confidence,
+    };
+    seen.push({ row, t: best.frame_t });
   }
-  rows.sort((a, b) => a.frame_t - b.frame_t || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
+  seen.sort((a, b) => a.t - b.t || KINDS.indexOf(a.row.kind) - KINDS.indexOf(b.row.kind));
+  const rows = seen.map(({ row }) => row);
 
   const frontName = new Map(obra.fronts.map((f) => [f.id, f.name]));
   const seenItems = new Set(rows.filter((r) => r.kind === "partida").map((r) => r.item_id));

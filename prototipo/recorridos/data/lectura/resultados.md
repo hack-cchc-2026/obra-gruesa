@@ -31,14 +31,14 @@ aunque hoy la respuesta salga de la caché. Las cajas no se miden aquí: las eti
 | partida · F04 · P11 | sin_empezar | sin_empezar ✓ | t029.jpg | Piso de la pasarela cubierto con diarios y protección |
 | restriccion · F07 · P05 | pendiente | falta ✗ | — | — |
 | partida · F01 · P14 | en_curso | sin_empezar ✗ | t002.jpg | Piso del acceso cubierto con diarios y bulto envuelto en plástico |
-| frente · F06 | terminado | terminado ✓ | t025.jpg | Dormitorio amoblado y terminado |
+| frente · F06 | terminado | terminado ✓ | — | Dormitorio amoblado y terminado |
 | partida · F09 · P06 | no_visto | no_visto ✓ | — | El recorrido no muestra oficina 7 |
 
 Filas del modelo sin etiqueta:
 
 - partida · F03 · P02: sin_empezar (t015.jpg). No se ve madera nueva en los peldaños, solo el revestimiento existente
 - restriccion · F03 · P02: pendiente (t015.jpg). Revestimiento antiguo sigue puesto en la escalera
-- frente · F07: terminado (t027.jpg). Dormitorio amoblado con ventanal
+- frente · F07: terminado (sin cuadro). Dormitorio amoblado con ventanal
 - partida · F08 · P08: sin_empezar (t033.jpg). Piso cubierto con cartón, sin piso flotante instalado
 - restriccion · F08 · P08: cumplida (t035.jpg). Cajas apiladas envueltas en plástico en el balcón, posible piso flotante
 
@@ -54,15 +54,15 @@ Filas del modelo sin etiqueta:
 | partida · F04 · P11 | terminado | terminado ✓ | t026.jpg | Piso de vidrio de la pasarela limpio, sin protección |
 | restriccion · F07 · P05 | cumplida | cumplida ✓ | t043.jpg | Muros pintados, guardapolvo verde y piso claro terminado en el dormitorio 2 |
 | partida · F01 · P14 | en_curso | sin_empezar ✗ | t002.jpg | Piso del acceso cubierto con cartón y bulto envuelto en plástico |
-| frente · F06 | terminado | terminado ✓ | t028.jpg | Dormitorio amoblado y terminado |
+| frente · F06 | terminado | terminado ✓ | — | Dormitorio amoblado y terminado |
 | partida · F09 · P06 | no_visto | no_visto ✓ | — | El recorrido no muestra oficina 7 |
 
 Filas del modelo sin etiqueta:
 
 - partida · F03 · P02: sin_empezar (t019.jpg). Peldaños grises sin madera nueva
 - restriccion · F03 · P02: cumplida (t019.jpg). Revestimiento antiguo retirado de los peldaños
-- frente · F07: terminado (t030.jpg). Dormitorio amoblado con ventanal
-- frente · F08: terminado (t033.jpg). Dormitorio amoblado
+- frente · F07: terminado (sin cuadro). Dormitorio amoblado con ventanal
+- frente · F08: terminado (sin cuadro). Dormitorio amoblado
 - partida · F08 · P08: terminado (t049.jpg). Piso flotante claro instalado, con guardapolvo verde, sin cartón
 
 ## Cambios r1 → r2
