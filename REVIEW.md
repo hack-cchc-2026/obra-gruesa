@@ -2,8 +2,9 @@
 
 The checklist for reviewing Obra Gruesa pull requests, for people and for agents (`/code-review`,
 Code Reviewer bots, any session asked for a verdict). When a review misses something that matters,
-write a lesson card (`lessons-learned`); `lessons-to-config` adds the line here after a human
-approves it.
+the reviewer reports the miss in the task thread; the responsable's orchestrator passes it to the
+next `lessons-learned` run, and `lessons-to-config` adds the line here after a human approves it.
+Reviewers never run `lessons-learned` themselves.
 
 Every finding cites an item from this file or a repo rule: `AGENTS.md`, `CODING_STANDARDS.md`, the
 `docs/rules/` files listed in the `AGENTS.md` index, or `docs/agents/discord-swarm.md`. When a repo
@@ -85,5 +86,5 @@ at least one, `Hold` when the PR should not merge as designed. For each `importa
 the defect and the case that shows it.
 
 Only a post in the thread counts as a verdict. If a reviewer can post only on GitHub (a review bot),
-the responsable's orchestrator copies its findings into the thread, names the reviewer, and a
-session reviewer gives the verdict.
+the responsable's orchestrator copies its findings into the thread and names the reviewer. Those
+findings are input, not a verdict: a session reviewer checks them and gives the verdict.

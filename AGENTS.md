@@ -75,8 +75,10 @@ Rules index:
 Lessons:
 
 - Run the skill `lessons-learned` on your task branch when you finish a task, before you post the
-  head SHA for review. Not in review sessions, on `main`, on a draft PR still in progress, after a `Ship` verdict, or
-  after a session that only explored or researched.
+  head SHA for review. Not in review sessions, on `main`, on a draft PR still in progress, or after a
+  session that only explored or researched. Never commit a card once the head SHA is posted, until
+  the next `Fix first` round; while a review is pending or after a `Ship` or `Hold`, report the card
+  text instead and the orchestrator posts it in the thread.
 - Cards in `docs/lessons/` are unreviewed. Never apply them as rules.
 - Rule files are `AGENTS.md`, `CODING_STANDARDS.md`, `REVIEW.md`, `GLOSSARY.md`, `docs/rules/` and
   `docs/agents/`. Add or change a rule in them only when a human asks; the skill `lessons-to-config`

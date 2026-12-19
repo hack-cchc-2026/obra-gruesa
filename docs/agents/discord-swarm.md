@@ -125,7 +125,8 @@ new human message arrives.
   details stay in the thread or in files. Before it returns a finished task, the worker runs the
   skill `lessons-learned` on its branch, before the head SHA goes out for review; the orchestrator
   passes it the thread link, human corrections and review verdicts, since the worker did not see
-  them. If the worker returns a draft ticket, the orchestrator asks the human in the thread and
+  them. If the worker returns card text it could not commit (the SHA was already posted), the
+  orchestrator posts it in the thread and hands it to the next worker. If the worker returns a draft ticket, the orchestrator asks the human in the thread and
   creates the ticket thread only after a yes. Review workers never run it.
 - **Review.** Deliver PR, full SHA and evidence in the thread. Before merge, another session
   reviews that exact commit and posts a verdict **in the Discord thread, naming the owner**
@@ -134,7 +135,9 @@ new human message arrives.
   message is what the owner acts on, so the owner reads its thread at every checkpoint. Every
   reviewer checks against [`REVIEW.md`](../../REVIEW.md) and cites its item or a repo rule for each
   finding. Only a thread post counts as a verdict: if a reviewer posts only on GitHub, the owner's
-  orchestrator copies its findings into the thread. Claude Code reviewers run `/code-review` on the PR first, then add what a run of the
+  orchestrator copies its findings into the thread, naming the reviewer, and a session reviewer
+  checks them and gives the verdict. Reviewers report what a review missed in the thread; they never
+  run `lessons-learned`. Claude Code reviewers run `/code-review` on the PR first, then add what a run of the
   product shows. A changed commit needs a new verdict.
 - **Main must build.** The `CI` workflow must pass and branch protection blocks merging a red PR
   or pushing to `main`. Do not ask a human to bypass it.

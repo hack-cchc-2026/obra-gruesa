@@ -1,6 +1,6 @@
 ---
 name: lessons-learned
-description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review or mark its draft pull request as ready, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session. Do not use in review sessions, on `main`, on a draft pull request that is still in progress, in the middle of a task, after a session that only explored or researched without changing files, after a `Ship` verdict, or on a pull request opened by `lessons-to-config`.
+description: Use always, without being asked, when you finish a task on a task branch you edited (`agente/...`), before you post its head SHA for review or mark its draft pull request as ready, and again before you post the SHA of each fix round. Also use when the user asks to capture lessons from the session, under the same limits. Never commit a card once the head SHA is posted for review, until a `Fix first` round; after a `Ship` or `Hold`, or while a verdict is pending, report the card text instead. Do not use in review sessions, on `main`, on a draft pull request that is still in progress, in the middle of a task, after a session that only explored or researched without changing files, or on a pull request opened by `lessons-to-config`.
 ---
 
 # Lessons learned
@@ -16,9 +16,12 @@ threads or other sessions.
 
 - Run it on the task branch you edited, and commit the cards **before** you post the head SHA for
   review, so the verdict covers them. After a `Fix first`, run it again before you post the new SHA.
-- Never after a `Ship` verdict: a new commit would void it. Put the card text in your report instead.
-  Your orchestrator hands it to the next worker it starts, who commits it on that task branch with
-  the original task's `branch` and `pr` in the frontmatter.
+- Never commit a card once the head SHA is posted for review, until a `Fix first` round opens: a
+  new commit would void the verdict or the pending review. This covers a pending review, a `Ship`
+  and a `Hold`. Put the card text in your report instead, even when a human asks for lessons in that
+  window. Your orchestrator posts it in the task thread and hands it to the next worker it starts,
+  who commits it on its own new task branch, keeping the original task's `branch` and `pr` in the
+  frontmatter.
 - Never in a review session (you would change the SHA under review), on `main`, or with no branch of
   your own. Then report the signals to your orchestrator instead.
 
@@ -85,13 +88,13 @@ Drop a lesson or domain signal when any of these holds, and keep the reason for 
 - **Trivial.** A typo, a missed import, anything a check caught in seconds.
 - **One-off.** It depends on this task only and no future session would hit it.
 
-Then look for duplicates among the cards in `docs/lessons/` (every `.md` except `README.md`), both
-in your branch and on `origin/main`, since other laptops add cards in parallel:
-`git fetch origin main`, `git ls-tree --name-only origin/main docs/lessons/`, and
-`git show origin/main:<path>` to read one. If this
-session hit the same error an existing card describes, add one line to its `Ocurrencias` section
-instead of writing a new card, in the format of section 4. Add at most one line per card per
-session. A related topic is not the same error; when unsure, treat it as a new lesson and run it
+Then look for duplicates among the cards in `docs/lessons/` (every `.md` except `README.md`). Other
+laptops add cards in parallel, so first run `git fetch origin main` and `git merge origin/main` on
+your task branch, then search `docs/lessons/` in your checkout. If this session hit the same error
+an existing card describes, add one line to its `Ocurrencias` section instead of writing a new card,
+in the format of section 4. Add at most one line per card per session, and one line per event:
+before you add it, check that no line already cites the same Discord message link or verdict SHA,
+since another worker may have recorded that event. A related topic is not the same error; when unsure, treat it as a new lesson and run it
 through the filter.
 
 When unsure, drop it. Cards that add noise cost a human's time.
@@ -123,8 +126,8 @@ The lesson is one or two sentences an agent could act on. Evidencia quotes the s
 word: what the human said, the review verdict or the log line. Add `file:line`, the SHA of the fix
 commit or a Discord message link when there is one. Never quote a secret, a token or `.env` contents. Ocurrencias
 has one line per session that hit the error, starting with this one:
-`- YYYY-MM-DD, \`<branch>\`, PR #<n>: <what happened, in one line>`. Leave out the PR when there is
-none.
+`- YYYY-MM-DD, \`<branch>\`, PR #<n>: <what happened, in one line> (<message link or verdict SHA>)`.
+Leave out the PR when there is none, and the last part when the event has neither.
 
 Example card (illustrative):
 

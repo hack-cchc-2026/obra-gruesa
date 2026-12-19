@@ -39,7 +39,7 @@ tokens o cuota; baja (1) si es estilo.
 
 El agente publica un plan, como archivo, en un hilo de `#agent-chat` con hasta diez decisiones, de la más a la
 menos importante, y no cambia nada. Una persona del equipo lo lee desde arriba y responde, por
-ejemplo, "aplica 1, 2 y 4; elimina 3; mantén E2". Con esa respuesta el agente abre un PR a `main` y
+ejemplo, "aplica 1, 2 y 4; elimina 3; mantén E2". El agente revisa que quien responde sea del equipo (IDs de `equipo.json`). Con esa respuesta abre un PR a `main` y
 el integrador lo mergea como cualquier otro. Las decisiones que nadie nombró quedan esperando; las
 tarjetas obsoletas que el plan propone borrar (E1, E2…) se borran salvo que alguien diga "mantén E<n>".
 
