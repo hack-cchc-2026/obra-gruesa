@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo · Torre de control · Obra Clorinda</title>
+<link rel="stylesheet" href="presentador.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="p-top">
+    <div class="p-brand"><span class="p-logo" id="logo"></span><b>Torre de control</b><span class="p-obra">Obra Clorinda · lunes 21 de diciembre</span></div>
+    <div class="p-now"><span class="p-n" id="num"></span><span class="p-hora" id="hora"></span><span class="p-titulo" id="titulo"></span></div>
+    <div class="p-sim">Fotos reales de la obra · personas, programa y tarja simulados</div>
+  </header>
+
+  <section class="p-panel">
+    <div class="p-cap">Panel de la oficina técnica · Camila Rojas</div>
+    <div class="win">
+      <div class="win-bar"><i></i><i></i><i></i><span>Torre de control · Obra Clorinda</span></div>
+      <div class="win-body"><iframe id="panel" title="Panel de la oficina técnica"></iframe></div>
+    </div>
+  </section>
+
+  <section class="p-phone">
+    <div class="p-cap" id="nota"></div>
+    <div class="device">
+      <div class="notch"></div>
+      <iframe id="tel" title="Teléfono"></iframe>
+    </div>
+  </section>
+
+  <footer class="p-steps" id="steps"></footer>
+</div>
+<script src="iconos.js"></script>
+<script src="escena.js"></script>
+<script src="presentador.js"></script>
+</body>
+</html>
