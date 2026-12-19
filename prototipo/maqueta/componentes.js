@@ -691,7 +691,152 @@ const D3 = {
   ],
 };
 
-window.DOLORES = { D1, D2, D3 };
+/* ---------- D4. Los maestros no reportan y no se les puede capacitar ---------- */
+
+// Deterministic waveform bars, so screenshots do not change between runs.
+function onda(n = 42, semilla = 7) {
+  let x = semilla;
+  return Array.from({ length: n }, () => { x = (x * 9301 + 49297) % 233280; return 5 + Math.round((x / 233280) * 20); })
+    .map((h) => `<i style="height:${h}px"></i>`).join("");
+}
+
+const D4 = {
+  id: "D4",
+  titulo: "Los maestros no reportan y no se les puede capacitar",
+  cita: "\"Capacitarlos es imposible\"; los capataces reportan por ellos y la cuadrilla aparece inflada (OT 17:27).",
+  items: [
+    {
+      id: "a", titulo: "El audio se vuelve dato", donde: "Panel · fuente de una tarjeta, al tocar el audio", ancho: 760,
+      marcas: ["probado 19 de 20", "en la maqueta"],
+      html: () => `
+        <section class="aud">
+          <header class="aud-head"><button type="button" class="aud-play" aria-label="Escuchar">${I("play", 16)}</button>
+            <div class="aud-onda">${onda(96, 3)}</div><span class="aud-dur">0:18</span></header>
+          <div class="aud-who"><b>Marcela Díaz</b> · capataz de pintura · grupo de la obra, 17:40</div>
+          <p class="aud-tx">"Tuvimos que <mark class="trabajo">lijar de nuevo las puertas del hall</mark>, <mark class="causa">el dueño pidió otro color después de la primera mano</mark>. <mark class="personas">Los dos</mark> toda la tarde, <mark class="tiempo">desde la una y media</mark>."</p>
+          <dl class="aud-kv">
+            <dt><i class="trabajo"></i>Trabajo</dt><dd>Lijar de nuevo las puertas del hall</dd>
+            <dt><i class="causa"></i>Causa</dt><dd>Cambio de color pedido por el mandante después de la primera mano</dd>
+            <dt><i class="personas"></i>Personas</dt><dd>2: Marcela Díaz y Nicolás Vera <span class="aud-src">según la tarja de hoy</span></dd>
+            <dt><i class="tiempo"></i>Tiempo</dt><dd>13:30 a 18:00 = 4,5 h × 2 = <b>9 HH</b></dd>
+          </dl>
+          <footer class="aud-foot">${I("arrowRight", 12)}Quedó como posible adicional de 9 HH en el panel. Escucha el audio antes de reclamar: la transcripción puede equivocarse.</footer>
+        </section>`,
+    },
+    {
+      id: "b", titulo: "Habla como habla", donde: "Panel · audio del capataz y lo que entendió la torre", ancho: 860,
+      marcas: ["audio simulado", "variante de D1.a"],
+      html: () => `
+        <section class="jerga">
+          <div class="jg-in">
+            <div class="jg-lbl">Lo que dijo Luis Pérez · audio de 0:11, 17:10</div>
+            <div class="jg-audio"><span class="aud-play sm">${I("play", 12)}</span><div class="aud-onda">${onda(34, 11)}</div><span>0:11</span></div>
+            <p class="jg-tx">"Jefe, mañana vamos a <mark>andar cortos</mark>: el Hugo está con licencia y al Iván <mark>se lo llevaron pa' otra obra</mark>. Quedo yo <mark>no más</mark>."</p>
+            <ul class="jg-glos"><li><b>andar cortos</b> faltar gente</li><li><b>se lo llevaron pa' otra obra</b> trasladado</li><li><b>no más</b> solo</li></ul>
+          </div>
+          <div class="jg-arrow">${I("arrowRight", 20)}</div>
+          <div class="jg-out">
+            <div class="jg-lbl">Lo que entendió la torre</div>
+            <div class="jg-res"><span class="tipo">${I("users", 13)}Cuadrilla incompleta</span>
+              <b>Escalera: mañana llega 1 de 3 carpinteros</b>
+              <dl class="ub-kv"><dt>Partida</dt><dd>Revestimiento madera · mar 08:00</dd><dt>Causa</dt><dd>Hugo Castro con licencia, Iván Torres trasladado</dd><dt>Tarja</dt><dd>Coincide: L y TR el martes 22 <span class="tag green"><i></i>calza</span></dd></dl></div>
+          </div>
+        </section>`,
+    },
+    {
+      id: "c", titulo: "La torre contesta con audio", donde: "Teléfono de Luis Pérez · grupo de la obra", ancho: 406,
+      marcas: ["simulado"],
+      html: () => telefono({
+        hora: "17:11", contacto: "Obra Clorinda · Terreno", sub: "Andrés, Camila, Jorge, Luis, Marcela…", alto: 480,
+        mensajes: [
+          { dia: "Hoy" },
+          { h: "17:10", yo: true, html: `<div class="w-aud"><span class="w-aud-p">${I("play", 14)}</span><div class="aud-onda">${onda(28, 11)}</div><span class="w-aud-d">0:11</span></div>` },
+          { h: "17:11", de: "Torre de control", color: "#b7791f", html: `<div class="w-aud"><span class="w-aud-p">${I("play", 14)}</span><div class="aud-onda">${onda(22, 5)}</div><span class="w-aud-d">0:07</span></div><div class="w-aud-tx">"Anotado, Luis. Mañana eres uno en la escalera; le aviso a Camila para ver si se consigue gente."</div>` },
+        ],
+      }),
+    },
+    {
+      id: "d", titulo: "Foto del papel", donde: "Panel · foto de una libreta convertida en HH por persona", ancho: 900,
+      marcas: ["libreta simulada"],
+      html: () => `
+        <section class="papel">
+          <div class="libreta"><div class="lib-hoja">
+            <p class="lib-t">Lun 21 · pintura</p>
+            <p>Marcela  8:30 a 13  ptas 1ª mano</p>
+            <p>Marcela  13:30 a 18  lijar (color)</p>
+            <p>Nicolás  8:30 a 13  ptas 1ª mano</p>
+            <p>Nicolás  13:30 a <span class="borron">18?</span>  lijar</p>
+          </div><span class="lib-meta">${I("camera", 12)}Foto de Marcela Díaz · 18:02</span></div>
+          <div class="papel-out">
+            <div class="jg-lbl">HH por persona, lunes 21</div>
+            <table class="hh-t">
+              <thead><tr><th>Persona</th><th>Actividad</th><th>Horario</th><th>HH</th></tr></thead>
+              <tbody>
+                <tr><td>Marcela Díaz</td><td>Pintura puertas, 1ª mano</td><td>08:30 a 13:00</td><td>4,5</td></tr>
+                <tr class="adi"><td>Marcela Díaz</td><td>Lijar de nuevo (cambio de color)</td><td>13:30 a 18:00</td><td>4,5</td></tr>
+                <tr><td>Nicolás Vera</td><td>Pintura puertas, 1ª mano</td><td>08:30 a 13:00</td><td>4,5</td></tr>
+                <tr class="adi duda"><td>Nicolás Vera</td><td>Lijar de nuevo (cambio de color)</td><td>13:30 a <b>18:00?</b></td><td>4,5?</td></tr>
+              </tbody>
+            </table>
+            <div class="hh-duda">${I("question", 13)}<span>No leo bien la hora de término de Nicolás. ¿Era 18:00?</span><button class="btn sm" type="button">Sí, 18:00</button><button class="btn sm ghost" type="button">Corregir</button></div>
+            <div class="hh-tot"><span>Total 18 HH</span><span class="chip money">9 HH de posible adicional</span></div>
+          </div>
+        </section>`,
+    },
+    {
+      id: "e", titulo: "El jurado es el capataz", donde: "Celular de un jurado · app de la demo", ancho: 406,
+      marcas: ["en vivo con el jurado"],
+      nota: "El jurado escanea un QR, aprieta el botón y habla. Si lo que dice es ambiguo, la torre le pregunta: eso también sirve para la demo.",
+      html: () => `
+        <div class="ph pwa" style="height:600px">
+          <div class="ph-band">App de la demo · Torre de control</div>
+          <div class="pwa-top"><span class="ph-ava sm">${I("tower", 18)}</span><div><b>Cuéntale a la torre</b><span>Obra Clorinda · capataz invitado</span></div></div>
+          <div class="pwa-body">
+            <p class="pwa-live"><span class="pwa-st">Escuchando…</span>"faltó un carpintero en la escalera y la madera <span class="pwa-cursor">quedó</span>"</p>
+            <div class="pwa-onda">${onda(30, 17)}</div>
+            <a class="pwa-rec" href="#" aria-label="Detener">${I("mic", 34)}</a>
+            <span class="pwa-t">0:06</span>
+            <div class="pwa-chips"><span class="chip">${I("flag", 11)}Escalera</span><span class="chip">${I("users", 11)}Cuadrilla incompleta</span></div>
+          </div>
+        </div>`,
+    },
+    {
+      id: "f", titulo: "Tótem que escucha", donde: "Frente de la escalera · tótem del kit de Daniel", ancho: 760,
+      marcas: ["kit de Daniel", "ilustración"],
+      html: () => `
+        <section class="totem-sc">
+          <div class="totem">
+            <div class="tt-ring amber"></div>
+            <div class="tt-screen"><b>ESCALERA</b><span>Aprieta y habla</span></div>
+            <div class="tt-btn">${I("mic", 34)}</div>
+            <div class="tt-grill">${"<i></i>".repeat(24)}</div>
+          </div>
+          <div class="tt-side">
+            <div class="jg-lbl">Llega al panel como cualquier audio</div>
+            <div class="tt-nov"><span class="aud-play sm">${I("play", 12)}</span><div><b>Tótem escalera · 0:09 · mar 10:05</b><q>llegó la madera cortada, partimos con la segunda grada</q>
+              <div class="reco-dato"><span class="chip">${I("flag", 11)}Escalera</span><b>Revestimiento madera: en curso</b></div></div></div>
+            <ul class="tt-pros"><li>${I("check", 12)}Sin WhatsApp ni celular: un botón</li><li>${I("check", 12)}Identifica el frente, no a la persona</li><li>${I("x", 12)}Ruido de obra: hay que probar el micrófono</li></ul>
+          </div>
+        </section>`,
+    },
+    {
+      id: "g", titulo: "Andon de obra", donde: "Panel · tarjeta que abre el botón rojo del frente", ancho: 448,
+      marcas: ["simulado", "kit de Daniel"],
+      html: () => tarjeta({
+        estado: "amber", icono: "alert", tipo: "Andon · frente parado",
+        titulo: "En la escalera apretaron \"estamos parados\"",
+        donde: "Revestimiento madera · Escalera · mar 22, 10:05",
+        acciones: [
+          { h: "10:05", t: "Se apretó el botón rojo del tótem de la escalera." },
+          { h: "10:05", t: "Nadie escribió nada en 10 s. Llamo a Luis Pérez, el capataz." },
+          { h: "10:05", cls: "vivo", html: `${I("phone", 12)}Llamando a Luis Pérez<span class="dots"><i></i><i></i><i></i></span>` },
+        ],
+      }),
+    },
+  ],
+};
+
+window.DOLORES = { D1, D2, D3, D4 };
 
 /* ---------- Page ---------- */
 
