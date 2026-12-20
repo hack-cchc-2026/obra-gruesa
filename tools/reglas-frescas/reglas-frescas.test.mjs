@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { staleRules, warning } from "./reglas-frescas.mjs";
+import { fetchEnv, staleRules, warning } from "./reglas-frescas.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "reglas-frescas.mjs");
 const ENV = {
@@ -95,6 +95,38 @@ test("offline, it compares with the origin/main it already has", () => {
   git(work, "remote", "set-url", "origin", join(root, "no-existe.git"));
   assert.deepEqual(staleRules(work), { files: ["AGENTS.md"], behind: 1, ruleCommits: 1, fetched: false });
   assert.match(warning(staleRules(work)), /último fetch/);
+});
+
+test("a rule file that main renames is named on both sides", () => {
+  const { work, pushMain } = setup();
+  const upstream = join(dirname(work), "upstream");
+  git(upstream, "mv", "docs/rules/git.md", "docs/rules/git-nuevo.md");
+  git(upstream, "commit", "-q", "-m", "renombra la regla");
+  git(upstream, "push", "-q", "origin", "main");
+  assert.deepEqual(staleRules(work)?.files.sort(), ["docs/rules/git-nuevo.md", "docs/rules/git.md"]);
+});
+
+test("a shallow clone of a task branch with no merge base still warns", () => {
+  const { root, origin, pushMain } = setup();
+  const upstream = join(root, "upstream");
+  git(upstream, "checkout", "-q", "-b", "agente/x/tarea");
+  commit(upstream, { "src/app.mjs": "rama\n" }, "trabajo");
+  git(upstream, "push", "-q", "origin", "agente/x/tarea");
+  git(upstream, "checkout", "-q", "main");
+  pushMain({ "AGENTS.md": "v2\n" }, "regla nueva");
+  const work = join(root, "shallow");
+  git(root, "clone", "-q", "--depth", "1", "--branch", "agente/x/tarea", `file://${origin}`, work);
+  const stale = staleRules(work);
+  assert.deepEqual(stale?.files, ["AGENTS.md"]);
+  assert.equal(stale.noBase, true);
+  assert.match(warning(stale), /AGENTS\.md/);
+});
+
+test("the fetch never prompts: no terminal prompt and ssh in batch mode, keeping the user's ssh command", () => {
+  assert.equal(fetchEnv({}).GIT_TERMINAL_PROMPT, "0");
+  assert.equal(fetchEnv({}).GIT_SSH_COMMAND, "ssh -o BatchMode=yes");
+  assert.equal(fetchEnv({ GIT_SSH_COMMAND: "ssh -i ~/.ssh/k" }).GIT_SSH_COMMAND, "ssh -i ~/.ssh/k -o BatchMode=yes");
+  assert.equal(fetchEnv({}, "ssh -F cfg").GIT_SSH_COMMAND, "ssh -F cfg -o BatchMode=yes");
 });
 
 test("a repo with no remote is silent", () => {

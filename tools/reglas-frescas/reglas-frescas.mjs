@@ -16,20 +16,41 @@ export const RULE_PATHS = ["AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md", "REV
 export const FETCH_TIMEOUT_MS = 5000;
 const MAX_FILES = 8;
 
-const git = (cwd, args, timeout = 10_000) =>
-  execFileSync("git", args, {
-    cwd,
-    encoding: "utf8",
-    timeout,
-    stdio: ["ignore", "pipe", "ignore"],
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-  }).trim();
+const git = (cwd, args, { timeout = 10_000, env = process.env, detached = false } = {}) =>
+  execFileSync("git", args, { cwd, encoding: "utf8", timeout, env, detached, stdio: ["ignore", "pipe", "ignore"] }).trim();
 const lines = (text) => text.split("\n").filter(Boolean);
 
-// Offline, a slow network, a missing origin or a password prompt make the fetch fail; that is expected.
+// GIT_TERMINAL_PROMPT covers HTTPS only; ssh asks for a passphrase or a host key on the terminal
+// unless it runs in batch mode.
+export function fetchEnv(env, configuredSsh) {
+  const ssh = env.GIT_SSH_COMMAND || configuredSsh || "ssh";
+  return { ...env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: `${ssh} -o BatchMode=yes` };
+}
+
+function configuredSsh(cwd) {
+  try {
+    return git(cwd, ["config", "core.sshCommand"]);
+  } catch {
+    return undefined;
+  }
+}
+
+// Offline, a slow network, a missing origin or a refused credential make the fetch fail; that is
+// expected. The refspec names origin/main so that a single-branch clone gets it too. Detached, the
+// fetch has no terminal to prompt on.
 function fetchMain(cwd, timeout) {
   try {
-    git(cwd, ["fetch", "--quiet", "--no-tags", "origin", "main"], timeout);
+    const env = fetchEnv(process.env, configuredSsh(cwd));
+    git(cwd, ["fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], { timeout, env, detached: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasMergeBase(cwd) {
+  try {
+    git(cwd, ["merge-base", "HEAD", "origin/main"]);
     return true;
   } catch {
     return false;
@@ -47,13 +68,17 @@ function hasOriginMain(cwd) {
 
 // The rule files that origin/main changed since the checkout branched off and that still differ in the
 // working tree, or null when there are none. A branch that edits a rule file itself is ahead, not stale.
+// Without a merge base (a shallow clone) the checkout cannot show it has main's rules, so every rule
+// file that differs from origin/main counts.
 export function staleRules(cwd, { fetchTimeout = FETCH_TIMEOUT_MS } = {}) {
   const fetched = fetchMain(cwd, fetchTimeout);
   if (!hasOriginMain(cwd)) return null;
+  const changed = (range) => lines(git(cwd, ["diff", "--no-renames", "--name-only", ...range, "--", ...RULE_PATHS]));
+  const differ = changed(["origin/main"]);
+  if (!hasMergeBase(cwd)) return differ.length ? { files: differ, noBase: true, fetched } : null;
   const ruleCommits = lines(git(cwd, ["rev-list", "HEAD..origin/main", "--", ...RULE_PATHS])).length;
   if (!ruleCommits) return null;
-  const differ = new Set(lines(git(cwd, ["diff", "--name-only", "origin/main", "--", ...RULE_PATHS])));
-  const files = lines(git(cwd, ["diff", "--name-only", "HEAD...origin/main", "--", ...RULE_PATHS])).filter((f) => differ.has(f));
+  const files = changed(["HEAD...origin/main"]).filter((f) => differ.includes(f));
   if (!files.length) return null;
   const behind = Number(git(cwd, ["rev-list", "--count", "HEAD..origin/main"]));
   return { files, behind, ruleCommits, fetched };
@@ -61,11 +86,14 @@ export function staleRules(cwd, { fetchTimeout = FETCH_TIMEOUT_MS } = {}) {
 
 const commits = (n) => `${n} ${n === 1 ? "commit" : "commits"}`;
 
-export function warning({ files, behind, ruleCommits, fetched }) {
+export function warning({ files, behind, ruleCommits, fetched, noBase }) {
   const shown = files.slice(0, MAX_FILES).join(", ") + (files.length > MAX_FILES ? ` y ${files.length - MAX_FILES} más` : "");
   const source = fetched ? "" : ` Es el origin/main del último fetch: el de ahora falló o tardó más de ${FETCH_TIMEOUT_MS / 1000} s.`;
+  const state = noBase
+    ? "Este checkout no comparte historia con origin/main (por ejemplo, un clon superficial) y no se puede saber si tiene sus reglas. Estos archivos de reglas difieren de main."
+    : `Este checkout está ${commits(behind)} detrás de origin/main, y ${ruleCommits === 1 ? "uno de ellos cambia" : `${ruleCommits} de ellos cambian`} reglas que aquí siguen sin ese cambio.`;
   return [
-    `Reglas viejas. Este checkout está ${commits(behind)} detrás de origin/main, y ${ruleCommits === 1 ? "uno de ellos cambia" : `${ruleCommits} de ellos cambian`} reglas que aquí siguen sin ese cambio.${source}`,
+    `Reglas viejas. ${state}${source}`,
     `Archivos: ${shown}.`,
     "Antes de planificar, trae main a tu rama de tarea con `git merge origin/main`, o lee cada archivo con `git show origin/main:<ruta>`.",
   ].join("\n");
