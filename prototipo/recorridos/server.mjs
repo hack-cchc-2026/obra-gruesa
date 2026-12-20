@@ -8,11 +8,12 @@ import { pipeline as streamPipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
 import { detectTipo, emptyFuentes, FuenteInvalida, loadEjemplo, TIPOS, withEjemplo, withVideo } from "./lib/fuentes.mjs";
-import { acceptedRecord } from "./lib/aceptar.mjs";
+import { acceptedRecord, cleanDecisions } from "./lib/aceptar.mjs";
 import { ask } from "./lib/llm.mjs";
 import { cargarRegistro } from "./lib/agentes/registro.mjs";
 import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
 import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo } from "./lib/orquestador.mjs";
+import { reviewedRisks } from "./lib/manana.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -270,6 +271,7 @@ const routes = [
   // The browser and the node tests share one copy of the recommendation rules. Served from lib/
   // instead of a symlink in web/, which git checks out as a plain text file on Windows.
   ["GET", /^\/recomendar\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "recomendar.mjs"))],
+  ["GET", /^\/manana-risks\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "manana.mjs"))],
 
   ["GET", /^\/api\/fuentes$/, (req, res) => send(res, 200, fuentes)],
 
@@ -334,8 +336,9 @@ const routes = [
   }],
 
   ["POST", /^\/api\/seguir$/, async (req, res) => {
-    const { manana_id, to_id } = await readBody(req);
-    const risk = state.manana?.find((m) => m.id === manana_id);
+    const { manana_id, to_id, decisiones } = await readBody(req);
+    const risks = reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana, decisions: cleanDecisions(decisiones ?? state.decisiones) });
+    const risk = risks?.find((m) => m.id === manana_id);
     const follow = risk?.follow.find((f) => f.to_id === to_id);
     if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
     const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };

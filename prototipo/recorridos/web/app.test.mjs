@@ -397,7 +397,7 @@ test("rejected changes leave the plan update and their stamps", () => {
     constraints: [{ id: "R01", evidence_change_id: "C4" }, { id: "R02", evidence_change_id: "C5" }],
     unplanned: [{ change_id: "C6" }],
   }, { C1: "rechazado", C2: "rechazado", C3: "aceptado", C4: "rechazado", C6: "rechazado" })`);
-  assert.deepEqual(pu.items[0], { id: "P01", mark: null, seen_progress: null, gap: null, discrepancy: null, evidence_change_ids: ["C1"], rejected: true });
+  assert.deepEqual(pu.items[0], { id: "P01", mark: null, seen_state: null, seen_progress: null, reported_progress: null, gap: null, discrepancy: null, evidence_change_ids: ["C1"], rejected: true });
   assert.equal(pu.items[1].mark, "en_plazo");
   assert.deepEqual(pu.constraints.map((c) => c.id), ["R02"]);
   assert.deepEqual(pu.unplanned, []);
