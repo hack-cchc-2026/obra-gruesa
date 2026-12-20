@@ -81,6 +81,7 @@ function updateLiveTomorrow(force = false) {
 
 const clients = new Set();
 let fuentes = emptyFuentes();
+let sourceGeneration = 0;
 let committedReviews = orquestador.snapshot();
 try {
   const saved = await readJson(STATE_FILE);
@@ -202,7 +203,7 @@ function planificacionDe(tipo, result) {
 }
 
 /** Runs one agent and saves its inputs with the resulting orchestrator delivery. */
-async function runAgent(agent, entrada) {
+async function runAgent(agent, entrada, generation = sourceGeneration) {
   const { tipo } = agent.agente;
   estado.estado(tipo, "trabajando");
   let result;
@@ -212,6 +213,7 @@ async function runAgent(agent, entrada) {
     estado.estado(tipo, "error");
     throw e;
   }
+  if (generation !== sourceGeneration) return;
   const leidas = fuentesDe(result);
   const observaciones = result.observaciones ?? [];
   const planificacion = planificacionDe(tipo, result);
@@ -220,6 +222,7 @@ async function runAgent(agent, entrada) {
   const source = { fuentes: leidas, evidencias: evidenciasDe(observaciones, leidas), planificacion };
   const entrega = { agente: tipo, fuentes: leidas, observaciones, planificacion };
   await orquestador.onEntrega(entrega, (reviews) => {
+    if (generation !== sourceGeneration) return;
     const next = withEjemplo(fuentes, source);
     const manana = tipo === "whatsapp" && !entrada.ejemplo && updateLiveTomorrow();
     const events = [{ event: "revisiones.actualizadas", data: reviews }];
@@ -417,7 +420,11 @@ const routes = [
 
   ["POST", /^\/api\/fuentes\/ejemplo$/, async (req, res) => {
     const tipos = TIPOS.filter((tipo) => ejemploFuentes.fuentes.some((f) => f.tipo === tipo));
-    for (const tipo of tipos) await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true });
+    const generation = sourceGeneration;
+    for (const tipo of tipos) {
+      if (generation !== sourceGeneration) break;
+      await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true }, generation);
+    }
     setFuentes(fuentes);
     send(res, 200, fuentes);
   }],
@@ -447,14 +454,16 @@ const routes = [
   }],
 
   ["DELETE", /^\/api\/fuentes$/, async (req, res) => {
-    const hadLive = liveWhatsApp().length > 0;
-    setFuentes(emptyFuentes());
-    await orquestador.quitarFuentes();
-    if (hadLive) {
+    sourceGeneration++;
+    await orquestador.quitarFuentes((reviews) => {
+      const next = emptyFuentes();
       const manana = updateLiveTomorrow(true);
-      if (manana) emit("manana.listo", { manana });
-    }
-    saveDay(state, fuentes, orquestador.snapshot());
+      const events = [{ event: "revisiones.actualizadas", data: reviews }];
+      if (manana) events.push({ event: "manana.listo", data: { manana } });
+      saveDay({ ...state, log: [...state.log, ...events] }, next, orquestador.snapshot());
+      setFuentes(next);
+      for (const { event, data } of events) publish(event, data);
+    });
     send(res, 200, fuentes);
   }],
 
@@ -525,6 +534,7 @@ const routes = [
   ["POST", /^\/api\/reiniciar$/, (req, res) => {
     if (state.running || uploading) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
     clearSavedDay();
+    sourceGeneration++;
     state = freshState();
     orquestador.reiniciar();
     committedReviews = orquestador.snapshot();

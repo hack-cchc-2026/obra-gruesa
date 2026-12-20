@@ -237,6 +237,35 @@ test("the first snapshot with a planning upload includes its orchestrator delive
   assert.ok(reviews.observaciones.some((o) => o.fuente_id === fuentes.planificacion.fuente_id));
 });
 
+test("clearing sources removes a planning upload still in review", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  const pauseReview = `
+    import { registerHooks } from "node:module";
+    registerHooks({ load(url, context, next) {
+      const out = next(url, context);
+      if (url.endsWith("/lib/llm.mjs")) out.source = String(out.source).replace(
+        "if (!cacheKey)", 'if (cacheKey.startsWith("orquestador-")) await new Promise(resolve => setTimeout(resolve, 300)); if (!cacheKey)');
+      return out;
+    } });
+  `;
+  const base = await startServer(t, { stateFile, nodeArgs: ["--import", "data:text/javascript," + encodeURIComponent(pauseReview)] });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  t.after(() => events.close());
+  assert.equal((await fetch(base + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  await events.next("manana.listo");
+  const pending = fetch(base + "/api/fuentes?tipo=planificacion&nombre=planificacion.csv", { method: "POST", body: "P07,Cerrar tabique" });
+  let step;
+  do step = await events.next("orquestador.paso");
+  while (!step.texto.includes("con lo nuevo de la planificación"));
+  assert.equal((await fetch(base + "/api/fuentes", { method: "DELETE" })).status, 200);
+  await pending;
+  const { fuentes, reviews } = JSON.parse(await readFile(stateFile, "utf8"));
+  assert.deepEqual(fuentes.fuentes, []);
+  assert.equal(fuentes.planificacion, null);
+  assert.equal(reviews.planificacion, null);
+  assert.ok(reviews.observaciones.every((o) => o.agente === "video"));
+});
+
 test("the fuentes routes load, add, stream and clear the sources", { timeout: 15000 }, async (t) => {
   const base = await startServer(t);
   const json = async (path, init) => {

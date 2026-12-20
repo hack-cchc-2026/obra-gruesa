@@ -391,8 +391,8 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
       return run;
     },
     /** Forgets every source except the video and reviews the remaining cards again. */
-    quitarFuentes() {
-      return this.onEntrega({ agente: "fuentes", quitar: true, observaciones: [] });
+    quitarFuentes(publicar) {
+      return this.onEntrega({ agente: "fuentes", quitar: true, observaciones: [] }, publicar);
     },
     vigentes,
     observaciones: () => state.observaciones,
