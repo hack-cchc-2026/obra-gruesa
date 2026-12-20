@@ -145,7 +145,8 @@ their cursors keep the place.
   another branch compares only with PRs that end on that branch. A PR that ends on a branch no open
   PR heads, other than `main` (a merged branch or one with no PR), is also compared with the PRs
   that end on `main`, and the job warns with the command to set the base of the PR at the bottom of
-  the stack back to `main`. The same job fails when the PR body lacks `Responsable:`, `Hilo:` with
+  the stack back to `main`. An overlap with an older PR whose stack ends on such a branch is a
+  warning, not a failure: GitHub may list `main`'s later changes as that PR's files. The same job fails when the PR body lacks `Responsable:`, `Hilo:` with
   the thread's Discord link (not a message link; `sin hilo` does not count) or `Done when:`, or
   keeps the template's example text. The older PR holds the reservation and stays green. The newer one withdraws: it drops those paths,
   waits for the other to merge, or stacks on it (merges the other's branch into its own and sets its
