@@ -47,6 +47,7 @@ test("a tarja with 0 presentes is a mismatch, not a missing tarja", () => {
   assert.deepEqual(est.rango, { min: 0, max: 9 });
   assert.equal(est.cruce, "difiere");
   assert.equal(est.presentes, 0);
+  assert.ok(!est.supuestos.some((s) => s.includes("horas extra")), "nobody present is not overtime");
 });
 
 test("HH above the jornada of the presentes are flagged, not capped", () => {

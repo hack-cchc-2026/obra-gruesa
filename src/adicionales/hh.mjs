@@ -70,7 +70,8 @@ export function estimarHH({ partida_id, personas, horas, tarja = null, referenci
     tope = round(presentes * JORNADA.horas_dia);
     fuentes.push({ tipo: "ley", detalle: JORNADA.fuente, url: JORNADA.url, simulado: false });
     supuestos.push(`Jornada de ${decimal(JORNADA.horas_dia)} h por día: las 42 h semanales repartidas en 5 días (turno 5x2). Cada empresa acuerda su reparto.`);
-    if (hh > tope) supuestos.push(`Las ${decimal(hh)} HH superan la jornada ordinaria de los presentes (${decimal(tope)} HH): revisar si hubo horas extra.`);
+    // With nobody present the tarja contradicts the audio; the mismatch supuesto already says so.
+    if (presentes > 0 && hh > tope) supuestos.push(`Las ${decimal(hh)} HH superan la jornada ordinaria de los presentes (${decimal(tope)} HH): revisar si hubo horas extra.`);
   } else {
     supuestos.push("Sin tarja del día: las personas son las que dijo el capataz, sin cruce.");
   }
