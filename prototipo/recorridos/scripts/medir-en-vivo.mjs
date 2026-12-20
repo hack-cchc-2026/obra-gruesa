@@ -29,6 +29,7 @@ export function estimateCost(segundos, pastCalls) {
 /** Wraps ask() so no call starts once the spent cost plus one more batch would pass the cap. A call without a reported cost counts as a full batch. */
 export function cappedAsk({ ask, calls, tope, perBatch }) {
   return async (args) => {
+    if (!Number.isFinite(tope) || !Number.isFinite(perBatch)) throw new Error("El tope y el costo por lote deben ser finitos.");
     const spent = calls.reduce((a, c) => a + (c.path === "cache" ? 0 : Number.isFinite(c.cost_usd) ? c.cost_usd : perBatch), 0);
     if (spent + perBatch > tope) throw new Error(`Corto: llevo USD ${spent.toFixed(3)} y otra llamada podría pasar el tope de USD ${tope}.`);
     return ask(args);
@@ -43,11 +44,26 @@ export function labelsInClip({ labelsR1, labelsR2, desde, segundos }) {
   return { inside, expected };
 }
 
+export function measuredCost(live) {
+  if (live.some((c) => !Number.isFinite(c.cost_usd))) return "desconocido";
+  return `USD ${live.reduce((sum, c) => sum + c.cost_usd, 0).toFixed(3)}`;
+}
+
 function args(argv) {
   const opts = { video: path.join(os.homedir(), "data/cchc-hackathon/obra-clorinda/videos/video-2-recibido-2026-12-19-1135.mp4"), desde: 36, segundos: 28, tope: 1 };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) opts[argv[i].slice(2)] = Number(argv[++i]);
-    else opts.video = argv[i];
+    const flag = argv[i];
+    if (!flag.startsWith("--")) {
+      opts.video = flag;
+      continue;
+    }
+    if (!["--desde", "--segundos", "--tope"].includes(flag)) throw new Error(`Opción desconocida: ${flag}`);
+    const raw = argv[++i];
+    const value = Number(raw);
+    if (!raw?.trim() || !Number.isFinite(value) || value < 0 || (flag === "--segundos" && value === 0)) {
+      throw new Error(`Valor inválido para ${flag}. Usa un número ${flag === "--segundos" ? "positivo" : "no negativo"} con punto decimal.`);
+    }
+    opts[flag.slice(2)] = value;
   }
   return opts;
 }
@@ -85,7 +101,6 @@ async function main() {
   const total = (performance.now() - started) / 1000;
 
   const live = calls.filter((c) => c.path !== "cache");
-  const cost = live.reduce((a, c) => a + (Number(c.cost_usd) || 0), 0);
   const firstBatch = marks.find((m) => m.texto.startsWith("Leí"));
   const labelsR1 = readJson(path.join(DATA, "fixtures", "front_states.r1.json"));
   const labelsR2 = readJson(path.join(DATA, "fixtures", "front_states.r2.json"));
@@ -99,7 +114,7 @@ async function main() {
   console.log(`| Llamadas al modelo | ${live.length} nuevas (${[...new Set(live.map((c) => `${c.path} ${c.model}`))].join(", ") || "ninguna: todo salió de la caché"}), ${calls.length - live.length} desde la caché |`);
   console.log(`| Tiempo hasta el primer lote leído | ${firstBatch ? `${firstBatch.s.toFixed(1)} s` : "sin dato"} |`);
   console.log(`| Tiempo hasta las observaciones | ${total.toFixed(1)} s |`);
-  console.log(`| Costo medido | USD ${cost.toFixed(3)} (estimado USD ${estimate.total.toFixed(3)}) |`);
+  console.log(`| Costo medido | ${measuredCost(live)} (estimado USD ${estimate.total.toFixed(3)}) |`);
   console.log(`| Acierto de estado (claves etiquetadas en el clip) | ${acc.correct} de ${acc.total} |`);
   console.log(`| Cambios r1 → r2 etiquetados en el clip y acertados | ${hits.length} de ${expected.size} |`);
   console.log(`| Observaciones entregadas | ${result.observaciones.length} |`);
