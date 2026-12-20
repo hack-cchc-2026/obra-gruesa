@@ -99,6 +99,21 @@ test("the fuentes routes load, add, stream and clear the sources", { timeout: 15
   assert.deepEqual(vacio.body, { fuentes: [], evidencias: [], planificacion: null });
 });
 
+test("source uploads have a byte limit for both sized and streamed bodies", { timeout: 10000 }, async (t) => {
+  const base = await startServer(t);
+  const url = base + "/api/fuentes?nombre=IMG_2041.jpg";
+  const limit = 5 * 1024 * 1024;
+  const sized = await fetch(url, { method: "POST", body: Buffer.alloc(limit + 1) });
+  assert.equal(sized.status, 413);
+  const streamed = await fetch(url, {
+    method: "POST", duplex: "half",
+    body: (async function* () { yield Buffer.alloc(limit); yield Buffer.of(1); })(),
+  });
+  assert.equal(streamed.status, 413);
+  assert.deepEqual((await (await fetch(base + "/api/fuentes")).json()).fuentes, []);
+  assert.equal((await fetch(url, { method: "POST", body: Buffer.alloc(limit) })).status, 200);
+});
+
 test("estado keeps the accepted plan separate until a reset or a new run", { timeout: 15000 }, async (t) => {
   // Keep the server's write to data/estado.json outside the developer's demo.
   const dir = await mkdtemp(path.join(tmpdir(), "recorridos-estado-"));
