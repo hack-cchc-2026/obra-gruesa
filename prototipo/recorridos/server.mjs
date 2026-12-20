@@ -278,8 +278,9 @@ async function readSourceBody(req) {
   return Buffer.concat(chunks, length);
 }
 
-function sourceTooLarge(res) {
-  res.setHeader("connection", "close");
+function sourceTooLarge(req, res) {
+  // Discard remaining bytes without buffering. Closing mid-upload can hide the 413 behind EPIPE.
+  req.resume();
   return send(res, 413, { mensaje: "La fuente supera el límite de 5 MB." });
 }
 
@@ -410,7 +411,7 @@ const routes = [
 
   ["POST", /^\/api\/fuentes\/whatsapp$/, async (req, res) => {
     const body = await readSourceBody(req);
-    if (body === null) return sourceTooLarge(res);
+    if (body === null) return sourceTooLarge(req, res);
     const entrada = await readBody(req, body);
     await runAgent(registro.porTipo("whatsapp"), {
       texto: entrada?.texto ?? entrada?.text, actor_id: entrada?.actor_id, item_id: entrada?.item_id,
@@ -431,7 +432,7 @@ const routes = [
 
   ["POST", /^\/api\/fuentes$/, async (req, res, url) => {
     const body = await readSourceBody(req);
-    if (body === null) return sourceTooLarge(res);
+    if (body === null) return sourceTooLarge(req, res);
     let input;
     if (String(req.headers["content-type"]).startsWith("application/json")) {
       input = await readBody(req, body);

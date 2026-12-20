@@ -38,6 +38,16 @@ for (const [mod, [a, b]] of casos) {
   });
 }
 
+test("a purchase order upload labels the OC-0412 data as an example, not an extraction", async () => {
+  const nombre = "orden-proveedor.pdf";
+  const { fuente } = await ordenCompra.procesar({ nombre }, ctx);
+  assert.equal(fuente.archivo, nombre);
+  assert.match(fuente.resumen, /^Datos de ejemplo \(OC-0412\), no extraídos de tu archivo/);
+
+  const { fuente: original } = await ordenCompra.procesar({ ejemplo: true }, ctx);
+  assert.deepEqual(original, ejemplo.fuentes.find((f) => f.tipo === "orden_compra"));
+});
+
 test("the example run keeps the example source ids", async () => {
   for (const [mod] of casos) {
     const r = await mod.procesar({ nombre: "x", ejemplo: true }, ctx);
