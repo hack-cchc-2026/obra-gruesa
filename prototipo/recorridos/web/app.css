@@ -338,7 +338,7 @@ button { font: inherit; color: inherit; }
 .impact .im.en_plazo { background: transparent; color: var(--green-ink); box-shadow: inset 0 0 0 2.5px var(--green); font-size: 16px; }
 
 /* ---------- Layout: header with the tab bar, one view at a time ---------- */
-body { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 .topbar {
   position: relative; z-index: 20; display: flex; align-items: center; gap: 20px; padding: 12px 24px 10px; min-height: 76px;
   background: rgba(23, 21, 18, 0.97); border-bottom: 1px solid var(--line);
@@ -355,7 +355,7 @@ body { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
 
 .tabbar { flex: 1; display: flex; justify-content: center; gap: 8px; }
 .tabb {
-  position: relative; display: flex; align-items: center; gap: 11px; min-height: 54px; padding: 0 18px 0 10px; border-radius: 8px;
+  position: relative; display: flex; align-items: center; gap: 11px; min-height: 54px; min-width: 0; padding: 0 18px 0 10px; border-radius: 8px;
   border: 1px solid transparent; background: transparent; color: var(--ink-2); cursor: pointer; text-align: left;
 }
 .tabb:hover { background: var(--panel); }
