@@ -21,6 +21,38 @@ test("a photo evidencia keeps its media as the observation's evidence", () => {
   assert.equal(o.evidencia.ref, e.media);
 });
 
+const valida = () => ({
+  id: "obs-whatsapp-1", agente: "whatsapp", fuente_id: "f", item_id: "P03", dice: "avance", texto: "",
+  evidencia: { tipo: "texto" }, confianza: 0.5, recibido_at: "2026-12-21T10:00:00Z", simulado: true,
+});
+
+test("a valid observation has no problems", () => {
+  assert.deepEqual(validarObservacion(valida()), []);
+});
+
+test("item_id, front_id and constraint_id must be non-empty strings or null", () => {
+  for (const campo of ["item_id", "front_id", "constraint_id"]) {
+    for (const malo of [[], {}, 3, "", "   ", "\t", true]) {
+      const o = { ...valida(), item_id: "P03", [campo]: malo };
+      assert.ok(validarObservacion(o).some((p) => p.includes(campo)), `${campo}=${JSON.stringify(malo)} pasó`);
+    }
+  }
+});
+
+test("id and fuente_id cannot be only spaces", () => {
+  assert.ok(validarObservacion({ ...valida(), fuente_id: "   " }).some((p) => p.includes("fuente_id")));
+  assert.ok(validarObservacion({ ...valida(), id: "obs-whatsapp-   " }).some((p) => p.includes("id ")));
+});
+
+test("recibido_at must be a real ISO date with its zone", () => {
+  for (const mala of ["2026-02-30T10:00:00Z", "2026-12-21T25:00:00Z", "2026-12-21T10:00:00", "2026-12-21", "21/12/2026 10:00", "2026-13-01T10:00:00Z", "2026-12-20T12:00:00+99:99", "2026-12-20T12:00:00-03:60", "2026-12-20T12:00:00+24:00"]) {
+    assert.ok(validarObservacion({ ...valida(), recibido_at: mala }).some((p) => p.includes("recibido_at")), `${mala} pasó`);
+  }
+  for (const buena of ["2026-12-21T10:00:00Z", "2026-12-21T10:00:00.250Z", "2026-12-21T07:00:00-03:00", "2026-12-21T23:30:00+14:00", "2026-12-21T05:30:00+05:30"]) {
+    assert.deepEqual(validarObservacion({ ...valida(), recibido_at: buena }), [], buena);
+  }
+});
+
 test("an observation without partida, frente or restricción is rejected", () => {
   const problems = validarObservacion({
     id: "obs-whatsapp-1", agente: "whatsapp", fuente_id: "f", dice: "avance", texto: "",
