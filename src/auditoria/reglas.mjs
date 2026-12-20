@@ -1,7 +1,7 @@
 const SITE_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
 const HOUR = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar))\b/;
-const MISSING_SUPPLY = /\b(?<!\bno )falt(?:a|an|aba|aban|o|aron)\s+(?:(?:el|la|los|las|un|uno|una|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?)\b/;
+const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar)|(?<!\bno )qued\w* (?:pendiente|a medias)|(?<!\bno )se suspendi\w*)\b/;
+const MISSING_SUPPLY = /\b(?:(?<!\bno )falt(?:a|an|aba|aban|o|aron)|no lleg\w*)\s+(?:(?:el|la|los|las|un|uno|una|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?|hormigon|placas?|planchas?|madera)\b/;
 const CREW_NAMES = { "Carpintería": ["carpintero", "carpinteros"] };
 
 const OPTIONS = {
@@ -119,22 +119,24 @@ function crewIssues(item, commitment, workers, tomorrow, assignments) {
   if (!commitment) return [];
   const crew = workers.filter((worker) => worker.foreman_id === item.foreman_id);
   const time = commitment.start_time;
-  const assigned = assignments.get(time) ?? new Set();
-  if (time) assignments.set(time, assigned);
   const workerKey = (worker) => worker.id ?? worker;
   const absent = crew.filter((worker) => worker.days?.[tomorrow] !== "P");
   const present = crew.filter((worker) => worker.days?.[tomorrow] === "P");
-  const busy = present.filter((worker) => assigned.has(workerKey(worker)));
-  const available = [...new Set(present.filter((worker) => !assigned.has(workerKey(worker))).map(workerKey))];
-  for (const worker of available.slice(0, commitment.people)) assigned.add(worker);
+  const busy = present.filter((worker) => assignments.has(workerKey(worker)));
+  const available = [...new Set(present.filter((worker) => !assignments.has(workerKey(worker))).map(workerKey))];
+  for (const worker of available.slice(0, commitment.people)) assignments.set(worker, { item, time });
   if (available.length >= commitment.people) return [];
   const details = [
     ...absent.map((worker) => `${worker.name} (${worker.days?.[tomorrow] || "sin registro"})`),
-    ...busy.map((worker) => `${worker.name} (P, en otra partida a las ${time})`),
+    ...busy.map((worker) => {
+      const previous = assignments.get(workerKey(worker));
+      return `${worker.name} (P, en ${previous.item.name}${previous.time ? ` a las ${previous.time}` : ""})`;
+    }),
   ];
   const text = `Tarja de mañana: ${available.length} de ${commitment.people} personas disponibles` +
     (details.length ? `; faltan ${details.join(", ")}` : "");
-  return [{ ...issue("cuadrilla_incompleta", evidence("tarja", text, "tarja"), [...absent, ...busy].map((worker) => worker.id)),
+  const refs = [...absent.map((worker) => worker.id), ...busy.map((worker) => assignments.get(workerKey(worker)).item.id)];
+  return [{ ...issue("cuadrilla_incompleta", evidence("tarja", text, "tarja"), [...new Set(refs)]),
     available: available.length, required: commitment.people }];
 }
 
@@ -250,8 +252,9 @@ export function reviewTomorrow({ items, constraints, workers, updates, commitmen
     .map((update) => normalizeUpdate(update, items, today)).filter(Boolean);
   const byTime = (a, b) => timeOf(planned.get(a)).localeCompare(timeOf(planned.get(b)));
   const links = findAccessBlocks(eligible, fronts, tomorrow, byTime);
+  // Without end times, earlier commitments reserve people for the day. Break ties by item ID.
   const assignments = new Map();
-  const crewByItem = new Map([...eligible].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [
+  const crewByItem = new Map([...eligible].sort((a, b) => byTime(a.id, b.id) || a.id.localeCompare(b.id)).map((item) => [
     item.id, crewIssues(item, planned.get(item.id), workers, tomorrow, assignments),
   ]));
 
