@@ -2,6 +2,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { start } from "../main.mjs";
 import { createStore } from "../../store/store.mjs";
+import { buildSeed } from "../../store/seed.mjs";
+import { runAudit } from "./manana.mjs";
 
 let server;
 let base;
@@ -106,4 +108,72 @@ test("descartar needs a note and closes the card", async () => {
   assert.equal(json.finding.state, "descartada");
   assert.equal(json.finding.decision.note, "Jorge ya mandó la foto por el grupo");
   assert.equal((await post(`/api/findings/${card.id}/action`)).status, 409);
+});
+
+test("GET /api/findings returns the same cards the audit stored", async () => {
+  await post("/api/audit");
+  const res = await fetch(`${base}/api/findings`);
+  assert.equal(res.status, 200);
+  const { findings } = await res.json();
+  assert.deepEqual(findings.map((f) => f.id).sort(), (await state()).findings.map((f) => f.id).sort());
+  assert.ok(findings.length > 0);
+});
+
+test("running the audit again keeps a sent WhatsApp as sent", async () => {
+  await reset();
+  await post("/api/audit");
+  const card = (await state()).findings.find((c) => c.item_id === "P07");
+  await post(`/api/findings/${card.id}/action`);
+  await post("/api/audit");
+  const again = (await state()).findings.find((c) => c.id === card.id);
+  assert.equal(again.state, "whatsapp_enviado");
+  assert.equal(again.history.length, 1);
+  assert.equal((await post(`/api/findings/${card.id}/action`)).status, 409);
+});
+
+test("the server cards say who wrote each message and at what Chile time", async () => {
+  await reset();
+  await post("/api/audit");
+  const card = (await state()).findings.find((c) => c.item_id === "P07");
+  assert.equal(card.face_evidence.ref, "M11");
+  assert.equal(card.face_evidence.author_id, "A05");
+  assert.match(card.face_evidence.text, /^Jorge Muñoz, 16:45: "/);
+});
+
+test("the audit reads today's group photos from the cache and puts Luis's 08:40 photo on the escalera card", async () => {
+  await reset();
+  await post("/api/audit");
+  const s = await state();
+  assert.ok(s.site_updates.some((u) => u.message_id === "M05" && u.front_id === "F03" && u.item_id === "P02"));
+  const escalera = s.findings.find((c) => c.item_id === "P02");
+  const photo = escalera.evidence.find((e) => e.kind === "foto" && e.ref === "M05");
+  assert.equal(photo?.photo, "foto-03.jpg");
+  assert.equal(photo.author_id, "A03");
+  assert.deepEqual(s.findings.filter((c) => c.status === "en_riesgo").map((c) => c.item_id).sort(), ["P02", "P04", "P07"]);
+  assert.deepEqual(s.findings.filter((c) => c.status === "depende").map((c) => c.item_id).sort(), ["P03", "P05"]);
+});
+
+test("the audit stores the counts for the header and what it crossed", async () => {
+  await reset();
+  await post("/api/audit");
+  const { audit } = (await state()).meta;
+  assert.deepEqual(audit.counts, { en_riesgo: 3, confirmar: 0, depende: 2, listo: 0 });
+  assert.deepEqual(audit.read, { items: 5, constraints: 11, workers: 11, messages: 13 });
+});
+
+test("a send made while the audit reads photos survives the audit", async () => {
+  const unit = createStore({ persist: false });
+  unit.replace(buildSeed());
+  await runAudit(unit);
+  const card = unit.snapshot().findings.find((c) => c.status === "en_riesgo");
+  const pending = runAudit(unit);
+  const message = unit.insert("messages", {
+    chat_id: card.action.to_id, from_id: unit.meta().owner_id, text: card.action.text,
+    photo: null, audio: null, buttons: [], reply_to: null, at: unit.now(), status: "delivered", finding_id: card.id,
+  });
+  unit.update("findings", card.id, { state: "whatsapp_enviado" });
+  await pending;
+  const after = unit.snapshot();
+  assert.ok(after.messages.some((m) => m.id === message.id));
+  assert.equal(after.findings.find((c) => c.id === card.id).state, "whatsapp_enviado");
 });

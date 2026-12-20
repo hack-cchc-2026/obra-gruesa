@@ -8,14 +8,13 @@
 </head>
 <body>
   <div class="phone">
-    <div class="sim">Simulación para la demo: nada sale a un WhatsApp real</div>
+    <div class="sim">Chat simulado · Sin envíos reales</div>
     <header class="top">
       <a class="back" href="/manana" aria-label="Volver a mañana"></a>
       <span class="ava" id="ava"></span>
       <span class="who"><b id="name">Chat</b><span id="role"></span></span>
     </header>
-    <main class="chat" id="chat" aria-live="polite"></main>
-    <footer class="input"><span>Mensaje</span></footer>
+    <main tabindex="0" aria-label="Mensajes" class="chat" id="chat" aria-live="polite"></main>
   </div>
   <script src="/shared/live.js"></script>
   <script src="/shared/iconos.js"></script>

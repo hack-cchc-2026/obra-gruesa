@@ -1,6 +1,6 @@
 # Lectura: resultados de V1, V3, V7 y la escena
 
-Generado por `node lectura/eval.mjs all`. Modelo: Claude Sonnet 5.5. Datos de la obra Clorinda (fotos y frentes reales; personas, programa y mensajes simulados).
+Evaluación histórica anterior al retiro de la foto de M13. Se omitieron sus dos filas por privacidad. Los totales corresponden a la corrida original, con Claude Sonnet 5.5.
 
 ## Resumen
 
@@ -18,7 +18,6 @@ Generado por `node lectura/eval.mjs all`. Modelo: Claude Sonnet 5.5. Datos de la
 | foto-02.jpg | baja | A08 | F02 → F02 ✓ | P02 → P02 ✓ | 0.88 |  | Acopio en el patio de tablones de madera nueva, que serían para el revestimiento de la escalera, partida que parte mañana. |
 | foto-03.jpg | baja | A03 | F03 → F03 ✓ | P02 → P02 ✓ | 0.90 |  | En la escalera ya hay revestimiento en los peldaños y las herramientas de carpintería (taladro, adhesivo) quedaron sobre ellos. Parece que la partida de revestimiento con madera nueva partió antes de lo programado. |
 | foto-04.jpg | media | A09 | F04 → F04 ✓ | P11 → P11 ✓ | 0.90 |  | Pasarela con el piso de vidrio descubierto, casi sin protección, lista para la limpieza final. |
-| foto-05.jpg | media | A02 | F06 → F06 ✓ | ninguna → ninguna ✓ | 0.30 | ¿Esta foto es del dormitorio 1? ¿Se hizo algo ahí hoy, o es de otra pieza? | Dormitorio terminado y amoblado, sin trabajo de ninguna partida a la vista. |
 | foto-06.jpg | media | A09 | F07 → F07 ✓ | P05 → P05 ✓ | 0.55 | ¿Esta foto es del dormitorio 2? ¿Se hizo algo de aseo ahí hoy o solo lo estabas revisando? | Vista del dormitorio con ventanal, despejado y con el piso limpio, aparentemente listo para el aseo final; no se ve trabajo en curso. |
 | foto-07.jpg | alta | A02 | F05 → F07 ✗ | ninguna → ninguna ✓ | 0.40 | ¿Esta foto es del dormitorio 2, el de la pieza con ventanal? ¿Se hizo algo ahí hoy, o es solo una vista general? | Vista de una pieza vacía con ventanal desde la puerta; no se ve trabajo de ninguna partida. |
 | foto-08.jpg | alta | A02 | F08 → F08 ✓ | ninguna → ninguna ✓ | 0.62 |  | Vista del balcón hacia la piscina, sin trabajo de ninguna partida a la vista. |
@@ -86,6 +85,5 @@ Generado por `node lectura/eval.mjs all`. Modelo: Claude Sonnet 5.5. Datos de la
 | M11 | "Oficina 7: no alcanzamos a terminar la canalización, faltaron cajas de derivación. Mañana temprano las compro" | F09 → F09 ✓ | P06 → P06 ✓ | problema → problema ✓ | 0.95 |  | No alcanzaron a terminar la canalización de la oficina 7 porque faltaron cajas de derivación; mañana temprano las compra. |
 | M16 | audio: "Tuvimos que lijar de nuevo las puertas del hall, el dueño pidió otro color después de la primera mano. Los dos toda la tarde, desde la una y media." | F05 → F05 ✓ | P03 → P03 ✓ | adicional → adicional ✓ | 0.90 |  | Lijaron de nuevo las puertas del hall porque el dueño pidió otro color después de la primera mano; dos personas toda la tarde desde las 13:30 · extra {"people":2,"hours":4.5,"hh":9} |
 | M12 | "Puertas del hall con primera mano, mañana segunda" | F05 → F05 ✓ | P03 → P03 ✓ | avance → avance ✓ | 0.90 |  | Puertas del hall con primera mano de pintura; mañana les dan la segunda mano |
-| M13 | foto-05.jpg | F06 → F06 ✓ | - → - ✓ | contexto → contexto ✓ | 0.30 | ¿Esta foto es del dormitorio 1? ¿Se hizo algo ahí hoy, o es de otra pieza? | Dormitorio terminado y amoblado, sin trabajo de ninguna partida a la vista. |
 | M14 | foto-08.jpg | F08 → F08 ✓ | - → - ✓ | contexto → contexto ✓ | 0.62 |  | Vista del balcón hacia la piscina, sin trabajo de ninguna partida a la vista. |
 | M15 | foto-07.jpg | F05 → F07 ✗ | - → - ✓ | contexto → contexto ✓ | 0.40 | ¿Esta foto es del dormitorio 2, el de la pieza con ventanal? ¿Se hizo algo ahí hoy, o es solo una vista general? | Vista de una pieza vacía con ventanal desde la puerta; no se ve trabajo de ninguna partida. |

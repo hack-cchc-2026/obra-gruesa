@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,7 +8,7 @@ export const DATA_FILE = join(HERE, "..", ".data", "state.json");
 
 export const TABLES = [
   "fronts", "actors", "workers", "constraints", "program_items", "program_reference",
-  "site_updates", "messages", "findings", "calls",
+  "site_updates", "messages", "findings", "calls", "adicionales", "llamadas", "avisos",
 ];
 
 let counter = 0;
@@ -23,13 +23,22 @@ export function createStore({ file = DATA_FILE, persist = true } = {}) {
   let state = emptyState();
 
   if (persist && existsSync(file)) {
-    state = { ...emptyState(), ...JSON.parse(readFileSync(file, "utf8")) };
+    try {
+      state = { ...emptyState(), ...JSON.parse(readFileSync(file, "utf8")) };
+    } catch {
+      // A save interrupted mid-write (older builds) leaves unreadable JSON; set it aside and
+      // start empty so the seed can rebuild the scene instead of crashing every startup.
+      console.warn(`Escena guardada ilegible (${file}); se aparta y se parte de la semilla`);
+      try { renameSync(file, `${file}.corrupt`); } catch { /* the next save overwrites it */ }
+    }
   }
 
   function save() {
     if (!persist) return;
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(state, null, 1));
+    const tmp = `${file}.tmp-${process.pid}`;
+    writeFileSync(tmp, JSON.stringify(state, null, 1));
+    renameSync(tmp, file);
   }
 
   function emit(event) {

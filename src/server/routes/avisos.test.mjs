@@ -138,8 +138,8 @@ test("POST /api/avisos/:id/acuse records partial then full acuse, emits aviso.ac
 test("deadline expiration without full acuse falls back to simulado:true when llamada/servicio.mjs is missing", async () => {
   await reset();
   const clock = createFakeClock("2026-12-21T21:15:00.000Z");
-  // Uses default dynamic import("../llamada/servicio.mjs"), which does not exist in this repo.
-  configureAvisosService(store, { clock });
+  // Sin servicio de llamada inyectado: debe caer al fallback simulado.
+  configureAvisosService(store, { clock, importLlamada: async () => null });
 
   const created = await post("/api/avisos", {
     to_actor_ids: ["A05", "A07"],
@@ -251,7 +251,7 @@ test("POST /api/avisos/:id/vigilar calls llamar (or sets simulado:true) at 13:00
 test("POST /api/avisos/:id/vigilar sets simulado:true at 13:00 when servicio.mjs is missing and R07 is pendiente", async () => {
   await reset();
   const clock = createFakeClock("2026-12-22T12:00:00.000Z");
-  configureAvisosService(store, { clock });
+  configureAvisosService(store, { clock, importLlamada: async () => null });
 
   const created = await post("/api/avisos", {
     to_actor_ids: ["A07"],
@@ -449,7 +449,7 @@ test("late acuse arriving after deadline escalates before recording acuse", asyn
     nowIso: () => new Date(currentMs).toISOString(),
     schedule: () => () => {},
   };
-  configureAvisosService(store, { clock: manualClock });
+  configureAvisosService(store, { clock: manualClock, importLlamada: async () => ({ llamar: async () => ({ llamada_id: "llamada-test", simulado: true }) }) });
 
   const created = await post("/api/avisos", {
     to_actor_ids: ["A05"],
@@ -473,7 +473,7 @@ test("watch escalation distinguishes restriccion_no_liberada from aviso_sin_acus
   await reset();
   // 12:45 Chile = 15:45 UTC; plazo 30 min -> deadline 13:15 Chile (16:15 UTC).
   const clock = createFakeClock("2026-12-22T15:45:00.000Z");
-  configureAvisosService(store, { clock });
+  configureAvisosService(store, { clock, importLlamada: async () => ({ llamar: async () => ({ llamada_id: "llamada-test", simulado: true }) }) });
 
   const created = await post("/api/avisos", {
     to_actor_ids: ["A05"],

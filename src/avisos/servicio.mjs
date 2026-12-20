@@ -115,7 +115,7 @@ export function createAvisosService({
     }
     const res = await mod.llamar(payload);
     const llamadaId = res?.id ?? res?.llamada_id ?? null;
-    return { llamada_id: llamadaId, simulado: false };
+    return { llamada_id: llamadaId, simulado: res?.simulado === true };
   }
 
   function listAvisos() {

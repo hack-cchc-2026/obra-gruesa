@@ -4,12 +4,12 @@
   const app = document.getElementById("app");
   const live = await Live.connect();
 
-  const SEV = {
-    1: { cls: "s1", label: "Urgente" },
-    2: { cls: "s2", label: "Importante" },
-    3: { cls: "s3", label: "Revisar" },
+  const STATUS = { en_riesgo: "En riesgo", confirmar: "Por confirmar" };
+  const tone = (card) => {
+    if (card.state === "resuelta") return "ready";
+    if (card.state !== "pendiente") return "off";
+    return card.severity === 1 && card.status === "en_riesgo" ? "urgent" : "risk";
   };
-  const STATUS = { en_riesgo: "Compromiso en riesgo", confirmar: "Por confirmar", depende: "Depende de otra" };
   const REASON = {
     restriccion_pendiente: { label: "Restricción pendiente", icon: "flag" },
     frente_no_listo: { label: "Frente no listo", icon: "alert" },
@@ -36,18 +36,14 @@
   const commitmentOf = (s, card) => byId(s.commitments, card.commitment_id);
   const first = (name) => String(name || "").split(" ")[0];
   const short = (name) => String(name || "").replace(/\s*\(.*\)\s*/, "").trim();
-  const initials = (name) => String(name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("");
-  const roleOf = (a) => (a ? [a.role_label, a.specialty && a.role === "capataz" ? a.specialty.toLowerCase() : null].filter(Boolean).join(" de ") : "");
-  const question = (text) => {
-    const q = (String(text || "").match(/¿[^?]*\?/) || [""])[0];
-    return q && q[0] + q[1].toUpperCase() + q.slice(2);
-  };
-
   function dependentsOf(s, card) {
     const below = cardsOf(s).filter((c) => c.blocked_by === card.id).map((c) => ({ card: c, badge: "depende" }));
+    // Access references point both ways. Follow only the fronts this one blocks.
+    const blockedFronts = byId(s.fronts, card.front_id)?.blocks_access_to;
+    if (!blockedFronts?.length) return below;
     const refs = new Set(card.reasons.filter((r) => r.type === "acceso_bloqueado").flatMap((r) => r.refs || []));
     const deck = deckOf(s);
-    const alsoAtRisk = deck.filter((c) => c.id !== card.id && refs.has(c.item_id))
+    const alsoAtRisk = deck.filter((c) => blockedFronts.includes(c.front_id) && refs.has(c.item_id))
       .map((c) => ({ card: c, badge: `carta ${deck.indexOf(c) + 1}`, goto: deck.indexOf(c) }));
     return [...below, ...alsoAtRisk];
   }
@@ -109,28 +105,31 @@
       const msg = byId(s.messages, ev.ref);
       const author = actorOf(s, msg?.from_id);
       const quote = (ev.text.match(/"(.+)"/) || [])[1] || msg?.text || ev.text;
-      return `<div class="ev-msg">
-        <span class="ev-ava">${esc(initials(author?.name))}</span>
-        <div class="ev-bubble">
-          <div class="ev-who"><b>${esc(author?.name || "Mensaje de terreno")}</b>${msg ? `<span>hoy ${esc(hour(msg.at))}</span>` : ""}</div>
-          <p>“${esc(quote)}”</p>
-          ${msg?.photo ? `<img src="/media/fotos/${encodeURIComponent(msg.photo)}" alt="">` : ""}
-          <span class="ev-src">${I("chat", 14)} Grupo de WhatsApp de la obra</span>
-        </div>
+      return `<div class="ev-panel">
+        <div class="ev-src">${I("chat", 18)} WhatsApp · ${esc(author?.name || "Terreno")}${msg ? ` · ${esc(hour(msg.at))}` : ""}</div>
+        <blockquote>“${esc(quote)}”</blockquote>
+        ${msg?.photo ? `<img src="/media/fotos/${encodeURIComponent(msg.photo)}" alt="Foto adjunta al mensaje">` : ""}
       </div>`;
     }
     if (ev.kind === "tarja") {
       const crew = crewOf(s, card);
       if (crew.length) {
-        const here = crew.filter((w) => w.code === "P").length;
-        return `<div class="ev-tarja">
-          <div class="ev-tarja-n"><b>${here} de ${crew.length}</b><span>llega mañana</span></div>
-          <ul>${crew.map((w) => `<li class="${w.code === "P" ? "ok" : "no"}">
-            <span class="ev-ava sm">${esc(initials(w.name))}</span>
-            <b>${esc(w.name)}</b><em>${esc(TARJA[w.code] || w.code)}</em></li>`).join("")}</ul>
-          <span class="ev-src">${I("table", 14)} Tarja de mañana</span>
+        return `<div class="ev-panel">
+          <div class="ev-src">${I("table", 18)} Tarja de mañana</div>
+          <ul class="ev-crew">${crew.map((w) => {
+            const present = w.code === "P";
+            const known = Object.hasOwn(TARJA, w.code);
+            return `<li>${esc(w.name)}<b class="${present ? "ok" : "no"}">
+              ${known ? I(present ? "check" : "x", 18) : ""}${esc(known ? TARJA[w.code] : w.code)}</b></li>`;
+          }).join("")}</ul>
         </div>`;
       }
+    }
+    if (ev.kind === "programa") {
+      return `<div class="ev-panel">
+        <div class="ev-src">${I("calendar", 18)} Programa de obra</div>
+        <p>${esc(ev.text)}</p>
+      </div>`;
     }
     if (ev.kind === "restriccion") {
       const c = byId(s.constraints, ev.ref);
@@ -143,7 +142,7 @@
       }
     }
     const { head, rest } = dotParts(ev.text);
-    return `<div class="ev-block ${ev.kind === "programa" ? "amber" : "red"}">
+    return `<div class="ev-block red">
       <span class="ev-icon">${I(KIND[ev.kind] || "doc", 26)}</span>
       <div><b>${esc(head)}</b>${rest ? `<span>${esc(rest)}</span>` : ""}</div>
     </div>`;
@@ -154,8 +153,8 @@
     if (!a) return "";
     const to = actorOf(s, a.to_id);
     if (card.state === "whatsapp_enviado") {
-      return `<div class="done ok">${I("checks", 22)}<span><b>WhatsApp enviado a ${esc(first(to?.name))}</b>
-        <em>Queda en su chat. Nada más sale sin tu toque.</em></span>
+      return `<div class="done off">${I("checks", 22)}<span><b>WhatsApp enviado a ${esc(first(to?.name))}</b>
+        <em>Mensaje simulado</em></span>
         <a class="done-link" href="/wsp/${encodeURIComponent(a.to_id)}" target="_blank" rel="noopener">Ver el chat</a></div>`;
     }
     if (card.state === "descartada" || card.state === "resuelta") {
@@ -163,12 +162,13 @@
       return `<div class="done ${card.state === "resuelta" ? "ok" : "off"}">${I(card.state === "resuelta" ? "check" : "x", 22)}
         <span><b>${CLOSED[card.state]}</b>${note ? `<em>${esc(note)}</em>` : ""}</span></div>`;
     }
-    const q = question(a.text);
-    return `<button class="go" data-act="send" ${ui.busy === card.id ? "disabled" : ""}>
-      <span class="go-ico">${I("chat", 24)}</span>
-      <span class="go-t"><b>${esc(a.label)}</b>${q ? `<em>${esc(q)}</em>` : ""}</span>
-      <span class="go-send">${I("send", 20)}</span>
-    </button>`;
+    return `<div class="proposal">
+      <div class="ev-src">${I("send", 17)} Mensaje propuesto</div>
+      <p>${esc(a.text)}</p>
+      <button class="go" data-act="send" ${ui.busy === card.id ? "disabled" : ""}>
+        ${I("chat", 20)}<b>Enviar ${esc(a.label)}</b>
+      </button>
+    </div>`;
   }
 
   function chain(s, card) {
@@ -177,19 +177,19 @@
     const item = itemOf(s, card.item_id);
     const front = byId(s.fronts, card.front_id);
     return `<section class="sec">
-      <h3>Si no parte, se frenan</h3>
+      <h3>Trabajos relacionados</h3>
       <div class="chain">
-        <div class="node ${SEV[card.severity]?.cls || "s3"}">
+        <div class="node ${tone(card)}">
           ${I("alert", 20)}
           <div><b>${esc(short(item?.name) || card.title)}</b><span>${esc(when(s, card))}</span></div>
         </div>
-        <div class="link"><span>${esc(front ? `${front.name.toLowerCase()}, única subida` : "bloquea el paso")}</span>${I("arrowRight", 20, "h")}${I("arrowDown", 20, "v")}</div>
+        <div class="link"><span>${esc(front ? `${front.name}` : "bloquea el paso")}</span>${I("arrowRight", 20, "h")}${I("arrowDown", 20, "v")}</div>
         <ul class="deps">${deps.map(({ card: d, badge, goto }) => {
           const di = itemOf(s, d.item_id);
           const df = byId(s.fronts, d.front_id);
-          return `<li ${goto != null ? `data-goto="${goto}" class="link-card"` : ""}>
-            <div><b>${esc(short(di?.name) || d.title)}</b><span>${esc([when(s, d), df?.name].filter(Boolean).join(" · "))}</span></div>
-            <em class="${badge === "depende" ? "" : "risk"}">${esc(badge)}</em></li>`;
+          return `<li>${goto != null ? `<button data-goto="${goto}">` : ""}
+            <span><b>${esc(short(di?.name) || d.title)}</b><span>${esc([when(s, d), df?.name].filter(Boolean).join(" · "))}</span></span>
+            <em class="${badge === "depende" ? "" : "risk"}">${esc(badge)}</em>${goto != null ? "</button>" : ""}</li>`;
         }).join("")}</ul>
       </div>
     </section>`;
@@ -226,14 +226,6 @@
     return `<section class="sec"><h3>Opciones</h3><div class="opts">${opts}${other}</div></section>`;
   }
 
-  function message(s, card) {
-    if (!card.action || card.state !== "pendiente") return "";
-    const to = actorOf(s, card.action.to_id);
-    return `<section class="sec"><h3>El mensaje que se envía</h3>
-      <div class="wa"><div class="wa-to">${I("chat", 14)} A ${esc(to?.name)}${roleOf(to) ? `, ${esc(roleOf(to).toLowerCase())}` : ""}</div>
-      <p class="wa-b">${esc(card.action.text)}</p></div></section>`;
-  }
-
   function evidence(s, card) {
     if (!card.evidence.length) return "";
     return `<section class="sec"><h3>Evidencia</h3><ul class="evl">${card.evidence.map((e) => `<li>
@@ -262,32 +254,31 @@
   }
 
   function more(s, card) {
-    if (!ui.open) return `<button class="more" data-act="open" aria-expanded="false">Ver más ${I("arrowDown", 16)}</button>`;
+    if (!ui.open) return `<button class="more" data-act="open" aria-expanded="false">Ver causas y opciones ${I("arrowDown", 16)}</button>`;
     return `<div class="vm">
-      ${message(s, card)}${reasons(s, card)}${chain(s, card)}${options(s, card)}${evidence(s, card)}${historyList(card)}
+      <button class="more" data-act="close" aria-expanded="true">Ocultar detalle</button>
+      ${reasons(s, card)}${chain(s, card)}${evidence(s, card)}${options(s, card)}${historyList(card)}
       ${closeBox(card)}
       <div class="vm-foot">
         ${card.state === "pendiente" && !ui.mode ? `<button class="btn" data-act="mode" data-mode="descartar">${I("x", 16)}<b>Descartar</b></button>
         <button class="btn" data-act="mode" data-mode="resuelta">${I("check", 16)}<b>Ya está resuelta</b></button>` : ""}
-        <button class="more" data-act="close" aria-expanded="true">Ver menos</button>
+
       </div>
     </div>`;
   }
 
   function cardHtml(s, card, n, total) {
-    const sev = SEV[card.severity] || SEV[3];
     const item = itemOf(s, card.item_id);
     const stamp = ui.stamp === card.id ? `<div class="stamp">${I("chat", 18)} WhatsApp enviado</div>` : "";
     const closed = card.state !== "pendiente";
-    return `<article class="card ${sev.cls} ${ui.open ? "open" : ""} ${closed ? "closed" : ""} ${ui.animate ? (ui.dir < 0 ? "in-l" : "in-r") : ""}" data-id="${esc(card.id)}">
+    return `<article class="card ${tone(card)} ${ui.open ? "open" : ""} ${closed ? "closed" : ""} ${ui.animate ? (ui.dir < 0 ? "in-l" : "in-r") : ""}" data-id="${esc(card.id)}">
       ${stamp}
       <div class="card-top">
-        <span class="pill">${esc(STATUS[card.status] || card.status)}</span>
-        <span class="sev">${esc(sev.label)}</span>
+        <span class="pill">${esc(closed ? CLOSED[card.state] : tone(card) === "urgent" ? "Riesgo urgente" : STATUS[card.status])}</span>
         <span class="count">${n + 1} de ${total}</span>
       </div>
       <h2 class="title">${esc(card.title)}</h2>
-      <p class="when">${esc([short(item?.name), when(s, card)].filter(Boolean).join(" · "))}</p>
+      <p class="when">${esc([short(item?.name), commitmentOf(s, card)?.start_time || actorOf(s, item?.foreman_id)?.name].filter(Boolean).join(" · "))}</p>
       ${faceEvidence(s, card)}
       ${actionButton(s, card)}
       ${more(s, card)}
@@ -295,43 +286,48 @@
   }
 
   function summaryHtml(s, deck) {
-    const sent = deck.filter((c) => c.state === "whatsapp_enviado").length;
     const open = deck.filter((c) => c.state === "pendiente").length;
     return `<article class="card summary ${ui.animate ? "in-r" : ""}">
       <h2 class="title">${open ? `Te ${open === 1 ? "queda 1 compromiso" : `quedan ${open} compromisos`} por revisar` : "Revisaste los compromisos de mañana"}</h2>
-      <p class="when">${sent} ${sent === 1 ? "WhatsApp enviado" : "WhatsApp enviados"}. Las respuestas llegan a esta pantalla.</p>
-      <ul class="sum">${deck.map((c, n) => `<li data-goto="${n}" class="${c.state === "pendiente" ? "" : c.state === "descartada" ? "off" : "ok"}">
+      <p class="when">Elige un compromiso para volver a verlo.</p>
+      <ul class="sum">${deck.map((c, n) => `<li class="${tone(c)}"><button data-goto="${n}">
         <span class="step-n">${c.state === "pendiente" ? n + 1 : I(c.state === "descartada" ? "x" : "check", 14)}</span>
-        <b>${esc(c.title)}</b><em>${esc(c.state === "pendiente" ? "por revisar" : CLOSED[c.state].toLowerCase())}</em></li>`).join("")}</ul>
-      <button class="btn" data-act="audit">${I("clock", 16)}<b>Revisar mañana de nuevo</b></button>
+        <b>${esc(c.title)}</b><em>${esc(c.state === "pendiente" ? "por revisar" : CLOSED[c.state].toLowerCase())}</em></button></li>`).join("")}</ul>
+      <button class="btn" data-act="audit">${I("clock", 16)}<b>Volver a revisar el programa</b></button>
     </article>`;
   }
 
+  function readLine(read) {
+    if (!read) return "";
+    const { items, constraints, workers, messages } = read;
+    if (![items, constraints, workers, messages].every(Number.isSafeInteger)) return "";
+    const amount = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    return `<p class="read">Revisó ${amount(items, "partida")} de mañana contra ${constraints} ${constraints === 1 ? "restricción" : "restricciones"}, la tarja de ${amount(workers, "persona")} y ${amount(messages, "mensaje")} de hoy.</p>`;
+  }
+
   function header(s) {
-    const all = cardsOf(s);
-    const count = (st) => all.filter((c) => c.status === st).length;
     const ran = s.meta.audit?.ran_at;
+    const cards = cardsOf(s);
+    const count = (status) => cards.filter((card) => card.status === status).length;
     return `<div class="head">
-      <div class="head-t">
-        <h1>${esc(headDate(s))}</h1>
-        <p>Programa, restricciones y tarja${ran ? `, revisados a las ${esc(hour(ran))}` : ""}</p>
-        ${s.meta.audit?.simulado ? `<span class="tag warn">Cartas de ejemplo hechas a mano</span>` : ""}
-      </div>
-      <div class="stats">
-        <span class="stat red"><b>${count("en_riesgo")}</b> en riesgo</span>
-        <span class="stat amber ${count("confirmar") ? "" : "zero"}"><b>${count("confirmar")}</b> por confirmar</span>
-        <span class="stat gray"><b>${count("depende")}</b> dependen</span>
-      </div>
+      <h1>${esc(headDate(s))}</h1>
+      ${ran ? `<p>Revisión de las ${esc(hour(ran))}</p>` : ""}
+      ${ran ? `<div class="stats">
+        <span><b>${count("en_riesgo")}</b> en riesgo</span>
+        <span><b>${count("confirmar")}</b> por confirmar</span>
+        <span><b>${count("depende")}</b> dependen</span>
+      </div>` : ""}
+      ${ran ? readLine(s.meta.audit.read) : ""}
     </div>`;
   }
 
   function steps(s, deck) {
     return `<ol class="steps" aria-label="Compromisos de mañana">${deck.map((c, n) => {
-      const st = c.state === "pendiente" ? "" : c.state === "descartada" ? "off" : "ok";
+      const st = c.state !== "pendiente";
       const item = itemOf(s, c.item_id);
-      return `<li class="${SEV[c.severity]?.cls || "s3"} ${st} ${n === ui.i ? "now" : ""}">
-        <button data-goto="${n}" aria-label="Carta ${n + 1}: ${esc(short(item?.name) || c.title)}">
-          <span class="step-n">${st ? I(st === "off" ? "x" : "check", 14) : n + 1}</span>
+      return `<li class="${tone(c)} ${n === ui.i ? "now" : ""}">
+        <button data-goto="${n}" ${n === ui.i ? 'aria-current="step"' : ""} aria-label="Carta ${n + 1}: ${esc(short(item?.name) || c.title)}">
+          <span class="step-n">${st ? I(c.state === "descartada" ? "x" : "check", 14) : n + 1}</span>
           <span class="step-t">${esc(short(item?.name) || c.title)}</span>
         </button></li>`;
     }).join("")}</ol>`;
@@ -355,13 +351,16 @@
     const body = ui.i < deck.length ? cardHtml(s, deck[ui.i], ui.i, deck.length) : summaryHtml(s, deck);
     app.innerHTML = `<section class="panel">
       ${header(s)}
-      ${steps(s, deck)}
+      <nav aria-label="Revisión">
+        ${steps(s, deck)}
+        <button class="btn" data-goto="${deck.length}" ${ui.i === deck.length ? 'aria-current="page"' : ""}>Resumen</button>
+      </nav>
       <div class="stage ${ui.open ? "wide" : ""}">
         <button class="nav prev" data-act="prev" aria-label="Carta anterior" ${ui.i === 0 ? "disabled" : ""}>${I("arrowLeft", 22)}</button>
         <div class="slot">${body}</div>
         <button class="nav next" data-act="next" aria-label="Carta siguiente" ${ui.i >= deck.length ? "disabled" : ""}>${I("arrowRight", 22)}</button>
       </div>
-      <p class="hint">Usa ← → o desliza la carta para pasar a la siguiente</p>
+      <p class="hint">Usa las flechas o desliza para cambiar de carta</p>
     </section>`;
     ui.animate = false;
     restoreFocus(focus);
@@ -370,9 +369,7 @@
   function renderBar(s) {
     document.getElementById("logo").innerHTML = I("tower", 18);
     document.getElementById("obra").textContent = s.meta.obra?.name || "Obra sin nombre";
-    document.getElementById("obra-sub").textContent = "Revisa mañana antes de comprometer";
-    const now = s.meta.now ? `Escena simulada · ${new Intl.DateTimeFormat("es-CL", { timeZone: TZ, weekday: "short", day: "numeric" }).format(new Date(s.meta.now))}, ${hour(s.meta.now)}` : "";
-    document.getElementById("tags").innerHTML = now ? `<span class="tag">${esc(now)}</span>` : "";
+    document.getElementById("tags").textContent = s.meta.audit?.simulado ? "Simulación · Cartas manuales" : "Simulación";
   }
 
   function rememberFocus() {
@@ -398,6 +395,8 @@
     ui.animate = true;
     history.replaceState(null, "", `#${ui.i + 1}`);
     render();
+    app.querySelector("[aria-current]")?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
   function nextPending(from) {
@@ -469,8 +468,15 @@
     switch (target.dataset.act) {
       case "prev": return go(ui.i - 1);
       case "next": return go(ui.i + 1);
-      case "open": ui.open = true; return render();
-      case "close": ui.open = false; ui.mode = null; return render();
+      case "open":
+      case "close":
+        ui.open = target.dataset.act === "open";
+        ui.mode = null;
+        render();
+        app.querySelector(".more").focus();
+        if (ui.open) app.querySelector(".more").scrollIntoView({ block: "start" });
+        else window.scrollTo(0, 0);
+        return;
       case "send": return send(card);
       case "other": {
         const text = (ui.drafts[card.id] || "").trim();
@@ -509,8 +515,8 @@
     if (!drag) return;
     const { dx, active, el } = drag;
     drag = null;
-    if (active && Math.abs(dx) > 90) return go(ui.i + (dx < 0 ? 1 : -1));
     el.style.transform = "";
+    if (active && Math.abs(dx) > 90) go(ui.i + (dx < 0 ? 1 : -1));
   });
 
   live.onChange((state, ev) => {
