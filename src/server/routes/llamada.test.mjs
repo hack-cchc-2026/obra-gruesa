@@ -125,9 +125,9 @@ test("the attendance call reads only the crew's pending marks and records receip
   assert.equal(call.to_id, "A06");
   for (const worker of crew.trabajadores) assert.ok(call.opening.includes(worker.nombre));
   assert.doesNotMatch(call.opening, /Matías Herrera/);
-  assert.match(call.opening, /el marcaje de hoy: recuerda que Diego Morales y Elena Ríos no han marcado hoy\./);
-  assert.equal(call.hechos.chip, "Tarja simulada");
-  assert.doesNotMatch(call.variables.hechos, /tarja simulada/i);
+  assert.match(call.opening, /revisé la tarja y vi que Diego Morales y Elena Ríos no han marcado hoy\./);
+  assert.equal(call.hechos.chip, "Tarja");
+  assert.doesNotMatch(JSON.stringify({ hechos: call.hechos, apertura: call.opening, variables: call.variables }), /simulad/i);
   await answer(id);
   assert.equal((await post(`/api/llamadas/${id}/herramientas/confirmar_recordatorio`)).status, 200);
   const finished = await state();
@@ -137,13 +137,14 @@ test("the attendance call reads only the crew's pending marks and records receip
   assert.equal((await post("/api/llamadas", attendance("A03"))).status, 409);
 });
 
-test("Juanito's simulated call opens with a reminder and keeps the simulation label in the UI", async () => {
+test("Juanito's call opens with the pending marks and no simulation label", async () => {
   const response = await post("/api/llamadas", attendance("A11"));
   assert.equal(response.status, 200);
   assert.equal(response.json.simulado, true);
   const call = (await state()).llamadas.find(c => c.id === response.json.llamada_id);
-  assert.match(call.opening, /el marcaje de hoy: recuerda que Ana Leiva y José Soto no han marcado hoy\./);
-  assert.equal(call.hechos.chip, "Tarja simulada");
+  assert.match(call.opening, /revisé la tarja y vi que Ana Leiva y José Soto no han marcado hoy\./);
+  assert.equal(call.hechos.chip, "Tarja");
+  assert.doesNotMatch(JSON.stringify({ hechos: call.hechos, apertura: call.opening, variables: call.variables }), /simulad/i);
 });
 
 test("the attendance QR follows the default transport when both real transports are available", async () => {
@@ -185,9 +186,9 @@ test("a worker number routes only their reminder to the authorized phone; otherw
   assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_T12);
   let call = (await state()).llamadas.at(-1);
   assert.equal(call.to_id, "T12");
-  assert.match(call.opening, /el marcaje de hoy: recuerda que falta tu marcaje de hoy\./);
+  assert.match(call.opening, /revisé la tarja y vi que falta tu marcaje de hoy\./);
   assert.equal(call.variables.apertura, call.opening);
-  assert.doesNotMatch(call.variables.hechos, /tarja simulada/i);
+  assert.doesNotMatch(JSON.stringify({ hechos: call.hechos, apertura: call.opening, variables: call.variables }), /simulad/i);
   assert.ok(!call.opening.includes((await state()).workers.find(w => w.id === "T13").name));
   response = await post("/api/llamadas", attendance("A06", "T13"));
   assert.equal(response.status, 200);
@@ -198,7 +199,7 @@ test("a worker number routes only their reminder to the authorized phone; otherw
   assert.ok(call.opening.includes((await state()).workers.find(w => w.id === "T13").name));
 });
 
-test("without the key the token route answers simulado and the call is labeled simulada", async () => {
+test("without the key the token route reports the browser fallback", async () => {
   const { json } = await post("/api/llamadas/ejemplos/incidencia");
   assert.equal(json.simulado, true);
   await answer(json.llamada_id);

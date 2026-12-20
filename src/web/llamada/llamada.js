@@ -1,7 +1,7 @@
 // The jurado's phone: waits for the torre de control to call, rings, and runs the call. What
 // the torre says and the actions it may take come in the llamada row (src/llamada/servicio.mjs).
 // Real voice: ElevenLabs over WebRTC with a token minted by the server. Without it: the same
-// screens with the browser's voice and two buttons, labeled "Llamada simulada".
+// screens with the browser's voice and buttons to respond.
 (async function () {
   const SDK_URL = "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.0/+esm";
   const app = document.getElementById("app");
@@ -224,8 +224,6 @@
 
   // --- screens -------------------------------------------------------------------------------
   const obra = () => live.state.meta?.obra?.name || "Obra sin nombre";
-  const simTag = (call) => (call?.simulado
-    ? '<div class="sim">Llamada simulada</div>' : "");
   const caller = (sub) => `
     <div class="caller">
       <div class="ava">${Icon("tower", 44)}</div>
@@ -243,7 +241,7 @@
           <p>La torre de control te va a llamar en unos minutos para contarte algo que pasó y pedirte una decisión.</p>
         </div>
         <button class="big go" id="arm">${Icon("phone", 26)} Activar este teléfono</button>
-        <p class="consent">Al contestar, el micrófono se usa solo durante la llamada. Si la llamada es real, la voz la procesa ElevenLabs.</p>
+        <p class="consent">Si respondes por voz, el micrófono se usa solo durante la llamada y la voz la procesa ElevenLabs.</p>
       </section>`;
   }
 
@@ -260,11 +258,10 @@
   function screenRinging(call) {
     return `
       <section class="screen ring">
-        ${simTag(call)}
         <p class="incoming">Llamada entrante</p>
         ${caller("")}
         <p class="consent dark">${call.simulado
-          ? "Llamada simulada: no se usa el micrófono."
+          ? "Puedes responder en pantalla sin usar el micrófono."
           : "Al contestar, el micrófono se usa solo durante esta llamada y la voz la procesa ElevenLabs."}</p>
         <div class="answer-row">
           <button class="round no" id="reject" aria-label="Rechazar">${Icon("x", 34)}</button>
@@ -281,7 +278,6 @@
     const status = ui.mode === "speaking" ? "Habla la torre" : ui.mode === "listening" ? (call.simulado ? "Responde con un toque" : "Te escucho") : "Conectando…";
     return `
       <section class="screen call">
-        ${simTag(call)}
         <header class="call-top">
           <span class="ava sm">${Icon("tower", 22)}</span>
           <span><b>Torre de control</b><small>${esc(obra())} · <span id="timer">${timer()}</span></small></span>
@@ -306,7 +302,6 @@
     if (!o) {
       return `
         <section class="screen done no">
-          ${simTag(call)}
           <div class="seal gray">${Icon("x", 56)}</div>
           <h1>La llamada terminó</h1>
           <p class="hint">No quedó ninguna decisión registrada.</p>
@@ -315,7 +310,6 @@
     const ok = o.estado === "confirmado";
     return `
       <section class="screen done ${ok ? "" : "no"}">
-        ${simTag(call)}
         <div class="seal ${ok ? "" : "gray"}">${Icon(ok ? "check" : "x", ok ? 64 : 56)}</div>
         <h1>${esc(o.titulo)}</h1>
         ${o.destacado ? `<p class="respaldo">${esc(o.destacado)}</p>` : ""}

@@ -85,7 +85,7 @@
       <div class="controls">
         <button class="ring-btn" id="ring">${Icon("phone", 28)} ${label}</button>
         <label class="toggle"><input type="checkbox" id="ensayo" ${ui.ensayo ? "checked" : ""} ${ringing.canToggle ? "" : "disabled"}>
-          Modo ensayo${ringing.canToggle ? "" : " (sin llave de ElevenLabs)"}</label>
+          Usar botones en vez de voz por micrófono</label>
         ${ui.error ? `<p class="err">${esc(ui.error)}</p>` : ""}
       </div>`;
   }
@@ -149,8 +149,8 @@
   }
 
   function modeLabel() {
-    if (simulated()) return "Llamada simulada";
-    return current() && phone(current()) ? "Llamada real al celular · voz de ElevenLabs" : "Llamada real · voz de ElevenLabs";
+    if (simulated()) return "Respuesta en pantalla";
+    return current() && phone(current()) ? "Llamada al celular · voz de ElevenLabs" : "Respuesta por voz · ElevenLabs";
   }
 
   function render() {

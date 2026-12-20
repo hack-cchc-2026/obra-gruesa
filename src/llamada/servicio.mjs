@@ -50,7 +50,7 @@ function attendanceContext(state, foreman, workerId) {
   if (foreman.role !== "capataz") fail(400, "El destinatario debe ser el capataz de la cuadrilla");
   const workers = pendingMarks(state, foreman.id).filter(w => workerId == null || w.id === workerId);
   if (!workers.length) fail(409, "No hay marcajes pendientes para este destinatario");
-  return { workers, simulado: Boolean(state.meta.simulated) };
+  return { workers };
 }
 
 // --- context: what the torre knows in this call --------------------------------------------
@@ -87,12 +87,12 @@ async function readContext(state, contexto = {}) {
 /** The facts the torre says and the big screen shows. */
 function facts(ctx) {
   if (ctx.attendance) {
-    const { workers, direct, simulado } = ctx.attendance;
+    const { workers, direct } = ctx.attendance;
     const names = new Intl.ListFormat("es-CL").format(workers.map(w => w.name));
-    const reminder = direct ? "recuerda que falta tu marcaje de hoy"
-      : `recuerda que ${names} no ${workers.length === 1 ? "ha marcado" : "han marcado"} hoy`;
+    const reminder = direct ? "revisé la tarja y vi que falta tu marcaje de hoy"
+      : `revisé la tarja y vi que ${names} no ${workers.length === 1 ? "ha marcado" : "han marcado"} hoy`;
     return {
-      chip: simulado ? "Tarja simulada" : "Tarja", title: "Marcaje pendiente", big: null, small: "",
+      chip: "Tarja", title: "Marcaje pendiente", big: null, small: "",
       principal: reminder,
       propuesta: "", lines: [`Tarja de hoy: ${reminder}.`],
       evidence: workers.map(w => ({ kind: "tarja", ref: w.id, label: `${w.name} · Sin marcaje` })),

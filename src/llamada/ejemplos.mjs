@@ -7,7 +7,7 @@ import { attendanceCrews, cardActions } from "./servicio.mjs";
 const jefeDeObra = (state) => state.actors.find((a) => a.role === "jefe_de_obra")?.id || null;
 
 const attendanceExample = (id, name) => ({
-  nombre: `Marcaje pendiente · ${name}`,
+  nombre: `Avisar a ${name} por marcajes pendientes`,
   build(store) {
     if (!attendanceCrews(store.snapshot()).some(crew => crew.id === id)) return null;
     return { to_actor_id: id, motivo: "marcaje_pendiente" };

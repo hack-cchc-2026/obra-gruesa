@@ -1370,10 +1370,10 @@ function attendanceSection() {
   const call = attendance.call;
   return `<section class="sl avisos">
     <h3>${icon("users", 18)}Marcajes pendientes de hoy</h3>
-    <p class="sl-note">Tarja simulada. Si no hay un número autorizado para el trabajador, la torre llama al capataz.</p>
+    <p class="sl-note">Revisé la tarja de hoy. Puedo avisarle a cada trabajador o llamar a su capataz si no tengo un número autorizado.</p>
     ${attendance.crews.map(crew => `<div class="aviso">
       <div class="av-main"><b>${esc(crew.nombre)}</b>
-        <small>${esc(new Intl.ListFormat("es-CL").format(crew.trabajadores.map(w => w.nombre)))}</small>
+        <small>Detecté ${crew.trabajadores.length} sin marcaje: ${esc(new Intl.ListFormat("es-CL").format(crew.trabajadores.map(w => w.nombre)))}</small>
         ${crew.trabajadores.map(worker => `<button class="tr-btn" data-marcaje="${esc(crew.id)}"
           data-worker="${esc(worker.id)}" ${attendance.busy ? "disabled" : ""}>Avisar a ${esc(worker.nombre)}</button>`).join("")}
       </div>
@@ -1384,11 +1384,11 @@ function attendanceSection() {
     <div role="status">
       ${attendance.busy ? '<p class="sl-note">Iniciando llamada…</p>' : ""}
       ${attendance.error ? `<p class="sl-note">${esc(attendance.error)}</p>` : ""}
-      ${call ? `<p class="sl-note"><b>${esc(call.resultado || (call.simulado ? "Llamada simulada" : "Llamada real iniciada"))}</b>
+      ${call ? `<p class="sl-note"><b>${esc(call.resultado || (call.apertura ? "Recordatorio de marcaje" : "Llamada iniciada"))}</b>
         ${call.destinatario ? ` · ${esc(call.destinatario)}` : ""}</p>
         ${call.apertura ? `<p class="sl-note">${esc(call.apertura)}</p>` : ""}
         ${call.pantalla ? `<p><a class="tr-btn" href="${esc(call.pantalla)}" target="_blank" rel="noopener">Ver llamada</a>
-          ${call.transporte === "webrtc" ? `<a class="tr-btn" href="${esc(call.telefono)}" target="_blank" rel="noopener">Abrir teléfono de la demo</a>` : ""}</p>` : ""}
+          ${call.transporte === "webrtc" ? `<a class="tr-btn" href="${esc(call.telefono)}" target="_blank" rel="noopener">Abrir teléfono en el navegador</a>` : ""}</p>` : ""}
         ${call.apertura && !call.resultado ? `<button class="tr-btn" id="confirmar-marcaje" ${attendance.busy ? "disabled" : ""}>Recibido</button>` : ""}
       ` : ""}
     </div>
