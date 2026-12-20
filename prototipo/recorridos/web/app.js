@@ -78,10 +78,10 @@ const STATUS = {
   listo: { label: "Listo", kc: "var(--green)", ink: "var(--green-ink)" },
 };
 const ZONE = {
-  terminado: { label: "Terminado" },
-  en_curso: { label: "En curso" },
-  sin_empezar: { label: "Sin empezar o sin avance visto" },
-  atrasado: { label: "Atrasado" },
+  terminado: { label: "Terminado", color: "#6edf9e" },
+  en_curso: { label: "En curso", color: "#8bbcff" },
+  sin_empezar: { label: "Sin empezar o sin avance visto", color: "#a2aebd" },
+  atrasado: { label: "Atrasado", color: "#ff8378" },
 };
 const TABS = [
   { id: "programa", label: "Programa", icon: "gantt" },
@@ -156,18 +156,18 @@ const item = (id) => byId.items[id];
 const actor = (id) => byId.actors[id];
 const constraint = (id) => byId.constraints[id];
 const change = (id) => S.changes?.find((c) => c.id === id);
-const plan = () => effectivePlan(S.plan_update, S.decisions);
-const planItem = (id) => plan()?.items.find((i) => i.id === id);
+const programPlan = () => effectivePlan(S.plan_update, S.decisions);
+const planItem = (id) => programPlan()?.items.find((i) => i.id === id);
 const reviewReady = () => Boolean(S.changes && S.plan_update);
 const reviewList = () => reviewChanges(S.changes, S.plan_update?.items);
 const dayChanges = () => {
   const review = new Set(reviewList().map((c) => c.id));
   return (S.changes || []).filter((c) => review.has(c.id) || (BEDROOM_FRONTS.has(c.front_id) && c.verdict !== "no_visto"));
 };
-const zoneOf = (id) => zoneStatus(id, { changes: S.changes || [], planItems: plan()?.items || [], decisions: S.decisions, frontOfItem: (i) => item(i)?.front_id });
+const zoneOf = (id) => zoneStatus(id, { changes: S.changes || [], planItems: programPlan()?.items || [], decisions: S.decisions, frontOfItem: (i) => item(i)?.front_id });
 
 /* ---------- Marks: corners drawn with stroke-dashoffset, pulsing outline, dim outside, callout ---------- */
-function marksHtml(box, w, h, { label, sub, anim = true, align = "left" } = {}) {
+function marksHtml(box, w, h, { label, sub, anim = true, align = "left", relative = false } = {}) {
   if (!box) return "";
   const m = 0.012;
   const x = clamp(box[0] - m, 0, 1) * w + 3, y = clamp(box[1] - m, 0, 1) * h + 3;
@@ -184,8 +184,9 @@ function marksHtml(box, w, h, { label, sub, anim = true, align = "left" } = {}) 
   </svg>`;
   if (label) {
     const above = y > 70;
-    const pos = above ? `bottom:${h - y + 10}px` : `top:${y + 12}px`;
-    const side = align === "right" ? `right:${clamp(w - x - bw + (above ? 0 : 12), 8, w * 0.14)}px;text-align:right` : `left:${clamp(x + (above ? 0 : 12), 8, w * 0.14)}px`;
+    const length = (n, span) => relative ? `${n / span * 100}%` : `${n}px`;
+    const pos = above ? `bottom:${length(h - y + 10, h)}` : `top:${length(y + 12, h)}`;
+    const side = align === "right" ? `right:${length(clamp(w - x - bw + (above ? 0 : 12), 8, w * 0.14), w)};text-align:right` : `left:${length(clamp(x + (above ? 0 : 12), 8, w * 0.14), w)}`;
     html += `<div class="callout ${anim ? "anim" : ""}" style="${pos};${side}"><b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
   }
   return html;
@@ -215,9 +216,9 @@ const KIND_WORD = { partida: "Partida", restriccion: "Restricción", fuera_de_pr
 
 /* ---------- Plano of the nine frentes (schematic from the maqueta radar, not to scale) ---------- */
 const FLOORS = [
-  { name: "1er piso", x: 0, y: 0.9, w: 14, h: 12 },
-  { name: "Lote de oficinas", x: 15, y: 0.9, w: 7, h: 12 },
-  { name: "2º piso", x: 0, y: 14.5, w: 12.5, h: 12 },
+  { name: "1er piso", w: 14, h: 12 },
+  { name: "Oficinas", w: 7, h: 12 },
+  { name: "2º piso", w: 12.5, h: 12 },
 ];
 const ROOMS = [
   { f: 0, x: 0, y: 0, w: 7, h: 6.5 }, { f: 0, x: 7, y: 0, w: 7, h: 4.5 },
@@ -232,48 +233,186 @@ const ROOMS = [
   { f: 2, x: 6.6, y: 9, w: 1.9, h: 3 },
   { f: 2, id: "F04", x: 8.5, y: 5, w: 4, h: 2.6 }, { f: 2, x: 8.5, y: 7.6, w: 4, h: 4.4, void: true },
 ];
-function roomLabel(r) {
-  const name = front(r.id).name;
-  const words = name.split(" ");
-  if (r.w < 5 && words.length > 1 && !r.vertical) return [words[0], words.slice(1).join(" ")];
-  return [name];
+const PLAN_STATUS = {
+  bloqueado: { priority: 6, color: "#ff8378" },
+  pendiente: { priority: 5, color: "#ffba65" },
+  sin_empezar: { priority: 4, color: "#ffba65" },
+  en_curso: { priority: 3, color: "#8bbcff" },
+  cumplida: { priority: 2, color: "#6edf9e" },
+  terminado: { priority: 2, color: "#6edf9e" },
+  no_visto: { priority: 1, color: "#a2aebd" },
+};
+const plan = { view: "2d", nav: "orbit", level: 0, selected: "F01", scene: null, loading: false, evidenceButton: null };
+const planRooms = () => ROOMS.filter((r) => r.f === plan.level);
+
+// Before the review the plan shows the walkthrough readings; after it, the zone of each frente.
+function planStatus(id, states = S.front_states) {
+  if (reviewReady()) return ZONE[zoneOf(id)];
+  let status = "no_visto";
+  for (const reading of states || []) {
+    if (reading.front_id === id && PLAN_STATUS[reading.state]?.priority > PLAN_STATUS[status].priority) status = reading.state;
+  }
+  const base = PLAN_STATUS[status];
+  if (!states) return S.frontHits.has(id)
+    ? { label: "Leyendo", color: "#8bbcff" }
+    : { label: "Sin lectura", color: base.color };
+  return { label: STATE_LABEL[status], color: base.color };
 }
-// `key` keeps the pattern ids of each plano apart: a pattern inside a hidden tab does not paint.
-function planoSvg(cls = () => "", { labels = true, key = "p", focusable = false } = {}) {
-  let s = `<svg viewBox="-0.3 -0.2 22.6 26.9" xmlns="http://www.w3.org/2000/svg" style="--hatch:url(#${key}-hatch);--hatch-red:url(#${key}-hatch-red);--void:url(#${key}-void);--glow:url(#${key}-glow)">
-    <defs>
-      <pattern id="${key}-hatch" width="0.45" height="0.45" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.45" height="0.45" fill="#1b1d21"/><line x1="0" y1="0" x2="0" y2="0.45" stroke="#3b3f46" stroke-width="0.14"/></pattern>
-      <pattern id="${key}-hatch-red" width="0.45" height="0.45" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.45" height="0.45" fill="#2a1715"/><line x1="0" y1="0" x2="0" y2="0.45" stroke="#7a2d27" stroke-width="0.16"/></pattern>
-      <pattern id="${key}-void" width="0.3" height="0.3" patternUnits="userSpaceOnUse"><rect width="0.3" height="0.3" fill="#0f1012"/><circle cx="0.15" cy="0.15" r="0.03" fill="#2c2f35"/></pattern>
-      <filter id="${key}-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.25" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    </defs>`;
-  for (const fl of FLOORS) {
-    s += `<text class="fl" x="${fl.x}" y="${fl.y - 0.45}">${fl.name}</text><rect class="slab" x="${fl.x - 0.2}" y="${fl.y - 0.2}" width="${fl.w + 0.4}" height="${fl.h + 0.4}" rx="0.25"/>`;
-  }
-  for (const r of ROOMS) {
-    const fl = FLOORS[r.f];
-    const x = fl.x + r.x + 0.06, y = fl.y + r.y + 0.06, w = r.w - 0.12, h = r.h - 0.12;
-    const c = r.id ? `f ${cls(r.id)}` : r.void ? "void" : "neutral";
-    const focus = r.id && focusable ? ` tabindex="0" aria-label="${esc(front(r.id).name)}"` : "";
-    s += `<g data-front="${r.id || ""}"${focus}><rect class="room ${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="0.18"/>`;
-    if (r.stairs) {
-      s += `<g class="stairs">`;
-      for (let yy = y + 0.4; yy < y + h - 0.2; yy += 0.42) s += `<line x1="${x + 0.25}" x2="${x + w - 0.25}" y1="${yy}" y2="${yy}"/>`;
-      s += `</g>`;
-    }
-    if (r.id && labels) {
+function planEvidence(reading) {
+  return !BEDROOM_FRONTS.has(reading.front_id) && reading.state !== "no_visto" && reading.frame && Number.isFinite(reading.frame_t);
+}
+function planLabelLines(r) {
+  const name = front(r.id).name;
+  if (r.stairs) return [name];
+  const split = name.lastIndexOf(" ", 14);
+  return name.length > 14 && split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name];
+}
+function planoSvg() {
+  const { w, h } = FLOORS[plan.level];
+  const margin = 0.65;
+  return `<svg viewBox="${-margin} ${-margin} ${w + 2 * margin} ${h + 2 * margin}" aria-label="${FLOORS[plan.level].name}, plano esquemático">
+    <defs><pattern id="plan-hatch" width=".32" height=".32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V.32" stroke="#506074" stroke-width=".05"/></pattern></defs>
+    ${planRooms().map((r) => {
+      const { x, y, w, h, id } = r;
       const cx = x + w / 2, cy = y + h / 2;
-      if (r.vertical) s += `<text x="${cx}" y="${cy}" transform="rotate(-90 ${cx} ${cy})" style="paint-order:stroke;stroke:#141518;stroke-width:0.22">${r.upper ? "Escalera" : front(r.id).name}</text>`;
-      else {
-        const lines = roomLabel(r);
-        lines.forEach((ln, i) => (s += `<text x="${cx}" y="${cy + (i - (lines.length - 1) / 2) * 0.78}">${esc(ln)}</text>`));
-      }
-    } else if (r.void && labels) {
-      s += `<text x="${x + w / 2}" y="${y + h / 2}" style="fill:#5a5650;font-size:0.5px">vacío doble altura</text>`;
-    }
-    s += `</g>`;
+      const status = id && planStatus(id);
+      const label = id ? planLabelLines(r) : r.void ? ["Vacío"] : [];
+      const attrs = id ? `data-plan-front="${id}" role="button" tabindex="0" aria-pressed="${plan.selected === id}" aria-label="${esc(front(id).name)}, ${status.label}" style="--room-tone:${status.color}"` : "";
+      const stairs = r.stairs ? Array.from({ length: 10 }, (_, i) => `<path class="plan-tread" d="M${x + .18} ${y + (i + 1) * h / 11}h${w - .36}"/>`).join("") : "";
+      return `<g ${attrs}><rect class="plan-room ${r.void ? "plan-void" : ""}" x="${x + .06}" y="${y + .06}" width="${w - .12}" height="${h - .12}"/>${stairs}
+        <g ${r.vertical ? `transform="rotate(-90 ${cx} ${cy})"` : ""}>
+          ${id ? `<circle class="plan-dot" cx="${cx}" cy="${cy - .53}" r=".115"/>` : ""}
+          ${label.map((line, i) => `<text x="${cx}" y="${cy + .12 + i * .55}">${esc(line)}</text>`).join("")}
+        </g></g>`;
+    }).join("")}
+  </svg>`;
+}
+function renderPlanDetail() {
+  const detail = $("#plan-detail");
+  const selected = front(plan.selected);
+  const { color, label } = planStatus(plan.selected);
+  const readings = (S.front_states || []).filter((reading) => reading.front_id === plan.selected);
+  const decisions = reviewReady() ? frontDecisionLines(plan.selected) : [];
+  detail.innerHTML = `<div class="plan-detail-head"><div><span class="plan-kicker">Frente</span><h3>${esc(selected.name)}</h3></div>
+    <span class="plan-badge" style="--room-tone:${color}">${label}</span></div>
+    ${decisions.length ? `<ul class="plan-decisions">${decisions.join("")}</ul>` : ""}
+    ${BEDROOM_FRONTS.has(plan.selected) ? `<p>${icon("bed", 14)} Dormitorio amoblado: solo el estado del frente, sin cuadros</p>` : ""}
+    ${readings.length ? `<ul>${readings.map((reading, idx) => {
+      const name = constraint(reading.constraint_id)?.description || item(reading.item_id)?.name || (reading.kind === "fuera_de_programa" ? "Fuera de programa" : "Estado del frente");
+      const state = PLAN_STATUS[reading.state];
+      return `<li><div><b>${esc(name)}</b><small style="color:${state?.color || "inherit"}">${STATE_LABEL[reading.state] || "Sin estado"}</small></div>
+        ${planEvidence(reading) ? `<button type="button" data-plan-evidence="${idx}">Ver ${mmss(reading.frame_t)}</button>` : ""}</li>`;
+    }).join("")}</ul>` : `<p>${S.front_states ? "No hay observaciones de este frente." : "El estado aparece al terminar la lectura del recorrido."}</p>`}`;
+}
+function updatePlanReadings() {
+  const seen = [...S.frontHits].filter((id) => (S.front_states || S.obs).some((o) => o.front_id === id && o.state !== "no_visto")).length;
+  $("#plan-sum").textContent = `${seen} de ${S.obra.fronts.length} frentes vistos`;
+  for (const g of $$("#plano-2d [data-plan-front]")) {
+    const { label, color } = planStatus(g.dataset.planFront);
+    g.style.setProperty("--room-tone", color);
+    g.setAttribute("aria-label", `${front(g.dataset.planFront).name}, ${label}`);
   }
-  return s + `</svg>`;
+  plan.scene?.update();
+  renderPlanDetail();
+}
+function closePlanMedia() {
+  const media = $("#plan-media");
+  media.hidden = true;
+  media.replaceChildren();
+}
+function selectPlanFront(id) {
+  const changed = plan.selected !== id;
+  plan.selected = id;
+  for (const g of $$("#plano-2d [data-plan-front]")) g.setAttribute("aria-pressed", String(g.dataset.planFront === id));
+  plan.scene?.update();
+  if (changed) {
+    closePlanMedia();
+    renderPlanDetail();
+  }
+}
+function showPlanEvidence(trigger) {
+  const idx = Number(trigger.dataset.planEvidence);
+  const reading = S.front_states?.filter((o) => o.front_id === plan.selected)[idx];
+  if (!reading || !planEvidence(reading) || !S.run) return;
+  const media = $("#plan-media");
+  plan.evidenceButton = trigger;
+  media.hidden = false;
+  media.innerHTML = `<div class="plan-detail-head"><h3>Evidencia · ${mmss(reading.frame_t)}</h3><button type="button" data-plan-close>Cerrar</button></div>
+    <p>${esc(observationText(reading.observed))}</p><div class="plan-evidence">
+      <img alt="Cuadro del recorrido a los ${mmss(reading.frame_t)}" src="${frameUrl(S.run.id, reading.frame)}">
+    </div>`;
+  media.scrollIntoView({ block: "nearest" });
+  $("[data-plan-close]", media).focus({ preventScroll: true });
+}
+function showPlanLevel(level) {
+  plan.level = level;
+  if (!planRooms().some((r) => r.id === plan.selected)) plan.selected = planRooms().find((r) => r.id).id;
+  $("#plano-2d").innerHTML = planoSvg();
+  for (const button of $$("[data-plan-level]")) button.setAttribute("aria-pressed", String(Number(button.dataset.planLevel) === level));
+  plan.scene?.setLevel(FLOORS[level], planRooms());
+  closePlanMedia();
+  renderPlanDetail();
+}
+async function showPlanView(view) {
+  plan.view = view;
+  for (const button of $$("[data-plan-view]")) button.setAttribute("aria-pressed", String(button.dataset.planView === view));
+  $("#plano-2d").hidden = view !== "2d";
+  $("#plan-3d").hidden = view !== "3d";
+  if (view === "3d" && !plan.scene && !plan.loading) {
+    plan.loading = true;
+    try {
+      const { createPlanScene } = await import("./plan-scene.js");
+      plan.scene = createPlanScene($("#plan-scene"), {
+        select: selectPlanFront,
+        selected: () => plan.selected,
+        label: (id) => front(id).name,
+        status: planStatus,
+      });
+      plan.scene.setLevel(FLOORS[plan.level], planRooms());
+      plan.scene.setMode(plan.nav);
+      $(".plan-nav").hidden = false;
+    } catch (error) {
+      console.warn("No se pudo abrir el plano 3D", error);
+      $("#plan-hint").textContent = "No se pudo abrir el 3D. Puedes revisar los frentes en el plano 2D.";
+      $(".plan-nav").hidden = $(".plan-move").hidden = true;
+    } finally {
+      plan.loading = false;
+    }
+  }
+  plan.scene?.setVisible(plan.view === "3d");
+}
+function initPlan() {
+  $("#plan-levels").innerHTML = [0, 2, 1].map((i) => `<button type="button" data-plan-level="${i}">${FLOORS[i].name}</button>`).join("");
+  $(".plan-wrap").addEventListener("click", (event) => {
+    const target = event.target.closest("[data-plan-view],[data-plan-level],[data-plan-front],[data-plan-nav],[data-plan-evidence],[data-plan-close],[data-move]");
+    if (!target) return;
+    if (target.dataset.planView) showPlanView(target.dataset.planView);
+    else if (target.dataset.planLevel) showPlanLevel(Number(target.dataset.planLevel));
+    else if (target.dataset.planFront) selectPlanFront(target.dataset.planFront);
+    else if (target.dataset.planEvidence !== undefined) showPlanEvidence(target);
+    else if (target.dataset.move) plan.scene?.step(target.dataset.move);
+    else if (target.dataset.planClose !== undefined) {
+      closePlanMedia();
+      plan.evidenceButton?.focus({ preventScroll: true });
+      if (window.matchMedia("(min-width: 961px)").matches) $(".plan-wrap").scrollTop = 0;
+      else plan.evidenceButton?.scrollIntoView({ block: "nearest" });
+    }
+    else if (target.dataset.planNav) {
+      plan.nav = target.dataset.planNav;
+      for (const button of $$("[data-plan-nav]")) button.setAttribute("aria-pressed", String(button === target));
+      $(".plan-move").hidden = plan.nav !== "walk";
+      $("#plan-hint").textContent = plan.nav === "walk" ? "Arrastra para mirar · Flechas o WASD para caminar" : "Arrastra para girar · Rueda para acercar";
+      plan.scene?.setMode(plan.nav);
+      if (plan.nav === "walk") $("#plan-scene canvas")?.focus({ preventScroll: true });
+    }
+  });
+  $("#plano-2d").addEventListener("keydown", (event) => {
+    if (event.target.dataset.planFront && ["Enter", " "].includes(event.key)) {
+      event.preventDefault();
+      selectPlanFront(event.target.dataset.planFront);
+    }
+  });
+  showPlanLevel(plan.level);
 }
 
 /* ---------- Tabs ---------- */
@@ -281,7 +420,7 @@ function tabStatus(id) {
   if (id === "programa") {
     if (!S.plan_update) return { s: "", t: "sin recorrido de hoy" };
     if (S.aceptado) return { s: "done", t: "actualizado" };
-    const n = planGroups(plan().items).late.length;
+    const n = planGroups(programPlan().items).late.length;
     return { s: n ? "warn" : "", t: n ? plural(n, "atrasada", "atrasadas") : "sin atrasos" };
   }
   if (id === "avances") {
@@ -306,7 +445,6 @@ function showTab(id) {
   S.tab = id;
   for (const t of TABS) $(`#v-${t.id}`).hidden = t.id !== id;
   $("#stamp-pop").hidden = true;
-  $("#zone-tip").hidden = true;
   if (location.hash !== `#${id}`) history.replaceState(null, "", `#${id}`);
   renderTabbar();
   renderView();
@@ -416,8 +554,9 @@ function onLote({ frames, observaciones }, live) {
     const i = S.frames.findIndex((f) => f.t === o.frame_t);
     $(`.m-tile[data-i="${i}"]`)?.classList.add("hit");
     addObs(o, live);
-    hitFront(o.front_id, live);
+    S.frontHits.add(o.front_id);
   }
+  updatePlanReadings();
   updateReadCounts();
   setLoad("busy reading", { bar: S.frames.length ? (100 * S.readIdx) / S.frames.length : 0, msg: "Leyendo cada cuadro", small: `${S.readIdx} de ${S.frames.length}` });
   const best = observaciones.filter((o) => o.box && !BEDROOM_FRONTS.has(o.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
@@ -441,26 +580,6 @@ function addObs(o, live) {
     <div class="obs-text"><b>${esc(what)}</b> · ${esc(observationText(o.observed))}</div></div></div>`);
   while (feed.children.length > 4) feed.lastElementChild.remove();
 }
-function hitFront(id, live) {
-  S.frontHits.add(id);
-  for (const g of $$(`#plano-leer g[data-front="${id}"]`)) {
-    const rect = g.querySelector("rect");
-    rect.classList.remove("seen", "unseen");
-    rect.classList.add(live ? "hit" : "seen");
-    if (live) {
-      const ping = rect.cloneNode();
-      ping.setAttribute("class", "ping");
-      g.appendChild(ping);
-      setTimeout(() => ping.remove(), 1300);
-      setTimeout(() => { rect.classList.remove("hit"); rect.classList.add("seen"); }, 1400);
-    }
-  }
-  updatePlanSum();
-}
-function updatePlanSum() {
-  const seen = [...S.frontHits].filter((id) => S.obs.some((o) => o.front_id === id && o.state !== "no_visto")).length;
-  $("#plan-sum").innerHTML = `<b>${seen}</b> de 9 frentes vistos${S.front_states ? ` · <b>${9 - seen}</b> sin ver` : ""}`;
-}
 function updateReadCounts() {
   $("#read-count").textContent = S.frames.length ? `${S.readIdx} de ${S.frames.length} leídos` : "";
   $("#obs-count").textContent = S.obs.length ? `${S.obs.length} observaciones` : "";
@@ -469,16 +588,7 @@ function onListo() {
   clearInterval(scanTimer);
   $$(".m-tile").forEach((t) => { t.classList.remove("reading"); t.classList.add("read"); });
   S.readIdx = S.frames.length;
-  const seenIds = new Set(S.front_states.filter((s) => s.state !== "no_visto").map((s) => s.front_id));
-  for (const g of $$("#plano-leer g[data-front]")) {
-    const id = g.dataset.front;
-    if (!id) continue;
-    const rect = g.querySelector("rect");
-    rect.classList.remove("hit");
-    rect.classList.toggle("seen", seenIds.has(id));
-    rect.classList.toggle("unseen", !seenIds.has(id));
-  }
-  S.frontHits = seenIds;
+  S.frontHits = new Set(S.front_states.filter((s) => s.state !== "no_visto").map((s) => s.front_id));
   const best = S.front_states.filter((s) => s.box && s.frame && !BEDROOM_FRONTS.has(s.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
   $("#scanner").className = "scanner ready";
   $("#scan-state").textContent = `Lectura lista · ${S.front_states.length} estados`;
@@ -486,7 +596,7 @@ function onListo() {
   if (best) scanShow(best.frame_t, best);
   setLoad("busy done", { bar: 100, msg: `${icon("check", 22)}Lectura lista`, small: "comparando con el recorrido anterior" });
   updateReadCounts();
-  updatePlanSum();
+  updatePlanReadings();
 }
 
 /* ---------- Avances del día: one card per change, accept or reject ---------- */
@@ -502,11 +612,11 @@ function renderAvances(animate) {
   $("#av-done").hidden = mode !== "done";
   const list = reviewList();
   $("#av-sub").textContent = {
-    empty: "Sube el recorrido de hoy: el agente lo lee y lo compara con el anterior",
-    reading: "El modelo lee cada cuadro con los frentes, partidas y restricciones de la obra",
-    review: `${dayLabel(S.prev.date, true)} contra hoy, ${dayLabel(S.obra.today, true)}. Acepta o rechaza cada cambio que vio el agente`,
-    done: "Revisaste los cambios del recorrido de hoy",
-  }[mode];
+    empty: () => "Sube el recorrido de hoy: el agente lo lee y lo compara con el anterior",
+    reading: () => "El modelo lee cada cuadro con los frentes, partidas y restricciones de la obra",
+    review: () => `${dayLabel(S.prev.date, true)} contra hoy, ${dayLabel(S.obra.today, true)}. Acepta o rechaza cada cambio que vio el agente`,
+    done: () => "Revisaste los cambios del recorrido de hoy",
+  }[mode]();
   $("#pips").innerHTML = reviewReady() ? list.map((c, i) => {
     const d = S.decisions[c.id];
     return `<button class="pip ${d || ""} ${i === S.reviewIdx ? "on" : ""}" data-pip="${i}" aria-label="Cambio ${i + 1}: ${d || "sin revisar"}">${d === "aceptado" ? icon("check", 14) : d === "rechazado" ? icon("x", 14) : i + 1}</button>`;
@@ -634,7 +744,7 @@ function renderGantt(animate) {
   renderPlanStatus();
   const W = el.clientWidth, H = el.clientHeight;
   const LW = Math.min(W < 1100 ? (innerWidth < 640 ? 190 : 290) : 400, Math.floor(W / 2));
-  const pu = plan();
+  const pu = programPlan();
   const dw = (W - LW) / n;
   const rows = items.length + (pu?.unplanned.length || 0);
   const rh = Math.min(48, Math.floor((H - 54) / Math.max(rows, 1)));
@@ -720,7 +830,7 @@ function renderGantt(animate) {
   }
 }
 function renderKpis() {
-  const pu = plan();
+  const pu = programPlan();
   if (!pu) {
     $("#kpis").innerHTML = `<div class="kpi empty">${icon("clock", 20)}<span>Programa de la obra, sin sellos: falta leer el recorrido de hoy</span></div>`;
     return;
@@ -799,7 +909,7 @@ function renderSide() {
     </div>`;
     return;
   }
-  const { late, onTrack } = planGroups(plan().items);
+  const { late, onTrack } = planGroups(programPlan().items);
   const row = (pi) => {
     const m = MARK[pi.mark], it = item(pi.id);
     return `<div class="sl-row"><span class="mini-st ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span><div><b>${esc(it.name)}</b><small>${esc(front(it.front_id).name)} · ${m.word}</small></div></div>`;
@@ -914,17 +1024,14 @@ const DECISION = {
 };
 function renderSummary() {
   const side = $("#sum-side");
+  updatePlanReadings();
   if (!reviewReady()) {
-    $("#plano-sum").innerHTML = planoSvg(() => "dim", { key: "s" });
     $("#sum-legend").innerHTML = "";
     side.innerHTML = `<div class="cta"><span class="cta-ico">${icon("plan", 34)}</span><h3>El resumen aparece después de revisar</h3><p>Primero el agente lee el recorrido de hoy y tú aceptas o rechazas cada avance.</p><button class="btn primary" data-tab="avances">Ir a Avances del día${icon("arrowRight", 20)}</button></div>`;
     return;
   }
-  const zones = Object.fromEntries(Object.keys(byId.fronts).map((id) => [id, zoneOf(id)]));
-  $("#plano-sum").innerHTML = planoSvg((id) => `z-${zones[id]}`, { key: "s", focusable: true });
-  const count = (z) => Object.values(zones).filter((v) => v === z).length;
-  $("#sum-legend").innerHTML = Object.entries(ZONE).map(([z, { label }]) => `<span><i class="lg z-${z}"></i>${label}<b>${count(z)}</b></span>`).join("")
-    + `<span class="lg-note">Pasa o toca un frente para ver sus cambios</span>`;
+  const zones = Object.keys(byId.fronts).map(zoneOf);
+  $("#sum-legend").innerHTML = Object.entries(ZONE).map(([z, { label, color }]) => `<span><i class="lg" style="--room-tone:${color}"></i>${label}<b>${zones.filter((v) => v === z).length}</b></span>`).join("");
   const list = dayChanges();
   const n = (d) => list.filter((c) => decisionOf(c) === d).length;
   const rows = list.map((c) => {
@@ -943,15 +1050,12 @@ function renderSummary() {
       ? `<div class="acc-done">${icon("check", 26)}<div>Programa actualizado<small>Aceptado por ${esc(actor(S.aceptado.accepted_by).name)} (OT) a las ${clockOf(S.aceptado.accepted_at)}</small></div></div>`
       : `<button class="btn primary big" id="accept-btn">${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
 }
-function showZoneTip(g) {
-  const id = g.dataset.front;
-  if (!id || !reviewReady()) return;
-  const tip = $("#zone-tip");
-  const z = zoneOf(id);
+// The day's decisions on one frente, for the plan detail once the review is ready.
+function frontDecisionLines(id) {
   const cs = dayChanges().filter((c) => c.front_id === id);
-  const late = plan().items.filter((pi) => item(pi.id).front_id === id && isLate(pi));
+  const late = programPlan().items.filter((pi) => item(pi.id).front_id === id && isLate(pi));
   const lateOf = (c) => late.find((pi) => pi.evidence_change_ids.includes(c.id));
-  const lines = [
+  return [
     ...late.filter((pi) => !cs.some((c) => pi.evidence_change_ids.includes(c.id)))
       .map((pi) => `<li class="late"><i>${MARK[pi.mark].glyph}</i><span>${esc(item(pi.id).name)}</span><em>${MARK[pi.mark].word}</em></li>`),
     ...cs.map((c) => {
@@ -959,16 +1063,6 @@ function showZoneTip(g) {
       return `<li class="${d}"><i>${DECISION[d].glyph}</i><span>${esc(changeTitle(c))}${pi ? `<small>${MARK[pi.mark].word}</small>` : ""}</span><em>${DECISION[d].word}</em></li>`;
     }),
   ];
-  tip.innerHTML = `<div class="zt-head"><b>${esc(front(id).name)}</b><span class="zt-st z-${z}">${ZONE[z].label}</span></div>
-    ${lines.length ? `<ul>${lines.join("")}</ul>` : `<p>Sin cambios vistos hoy</p>`}
-    ${BEDROOM_FRONTS.has(id) ? `<p class="zt-note">${icon("bed", 14)}Dormitorio amoblado: solo el estado del frente, sin cuadros</p>` : ""}`;
-  tip.hidden = false;
-  const box = $(".sum-plan").getBoundingClientRect(), r = g.getBoundingClientRect();
-  const tw = tip.offsetWidth, th = tip.offsetHeight;
-  const right = r.right - box.left + 12;
-  const left = right + tw <= box.width ? right : clamp(r.left - box.left - tw - 12, 0, Math.max(0, box.width - tw));
-  tip.style.left = `${left}px`;
-  tip.style.top = `${clamp(r.top - box.top + r.height / 2 - th / 2, 0, Math.max(0, box.height - th))}px`;
 }
 async function acceptPlan() {
   $("#accept-btn").disabled = true;
@@ -991,7 +1085,8 @@ function resetRun() {
   $("#scan-img").removeAttribute("src");
   $("#scan-marks").innerHTML = "";
   $("#scan-t").textContent = $("#scan-batch").textContent = "";
-  $("#plano-leer").innerHTML = planoSvg(() => "", { key: "l" }) + `<div class="plan-sum" id="plan-sum"></div>`;
+  closePlanMedia();
+  updatePlanReadings();
   closePhone();
   updateReadCounts();
 }
@@ -1081,6 +1176,7 @@ async function init() {
   $("#today-label").textContent = dayLabel(st.obra.today, true);
   $("#mode-leer").hidden = st.modulos["leer.mjs"] !== "fixtures";
   $("#prev-meta").textContent = `Se compara con el recorrido anterior: ${dayLabel(S.prev.date, true)} · ${S.prev.frames.length} cuadros · ${mmss(S.prev.frames.at(-1).t + 2)} min`;
+  initPlan();
   resetRun();
   S.seguimiento = st.seguimiento || [];
   S.aceptado = st.aceptado;
@@ -1112,11 +1208,6 @@ async function init() {
   $("#gantt").addEventListener("pointerout", (e) => { if (e.target.closest(".stamp")) $("#stamp-pop").hidden = true; });
   $("#gantt").addEventListener("focusin", (e) => { const s = e.target.closest(".stamp"); if (s) showStampPop(s); });
   $("#gantt").addEventListener("focusout", () => ($("#stamp-pop").hidden = true));
-  const planoSum = $("#plano-sum");
-  planoSum.addEventListener("pointerover", (e) => { const g = e.target.closest("g[data-front]"); if (g?.dataset.front) showZoneTip(g); });
-  planoSum.addEventListener("pointerleave", () => ($("#zone-tip").hidden = true));
-  planoSum.addEventListener("focusin", (e) => { const g = e.target.closest("g[data-front]"); if (g) showZoneTip(g); });
-  planoSum.addEventListener("focusout", () => ($("#zone-tip").hidden = true));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S.phone) return closePhone();
     if (S.tab !== "avances" || S.phone || e.target.matches("textarea, input")) return;

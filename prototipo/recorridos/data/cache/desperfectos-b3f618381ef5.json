@@ -1,0 +1,85 @@
+{
+  "key": "desperfectos-b3f618381ef5",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 14157,
+    "cost_usd": 0.0252998,
+    "created_at": "2026-12-19T23:58:48.787Z"
+  },
+  "answer": {
+    "visto": "Muro verde pintado con tres cajas eléctricas abiertas, una con un artefacto suelto colgando. Al pie del muro el guardapolvo está sin terminar. Hay diarios sobre el piso de cemento, un marco con malla apoyado en el vano y un cable naranja en el piso, a la derecha. En la columna de hormigón se ven manchas oscuras.",
+    "hallazgos": [
+      {
+        "tipo": "electrico_expuesto",
+        "descripcion": "Cajas eléctricas sin tapa en el muro. Una tiene un artefacto suelto colgando y otras dos están abiertas, abajo a la izquierda.",
+        "box": [
+          0,
+          0.32,
+          0.8,
+          0.38
+        ],
+        "confianza": "alta",
+        "descartado": false,
+        "razon": "Se ven los huecos de las cajas abiertos y el artefacto sin fijar. Falta instalar tapas y artefactos.",
+        "norma": null
+      },
+      {
+        "tipo": "terminacion_pendiente",
+        "descripcion": "Falta el guardapolvo al pie del muro. Queda una franja cruda con restos de adhesivo o masilla.",
+        "box": [
+          0,
+          0.72,
+          0.76,
+          0.06
+        ],
+        "confianza": "alta",
+        "descartado": false,
+        "razon": "El remate inferior está sin terminar y sin pintar, y contrasta con el muro ya pintado.",
+        "norma": null
+      },
+      {
+        "tipo": "electrico_expuesto",
+        "descripcion": "Cable naranja tendido en el piso, en la zona de la derecha.",
+        "box": [
+          0.9,
+          0.5,
+          0.1,
+          0.16
+        ],
+        "confianza": "media",
+        "descartado": false,
+        "razon": "Se ve el cable cruzando el piso, pero podría ser una extensión de trabajo y el cuadro lo muestra cortado.",
+        "norma": null
+      },
+      {
+        "tipo": "orden_aseo",
+        "descripcion": "Diarios extendidos sobre el piso de cemento.",
+        "box": [
+          0,
+          0.82,
+          0.9,
+          0.18
+        ],
+        "confianza": "media",
+        "descartado": true,
+        "razon": "Es una protección puesta a propósito sobre el piso, no son restos de material ni basura.",
+        "norma": null
+      },
+      {
+        "tipo": "fisura",
+        "descripcion": "Manchas oscuras verticales en la columna de hormigón.",
+        "box": [
+          0.88,
+          0,
+          0.08,
+          0.22
+        ],
+        "confianza": "baja",
+        "descartado": true,
+        "razon": "Parecen manchas o marcas del hormigón, no una grieta clara. No se ve un trazo continuo.",
+        "norma": null
+      }
+    ]
+  }
+}
