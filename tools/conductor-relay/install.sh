@@ -29,9 +29,13 @@ cat > "$plist" <<PL
 </dict></plist>
 PL
 plutil -lint "$plist"
-for attempt in 1 2 3 4 5; do
-  # bootstrap leaves the first spawn pending until the next login; kickstart starts it now.
-  launchctl bootstrap "$domain" "$plist" && launchctl kickstart "$domain/$label" && exit 0
-  sleep 1
-done
-exit 1
+retry() {
+  for attempt in 1 2 3 4 5; do
+    "$@" && return 0
+    sleep 1
+  done
+  return 1
+}
+retry launchctl bootstrap "$domain" "$plist"
+# bootstrap leaves the first spawn pending until the next login; kickstart starts it now.
+retry launchctl kickstart "$domain/$label"

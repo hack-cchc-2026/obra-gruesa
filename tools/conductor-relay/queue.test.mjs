@@ -206,6 +206,8 @@ test("dispatch orders addressed to this Mac's persona and skip its own agents", 
     own(6, "Claude de Daniel", "Mac de Diego: toma esta tarea")];
   assert.deepEqual(await orders("Diego", rows), [1, 2, 6].map(i => message(i).id));
   assert.deepEqual(await orders(undefined, rows), [message(3).id]);
+  // A persona typed in another case still skips this Mac's own agents.
+  assert.deepEqual(await orders("diego", rows), [1, 2, 6].map(i => message(i).id));
   assert.deepEqual(await orders("Matías", [message(1, "1", "mac de MATÍAS: toma esta tarea"),
     message(2, "1", "Mac de Matías F: toma esta tarea")]), [message(1).id]);
 });

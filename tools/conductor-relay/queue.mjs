@@ -42,7 +42,7 @@ function dispatchStart(db) {
 }
 
 export function nextOrder(db, now = Date.now(), persona = DEFAULT_PERSONA) {
-  const ownAgent = new RegExp(`^(?:Claude|Codex) de (?:${escape(persona)}|${escape(OG_PERSONA)})$`, "u");
+  const ownAgent = new RegExp(`^(?:Claude|Codex) de (?:${escape(persona)}|${escape(OG_PERSONA)})$`, "iu");
   const since = Math.max(dispatchStart(db), now - HORIZON_MS);
   const rows = db.prepare(`SELECT id, sender, payload FROM requests
     WHERE received >= ? AND payload IS NOT NULL ORDER BY received, id`).iterate(since);
