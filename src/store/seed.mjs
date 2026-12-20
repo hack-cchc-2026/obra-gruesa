@@ -60,6 +60,7 @@ const EXTRA_MESSAGES = [
 export function buildSeed() {
   const fronts = csv("frentes.csv").map((f) => ({
     id: f.frente_id, name: f.nombre, floor: f.piso, description: f.descripcion,
+    blocks_access_to: f.bloquea_acceso_a ? f.bloquea_acceso_a.split(";") : [],
   }));
   const actors = csv("actores_simulado.csv").map((a, i) => ({
     id: a.actor_id, name: a.nombre, role: ROLE[a.rol] || "capataz", role_label: a.rol,
@@ -76,6 +77,10 @@ export function buildSeed() {
     id: r.restriccion_id, item_id: r.partida_id, category: r.categoria, description: r.descripcion,
     owner_id: r.responsable_id, needed_by: r.fecha_necesaria, committed_by: r.fecha_comprometida,
     status: r.estado, released_at: r.fecha_liberacion || null, evidence: r.evidencia || null,
+  }));
+  const commitments = csv("plan_semanal_simulado.csv").map((row) => ({
+    id: row.compromiso_id, item_id: row.partida_id, date: row.fecha, people: Number(row.personas),
+    start_time: row.hora_inicio,
   }));
   const program_reference = csv("programa_lookahead_simulado.csv").map((p) => ({
     id: p.partida_id, name: p.nombre, front_id: p.frente_id, specialty: p.especialidad,
@@ -98,7 +103,7 @@ export function buildSeed() {
       obra: { name: "Obra Clorinda", subtitle: "Remodelación, terminaciones" },
       owner_id: "A01", simulated: true,
     },
-    fronts, actors, workers, constraints, program_reference,
+    fronts, actors, workers, constraints, commitments, program_reference,
     program_items: [], site_updates: [], messages, findings: [], calls: [],
   };
 }
