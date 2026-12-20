@@ -79,7 +79,17 @@ Rules index:
 - [writing](docs/rules/writing.md): writing a PR body, a doc, a lesson card, demo text, the pitch or
   a Discord report longer than a few lines.
 
-Lessons:
+### Context and learning
+
+Use the context you need. Filter large outputs and reuse evidence when useful. If context
+starts high, usage spikes or work repeats, cut avoidable work and flag the evidence with a
+measurable improvement. Distinguish initial load, growth and actual cost.
+
+Learn from mistakes, corrections and failed safeguards. Check relevant lessons by name,
+fix what you can within scope and verify the result. Use the process below to capture what
+happened, how to prevent a repeat and how to check it. Keep private details out.
+
+### Lessons
 
 - Run the skill `lessons-learned` on your task branch when you finish a task, before you post the
   head SHA for review. Not in review sessions, on `main`, on a draft PR still in progress, or after a
