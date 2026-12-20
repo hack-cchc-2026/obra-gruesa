@@ -718,6 +718,7 @@ function renderTabbar() {
   }).join("");
 }
 function showTab(id) {
+  if (S.auto && id !== "revisiones") S.auto.stop = true;
   S.tab = id;
   for (const t of TABS) $(`#v-${t.id}`).hidden = t.id !== id;
   $("#stamp-pop").hidden = true;
@@ -1081,6 +1082,7 @@ async function applyRecommended() {
       btn.classList.add("agent-press");
       await sleep(300);
       btn.classList.toggle("agent-press", false);
+      if (S.auto.stop || S.tab !== "revisiones") break;
       await decide(decision, { agent: true });
       S.auto.done++;
       renderAuto();

@@ -303,6 +303,33 @@ test("Aplicar lo recomendado queues each undecided card with the agent's option,
   assert.equal(run("S.decisions.A ?? null"), null, "a manual press waits while the agent is applying");
 });
 
+for (const [scenario, onPoint, onPress] of [
+  ["stop during the press", "", "S.auto.stop = true"],
+  ["leave during the press", "", 'showTab("programa")'],
+  ["leave and return while pointing", 'showTab("programa"); showTab("revisiones")', ""],
+  ["finish normally", "", ""],
+]) {
+  test(`automatic recommendations: ${scenario}`, async () => {
+    const { context, run } = pageContext({ setTimeout: (fn) => fn(), history: { replaceState() {} } });
+    await runInContext(`
+      S.tab = "revisiones";
+      S.changes = [{ id: "A", front_id: "F01", verdict: "avance" }];
+      R = { recommend: () => ({ opcion: "por_revisar" }) };
+      renderView = renderTabbar = renderRevisiones = failure = () => {};
+      const classList = { add() {}, toggle() {} };
+      document.body = { classList };
+      $(".rv-rec").classList = $("#rv-card").classList = classList;
+      Object.assign($('.rv-btn[data-decision="por_revisar"]'), {
+        scrollIntoView() { ${onPoint} },
+        classList: { ...classList, add() { ${onPress} } },
+      });
+      applyRecommended();
+    `, context);
+    assert.deepEqual(run("S.decisions"), onPoint || onPress ? {} : { A: "por_revisar" });
+    assert.equal(run("S.auto"), null);
+  });
+}
+
 test("the review deck shows progress first, then setbacks, then overdue partidas that did not move", () => {
   const { run } = pageContext();
   const ids = run(`reviewChanges([
