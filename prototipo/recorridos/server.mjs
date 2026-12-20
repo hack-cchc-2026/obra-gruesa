@@ -14,6 +14,9 @@ const WEB = path.join(ROOT, "web");
 const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
 const MODELS = path.resolve(process.env.RECONSTRUCTIONS_DIR || path.join(DATA, "modelos"));
+const SPARK = path.join(ROOT, "node_modules/@sparkjsdev/spark/dist/spark.module.js");
+const THREE_PASS = path.join(ROOT, "node_modules/three/examples/jsm/postprocessing/Pass.js");
+const MODEL_NAMES = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb", "modelo.spz", "modelo.ply", "paradas.json"];
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
@@ -119,6 +122,8 @@ function stamp() {
 const routes = [
   ["GET", /^\/vendor\/(three\.(?:module|core)\.js)$/, (req, res, url, [file]) =>
     serveFile(res, path.join(THREE, file))],
+  ["GET", /^\/vendor\/spark\.module\.js$/, (req, res) => serveFile(res, SPARK)],
+  ["GET", /^\/vendor\/addons\/postprocessing\/Pass\.js$/, (req, res) => serveFile(res, THREE_PASS)],
   ["GET", /^\/vendor\/(addons\/(?:loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils))\.js)$/, (req, res, url, [file]) =>
     serveFile(res, path.join(THREE, file))],
 
@@ -172,13 +177,12 @@ const routes = [
     serveFile(res, path.join(framesDirFor(id), file), "public, max-age=3600")],
 
   ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos$/, async (req, res, url, [id]) => {
-    const names = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb"];
-    const files = await Promise.all(names.map(async (name) =>
+    const files = await Promise.all(MODEL_NAMES.map(async (name) =>
       await modelExists(path.join(MODELS, id, name)) ? name : null));
     send(res, 200, { files: files.filter(Boolean) });
   }],
-  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos\/(modelo|piso-[0-2])\.glb$/, (req, res, url, [id, model]) =>
-    serveFile(res, path.join(MODELS, id, `${model}.glb`))],
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos\/([^/]+)$/, (req, res, url, [id, model]) =>
+    MODEL_NAMES.includes(model) ? serveFile(res, path.join(MODELS, id, model)) : send(res, 404, { mensaje: "No existe" })],
 
   ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
     if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });
