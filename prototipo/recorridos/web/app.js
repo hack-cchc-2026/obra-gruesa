@@ -1,6 +1,6 @@
-// Recorridos: four tabs for the day. Programa (the Gantt with today's stamps), Fuentes (video, WhatsApp
+// Recorridos: five tabs for the day. Programa (the Gantt with today's stamps), Fuentes (video, WhatsApp
 // and documents, mounted from fuentes.js), Revisiones pendientes (one card per reported change: accept,
-// reject or leave por revisar) and Resumen (the plano by progress, accept the update). Everything on
+// reject or leave por revisar), Mañana (next day) and Resumen (the plano by progress, accept the update). Everything on
 // screen comes from /api/estado, /api/fuentes and the SSE stream /api/eventos; the OT's decisions live
 // in this page until the OT accepts the update, and then the server keeps them.
 
@@ -89,6 +89,7 @@ const TABS = [
   { id: "programa", label: "Programa", icon: "gantt" },
   { id: "fuentes", label: "Fuentes", icon: "doc" },
   { id: "revisiones", label: "Revisiones pendientes", icon: "camera" },
+  { id: "manana", label: "Mañana", icon: "clock" },
   { id: "resumen", label: "Resumen", icon: "plan" },
 ];
 // Furnished bedrooms only count as the state of their frente; their frames are never highlighted.
@@ -704,6 +705,7 @@ function tabStatus(id) {
     const done = list.filter((c) => S.decisions[c.id]).length;
     return { s: done >= list.length ? "done" : "live", t: `${done} de ${list.length} revisados` };
   }
+  if (id === "manana") return { s: "", t: S.obra?.tomorrow ? dayLabel(S.obra.tomorrow, true) : "plan del día" };
   if (!reviewReady()) return { s: "", t: "después de revisar" };
   return S.aceptado ? { s: "done", t: "aceptado" } : { s: "", t: "por aceptar" };
 }
@@ -732,7 +734,8 @@ function renderView() {
     renderSide();
   } else if (S.tab === "revisiones") {
     renderRevisiones(true);
-  } else if (S.tab === "resumen") renderSummary();
+  } else if (S.tab === "manana") renderTomorrow();
+  else if (S.tab === "resumen") renderSummary();
 }
 
 /* ---------- Revisiones pendientes: load and read the walkthrough ---------- */
@@ -1249,6 +1252,10 @@ const AVISO_ORDER = { en_riesgo: 0, confirmar: 1, depende: 2 };
 const avisos = () => (S.manana || []).filter((m) => m.status in AVISO_ORDER).sort((a, b) => AVISO_ORDER[a.status] - AVISO_ORDER[b.status]);
 function headline(m) {
   if (!m.reasons.length) return item(m.item_id).name;
+  if (m.reasons[0].type === "doble_asignacion") {
+    const other = m.reasons[0].refs.map((id) => item(id)?.name).filter(Boolean);
+    return `La cuadrilla también tiene a cargo ${other.join(" y ")}.`;
+  }
   return cleanText(m.reasons[0].text.split(":")[0]);
 }
 const followTarget = (m) => (m.follow.length ? m : S.manana.find((x) => x.id === m.blocked_by && x.follow.length));
@@ -1270,6 +1277,15 @@ function renderSide() {
     const m = MARK[pi.mark], it = item(pi.id);
     return `<div class="sl-row"><span class="mini-st ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span><div><b>${esc(it.name)}</b><small>${esc(front(it.front_id).name)} · ${m.word}</small></div></div>`;
   };
+  const review = reviewList().filter((c) => S.decisions[c.id] === "por_revisar");
+  el.innerHTML = `
+    ${review.length ? `<section class="sl rev"><h3><span class="sl-dot"></span>Por revisar<b>${review.length}</b></h3>${review.map((c) => `<div class="sl-row"><span class="mini-st rev">?</span><div><b>${esc(cardTitle(c))}</b><small>${esc(front(c.front_id)?.name || "")} · mantiene su estado anterior</small></div></div>`).join("")}</section>` : ""}
+    <section class="sl late"><h3><span class="sl-dot"></span>Atrasado<b>${late.length}</b></h3>${late.length ? late.map(row).join("") : `<p class="sl-empty">Nada atrasado según el recorrido</p>`}</section>
+    <section class="sl ok"><h3><span class="sl-dot"></span>Al día<b>${onTrack.length}</b></h3>${onTrack.map(row).join("")}</section>`;
+}
+
+let tomorrowView;
+function renderTomorrow() {
   const av = avisos().map((m) => {
     const st = STATUS[m.status];
     const target = followTarget(m);
@@ -1278,18 +1294,20 @@ function renderSide() {
     const replied = allSent && sent.every((f) => msgFor(target.id, f.to_id).reply);
     const blocker = m.status === "depende" && S.manana.find((x) => x.id === m.blocked_by);
     const sub = blocker ? `Depende de ${item(blocker.item_id).name.toLowerCase()}` : headline(m);
-    const who = target ? actor(target.follow[0].to_id).name.split(" ")[0] : "";
+    const recipient = target && actor(target.follow[0].to_id);
+    const team = recipient?.specialty || recipient?.role.split(" (")[0];
     const btn = !target ? "" : allSent
       ? `<button class="aviso-btn sent" data-wa="${target.id}">${icon(replied ? "check" : "clock", 18)}<span>${replied ? "Respondió" : "Esperando"}</span></button>`
-      : `<button class="aviso-btn" data-wa="${target.id}">${icon("whatsapp", 20)}<span>Seguir<small>a ${esc(who)}</small></span></button>`;
+      : `<button class="aviso-btn" data-wa="${target.id}">${icon("whatsapp", 20)}<span>Seguir<small>${esc(team)}</small></span></button>`;
     return `<div class="aviso" style="--kc:${st.kc};--kc-ink:${st.ink}"><div class="av-main"><span class="av-st"><i></i>${st.label}</span><b>${esc(item(m.item_id).name)}</b><small>${esc(sub)}</small></div>${btn}</div>`;
   });
-  const review = reviewList().filter((c) => S.decisions[c.id] === "por_revisar");
-  el.innerHTML = `
-    ${review.length ? `<section class="sl rev"><h3><span class="sl-dot"></span>Por revisar<b>${review.length}</b></h3>${review.map((c) => `<div class="sl-row"><span class="mini-st rev">?</span><div><b>${esc(cardTitle(c))}</b><small>${esc(front(c.front_id)?.name || "")} · mantiene su estado anterior</small></div></div>`).join("")}</section>` : ""}
-    <section class="sl late"><h3><span class="sl-dot"></span>Atrasado<b>${late.length}</b></h3>${late.length ? late.map(row).join("") : `<p class="sl-empty">Nada atrasado según el recorrido</p>`}</section>
-    <section class="sl ok"><h3><span class="sl-dot"></span>Al día<b>${onTrack.length}</b></h3>${onTrack.map(row).join("")}</section>
-    <section class="sl avisos"><h3>${icon("whatsapp", 18)}Avisos para hoy<b>${av.length}</b></h3>${av.length ? av.join("") : `<p class="sl-empty">${S.manana ? "Sin riesgos para mañana" : "Calculando los riesgos de mañana"}</p>`}<p class="sl-note">Mensajes simulados para la demo · nada se envía sin tu toque</p></section>`;
+  $("#v-manana").innerHTML = tomorrowView(S.obra, programPlan(), S.decisions, S.manana, {
+    esc, dayLabel, icon, changes: S.changes, confirmed: Boolean(S.aceptado),
+  }) +
+    `<section class="sl avisos"><h3>${icon("whatsapp", 18)}Avisos para hoy<b>${av.length}</b></h3>
+      <p class="sl-note">Mensajes simulados. Nada se envía.</p>
+      ${av.length ? av.join("") : `<p class="sl-empty">${S.manana ? "Sin riesgos para mañana" : S.run || S.loading ? "Calculando los riesgos de mañana" : "Carga el recorrido en Fuentes para ver los avisos."}</p>`}
+    </section>`;
 }
 
 /* ---------- WhatsApp follow-up (phone sheet) ---------- */
@@ -1354,7 +1372,7 @@ async function sendPhone() {
   ticks.classList.add("read");
   await sleep(400);
   $("#ph-wait")?.removeAttribute("hidden");
-  if (S.tab === "programa") renderSide();
+  if (S.tab === "manana") renderTomorrow();
 }
 async function simulateReply() {
   const m = S.manana.find((x) => x.id === S.phone.mananaId);
@@ -1369,7 +1387,7 @@ async function simulateReply() {
   await sleep(1300);
   Object.assign(msg, body.mensaje);
   renderPhone(false);
-  if (S.tab === "programa") renderSide();
+  if (S.tab === "manana") renderTomorrow();
 }
 
 /* ---------- Resumen: the plano by progress and the acceptance ---------- */
@@ -1557,7 +1575,7 @@ const HANDLERS = {
   },
   "manana.listo": (d, live) => {
     S.manana = d.manana;
-    if (live && S.tab === "programa") renderSide();
+    if (live && S.tab === "manana") renderTomorrow();
     renderTabbar();
   },
   fuentes: (d) => setFuentes(d),
@@ -1580,6 +1598,7 @@ function connect() {
 async function init() {
   $$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18)));
   const st = await (await fetch("/api/estado")).json();
+  ({ tomorrowView } = await import("./manana.js"));
   S.obra = st.obra;
   S.prev = st.recorridos.find((r) => r.id === "r1");
   S.modulos = st.modulos;
