@@ -59,6 +59,25 @@ test("reading events do not publish descriptions of private frames", async () =>
   ]);
 });
 
+test("the simulated reader publishes only known public example frames, not unclassified uploads", async () => {
+  const r2 = await readJson("recorridos/r2/meta.json");
+  const frames = r2.frames.slice(0, 2);
+  const framesDir = path.join(DATA, "recorridos/r2/frames");
+  const obra = await readJson("obra.json");
+  const { modules, sources } = await loadModules({ forceFixtures: true });
+  async function classifications(id) {
+    const batches = [];
+    await runPipeline({
+      walkthrough: { ...r2, id, frames }, framesDir, obra, paceMs: 0, modules, sources,
+      emit: (event, data) => { if (event === "lectura.lote") batches.push(data); },
+    });
+    return batches.flatMap((batch) => batch.cuadros);
+  }
+
+  assert.deepEqual(await classifications("r2"), [{ t: 2, private: false }]);
+  assert.deepEqual(await classifications("sub-test"), []);
+});
+
 test("the pipeline emits the SSE events of the spec in order, one frames.extraido per frame", async () => {
   const walkthrough = await readJson("recorridos/r2/meta.json");
   const obra = await readJson("obra.json");
