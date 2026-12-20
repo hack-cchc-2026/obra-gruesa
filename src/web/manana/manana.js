@@ -290,9 +290,16 @@
 
   function header(s) {
     const ran = s.meta.audit?.ran_at;
+    const cards = cardsOf(s);
+    const count = (status) => cards.filter((card) => card.status === status).length;
     return `<div class="head">
       <h1>${esc(headDate(s))}</h1>
       ${ran ? `<p>Revisión de las ${esc(hour(ran))}</p>` : ""}
+      ${ran ? `<div class="stats">
+        <span><b>${count("en_riesgo")}</b> en riesgo</span>
+        <span><b>${count("confirmar")}</b> por confirmar</span>
+        <span><b>${count("depende")}</b> dependen</span>
+      </div>` : ""}
     </div>`;
   }
 
