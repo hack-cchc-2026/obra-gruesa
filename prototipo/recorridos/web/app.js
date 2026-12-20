@@ -288,6 +288,20 @@ function showPlanLevel(level) {
 function loadPlanScene() {
   return import("./plan-scene.js");
 }
+async function loadSplatViewpoints(base, files) {
+  if (!files.includes("paradas.json")) return [];
+  const response = await fetch(`${base}/paradas.json`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const poses = await response.json();
+  const isVector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  if (!Array.isArray(poses) || !poses.every((p) => isVector(p?.position) && isVector(p?.direction) && Math.hypot(...p.direction) > 0)) {
+    throw new Error("Paradas de la reconstrucción no válidas");
+  }
+  const orient = ([x, y, z], scale = 1) => [x / scale, -y / scale, -z / scale];
+  return poses.map(({ position, direction }) => ({
+    position: orient(position), direction: orient(direction, Math.hypot(...direction)),
+  }));
+}
 async function showPlanView(view, entry) {
   plan.view = view;
   for (const button of $$("[data-plan-view]")) button.setAttribute("aria-pressed", String(button.dataset.planView === view));
@@ -400,8 +414,9 @@ async function refreshPlanModel() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const { files } = await response.json();
     if (request !== plan.modelRequest || plan.view !== "3d") return;
-    const aligned = files.includes(floor);
-    if (!aligned && !files.includes("modelo.glb")) {
+    const splat = ["modelo.spz", "modelo.ply"].find((name) => files.includes(name));
+    const aligned = !splat && files.includes(floor);
+    if (!splat && !aligned && !files.includes("modelo.glb")) {
       source.textContent = "Reconstrucción no disponible · Esquema no a escala";
       return;
     }
@@ -409,13 +424,20 @@ async function refreshPlanModel() {
     button.textContent = plan.showModel ? "Ver esquema" : "Ver reconstrucción";
     if (!plan.showModel) return;
     source.textContent = "Cargando reconstrucción…";
-    const { GLTFLoader } = await import("/vendor/addons/loaders/GLTFLoader.js");
-    const { scene } = await new GLTFLoader().loadAsync(`${base}/${aligned ? floor : "modelo.glb"}`);
+    let scene, poses;
+    if (splat) {
+      poses = await loadSplatViewpoints(base, files);
+      if (request !== plan.modelRequest || plan.view !== "3d") return;
+      scene = await plan.scene.loadSplat(`${base}/${splat}`);
+    } else {
+      const { GLTFLoader } = await import("/vendor/addons/loaders/GLTFLoader.js");
+      ({ scene } = await new GLTFLoader().loadAsync(`${base}/${aligned ? floor : "modelo.glb"}`));
+    }
     if (request !== plan.modelRequest || plan.view !== "3d") {
       plan.scene.disposeModel(scene);
       return;
     }
-    plan.scene.setModel(scene, aligned);
+    plan.scene.setModel(scene, aligned, poses);
     plan.hasModel = true;
     renderPlanNavigation();
     source.textContent = aligned

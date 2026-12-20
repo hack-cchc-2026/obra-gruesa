@@ -32,6 +32,9 @@ test("reconstructions are optional and belong to one walkthrough", { timeout: 50
   const sample = Buffer.from("glTF");
   await writeFile(path.join(dir, "r2", "piso-0.glb"), sample);
   await writeFile(path.join(dir, "r2", "private.glb"), sample);
+  await writeFile(path.join(dir, "r2", "modelo.spz"), "SPZ");
+  await writeFile(path.join(dir, "r2", "paradas.json"), "[]");
+  await writeFile(path.join(dir, "r2", "private.spz"), "private");
   const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], {
     env: { ...process.env, HOST: "127.0.0.1", PORT: "0", RECONSTRUCTIONS_DIR: dir },
     stdio: ["ignore", "pipe", "inherit"],
@@ -42,14 +45,16 @@ test("reconstructions are optional and belong to one walkthrough", { timeout: 50
     if (!line.startsWith("Recorridos en ")) continue;
     const [, url] = line.match(/^Recorridos en (\S+)/);
     const list = (id) => fetch(`${url}/api/recorridos/${id}/modelos`).then((res) => res.json());
-    assert.deepEqual(await list("r2"), { files: ["piso-0.glb"] });
+    assert.deepEqual(await list("r2"), { files: ["piso-0.glb", "modelo.spz", "paradas.json"] });
     assert.deepEqual(await list("r1"), { files: [] });
-    for (const route of ["r1/modelos/piso-0.glb", "r2/modelos/private.glb"]) {
+    for (const route of ["r1/modelos/piso-0.glb", "r2/modelos/private.glb", "r2/modelos/private.spz"]) {
       assert.equal((await fetch(`${url}/api/recorridos/${route}`)).status, 404);
     }
     const res = await fetch(`${url}/api/recorridos/r2/modelos/piso-0.glb`);
     assert.equal(res.headers.get("content-type"), "model/gltf-binary");
     assert.deepEqual(Buffer.from(await res.arrayBuffer()), sample);
+    assert.equal(await fetch(`${url}/api/recorridos/r2/modelos/modelo.spz`).then((res) => res.text()), "SPZ");
+    assert.deepEqual(await fetch(`${url}/api/recorridos/r2/modelos/paradas.json`).then((res) => res.json()), []);
     return;
   }
   assert.fail("The server exited before it started listening");

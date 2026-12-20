@@ -26,7 +26,7 @@ def publish_model(source, destination):
         pending.replace(destination)
 
 
-def global_models(images, db, sparse, threads):
+def prepare_global_features(images, db, threads):
     try:
         import pycolmap
     except ImportError:
@@ -38,6 +38,11 @@ def global_models(images, db, sparse, threads):
                               extraction_options=extraction, device=pycolmap.Device.cpu)
     pycolmap.match_sequential(db, pycolmap.FeatureMatchingOptions(num_threads=threads, guided_matching=True),
                              pycolmap.SequentialPairingOptions(overlap=14, num_threads=threads), device=pycolmap.Device.cpu)
+    return pycolmap
+
+
+def global_models(images, db, sparse, threads):
+    pycolmap = prepare_global_features(images, db, threads)
     mapping = pycolmap.GlobalPipelineOptions(num_threads=threads, random_seed=42)
     mapping.mapper.global_positioning.use_gpu = False
     mapping.mapper.bundle_adjustment.ceres.use_gpu = False

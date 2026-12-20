@@ -1,0 +1,62 @@
+import argparse
+import json
+from pathlib import Path
+
+import pycolmap
+
+from reconstruir import global_models, prepare_global_features
+
+
+def viewpoints(model):
+    for image in sorted(model.images.values(), key=lambda image: image.name):
+        if not image.has_pose:
+            continue
+        camera_to_world = image.cam_from_world().inverse()
+        yield {
+            "position": camera_to_world.translation.tolist(),
+            "direction": camera_to_world.rotation.matrix()[:, 2].tolist(),
+        }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Registra cuadros revisados y prepara la entrada de gsplat.")
+    parser.add_argument("frames", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--mapper", choices=("global", "incremental"), default="global")
+    parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--anchor")
+    args = parser.parse_args()
+    frames, output = args.frames.resolve(), args.output.resolve()
+    inputs = sum(p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"} for p in frames.iterdir())
+    if inputs < 3 or args.threads < 1:
+        parser.error("Se necesitan al menos tres cuadros y un hilo.")
+    output.mkdir(parents=True, exist_ok=False)
+    sparse = output / "componentes"
+    sparse.mkdir()
+    db = output / "frames.db"
+    if args.mapper == "global":
+        global_models(frames, db, sparse, args.threads)
+    else:
+        prepare_global_features(frames, db, args.threads)
+        options = pycolmap.IncrementalPipelineOptions(num_threads=args.threads, min_model_size=3, random_seed=42)
+        pycolmap.incremental_mapping(db, frames, sparse, options)
+    candidates = []
+    for directory in sorted(sparse.iterdir()):
+        if not (directory / "images.bin").is_file():
+            continue
+        model = pycolmap.Reconstruction(directory)
+        if args.anchor and not any(image.name == args.anchor and image.has_pose for image in model.images.values()):
+            continue
+        candidates.append((model.num_reg_images(), model, directory))
+    if not candidates or max(row[0] for row in candidates) < 3:
+        raise SystemExit("No se encontró un tramo conectado con al menos tres cuadros y el ancla solicitada.")
+    count, model, directory = max(candidates, key=lambda row: row[0])
+    dataset = output / "dataset"
+    pycolmap.undistort_images(dataset, directory, frames, num_threads=args.threads)
+    (dataset / "paradas.json").write_text(json.dumps(list(viewpoints(model))))
+    print(f"Cuadros registrados: {count}/{inputs}; puntos: {model.num_points3D()}; "
+          f"error de reproyección medio: {model.compute_mean_reprojection_error():.3f} px.")
+
+
+if __name__ == "__main__":
+    main()

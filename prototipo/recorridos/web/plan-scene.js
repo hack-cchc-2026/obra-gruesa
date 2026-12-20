@@ -93,7 +93,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   const edges = new THREE.EdgesGeometry(geometry);
   let rooms = [], walls = [], markers = [], mode = "orbit", visible = false;
-  let floor, scan;
+  let floor, scan, spark;
   let distance = 23, yaw = -.66, pitch = .79, drag;
   let walkX = 0, walkZ = 0, walkY = EYE, walkYaw = 0, walkPitch = 0;
   let frame = 0, previous = 0;
@@ -172,6 +172,10 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
     update();
   }
   function disposeModel(model) {
+    if (model.dispose) {
+      model.dispose();
+      return;
+    }
     const resources = new Set();
     model.traverse((object) => {
       if (!object.isMesh) return;
@@ -183,18 +187,38 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
     });
     resources.forEach((resource) => resource.dispose());
   }
-  function setModel(model, aligned) {
+  async function loadSplat(url) {
+    const { SparkRenderer, SplatMesh } = await import("/vendor/spark.module.js");
+    if (!spark) {
+      spark = new SparkRenderer({ renderer, onDirty: () => requestAnimationFrame(draw) });
+      scene.add(spark);
+    }
+    const model = new SplatMesh({ url });
+    model.rotation.x = Math.PI;
+    try {
+      await model.initialized;
+      return model;
+    } catch (error) {
+      model.dispose();
+      throw error;
+    }
+  }
+  function setModel(model, aligned, splatViewpoints) {
     if (model === capture.children[0] || (!model && !scan)) return;
     if (model) {
-      const bounds = new THREE.Box3().setFromObject(model, true);
+      const splat = splatViewpoints !== undefined;
+      if (splat) model.updateMatrixWorld();
+      const bounds = splat
+        ? model.getBoundingBox().applyMatrix4(model.matrixWorld)
+        : new THREE.Box3().setFromObject(model, true);
       if (bounds.isEmpty()) { disposeModel(model); throw new Error("Modelo 3D vacío"); }
       const size = bounds.getSize(new THREE.Vector3()).length();
       const anchor = model.getObjectByName("Recorrido");
-      const viewpoints = anchor?.userData.viewpoints ? JSON.parse(anchor.userData.viewpoints) : [];
+      const viewpoints = splat ? splatViewpoints : anchor?.userData.viewpoints ? JSON.parse(anchor.userData.viewpoints) : [];
       const walkBounds = bounds.clone();
       for (const { position } of viewpoints) walkBounds.expandByPoint(new THREE.Vector3(...position));
       walkBounds.expandByScalar(size * .15);
-      model.traverse((object) => {
+      if (!splat) model.traverse((object) => {
         if (!object.isMesh) return;
         const fromMaterial = (mat) => {
           const unlit = new THREE.MeshBasicMaterial({ map: mat.map, color: mat.color, vertexColors: mat.vertexColors, side: THREE.DoubleSide });
@@ -203,7 +227,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
         };
         object.material = Array.isArray(object.material) ? object.material.map(fromMaterial) : fromMaterial(object.material);
       });
-      scan = { bounds, walkBounds, size, aligned, viewpoints };
+      scan = { bounds, walkBounds, size, aligned, viewpoints, splat };
     } else scan = null;
     for (const previous of capture.children) disposeModel(previous);
     capture.clear();
@@ -418,12 +442,13 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2), camera);
     if (scan) {
+      if (!scan.viewpoints.length) return;
       const hit = ray.intersectObject(capture)[0];
-      if (!hit?.face || Math.abs(hit.face.normal.clone().applyNormalMatrix(
-        new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).y) < .55) return;
+      if (!hit || (!scan.splat && (!hit.face || Math.abs(hit.face.normal.clone().applyNormalMatrix(
+        new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).y) < .55))) return;
       let nearest, best = (scan.size * .2) ** 2;
       for (const [index, { position: [x, y, z] }] of scan.viewpoints.entries()) {
-        if (y <= hit.point.y) continue;
+        if (!scan.splat && y <= hit.point.y) continue;
         const distance = (x - hit.point.x) ** 2 + (z - hit.point.z) ** 2 + (y - hit.point.y) ** 2;
         if (distance < best) [nearest, best] = [index, distance];
       }
@@ -461,7 +486,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
   canvas.addEventListener("pointermove", (e) => {
     if (drag?.id !== e.pointerId) {
       if (!placing && mode !== "walk") return;
-      const target = destination(e);
+      const target = scan?.splat ? null : destination(e);
       ring.visible = !!target;
       if (target) {
         ring.position.copy(target.point);
@@ -510,7 +535,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
   const resize = new ResizeObserver(draw);
   resize.observe(host);
   return {
-    setLevel, setMode, setModel, disposeModel, step, update, placeAt, setPlacing, followRoute, goToDestination,
+    setLevel, setMode, setModel, loadSplat, disposeModel, step, update, placeAt, setPlacing, followRoute, goToDestination,
     hasRoute: () => !!scan?.viewpoints.length,
     setVisible(next) {
       visible = next;

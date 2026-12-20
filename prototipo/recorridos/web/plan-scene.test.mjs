@@ -88,6 +88,28 @@ test("a calibrated reconstruction preserves a downward pitch while facing +Z", (
   assert.ok(camera().getWorldDirection(new THREE.Vector3()).distanceTo(direction) < 1e-10);
 });
 
+test("a splat uses its supplied route and releases its buffers when switching periods", () => {
+  const { view, camera, nextFrame } = testScene();
+  const splat = new THREE.Group();
+  splat.getBoundingBox = () => new THREE.Box3(new THREE.Vector3(-2, -2, -2), new THREE.Vector3(2, 2, 2));
+  let disposed = false;
+  splat.dispose = () => { disposed = true; };
+  view.setVisible(true);
+  view.setMode("walk");
+  view.setModel(splat, false, [
+    { position: [0, 0, 1], direction: [0, 0, -1] },
+    { position: [0, 0, -1], direction: [0, 0, -1] },
+  ]);
+  assert.equal(view.hasRoute(), true);
+  assert.equal(camera().position.z, 1);
+  view.followRoute(1);
+  for (let i = 0; i < 30; i++) nextFrame();
+  assert.equal(camera().position.z, -1);
+  view.setModel(null);
+  assert.equal(view.hasRoute(), false);
+  assert.equal(disposed, true);
+});
+
 test("route arrows glide through the registered camera stops and back", () => {
   const { view, camera, nextFrame } = testScene();
   const scan = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3));

@@ -1,7 +1,33 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+test("splat frame extraction rejects soft and unapproved video intervals", (t) => {
+  const python = process.env.RECONSTRUCTION_PYTHON || "python3";
+  if (spawnSync(python, ["-c", "import cv2, numpy"]).status !== 0 ||
+      spawnSync("ffmpeg", ["-version"]).status !== 0) return t.skip("Requiere FFmpeg y OpenCV");
+  const work = mkdtempSync(path.join(tmpdir(), "recorridos-splat-frames-"));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const video = path.join(work, "test.mp4"), approved = path.join(work, "approved");
+  const make = spawnSync("ffmpeg", [
+    "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x96:r=24:d=2",
+    "-f", "lavfi", "-i", "color=black:s=160x96:r=24:d=1",
+    "-filter_complex", "[0:v][1:v]concat=n=2:v=1:a=0", "-c:v", "libx264", video,
+  ], { encoding: "utf8" });
+  assert.equal(make.status, 0, make.stderr);
+  const extract = spawnSync(python, [
+    "-B", fileURLToPath(new URL("./extraer-splats.py", import.meta.url)),
+    video, approved, "--keep", "0", ".8", "--keep", "2", "3",
+  ], { encoding: "utf8" });
+  assert.equal(extract.status, 0, extract.stderr);
+  const frames = readdirSync(approved).map((name) => Number.parseInt(name, 10));
+  assert.equal(frames.length, 3);
+  assert.ok(frames.every((stamp) => stamp < 800));
+});
 
 test("publishing a GLB preserves the previous model across a partial copy", (t) => {
   const run = spawnSync("python3", ["-B", "-c", `
