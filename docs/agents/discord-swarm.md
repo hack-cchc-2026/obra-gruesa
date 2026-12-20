@@ -139,12 +139,11 @@ their cursors keep the place.
   3. Post the PR link in the thread and copy `Archivos:` and `Estado:` into its first post.
 
   The `choques` job of `CI` (`tools/choques/choques.mjs`) fails when an older open PR (lower
-  number), draft or not, changes or reserves one of the same paths, and names that PR and the paths.
-  A PR ends on the branch at the bottom of its stack: its base, followed down through the heads of
-  open PRs. When a stack ends on the branch of a merged PR, GitHub may list `main`'s later changes
-  as its files. So a PR whose own stack ends there fails with the command to set the base of the
-  bottom PR to the branch that PR merged into, and an overlap with the file list of an older PR on such a stack is a
-  warning, not a failure (what it reserves in `Archivos:` still fails). The same job fails when the
+  number), draft or not, outside its stack changes or reserves one of the same paths, and names
+  that PR and the paths. A PR ends on the branch at the bottom of its stack: its base, followed down
+  through the heads of open PRs. When a stack ends on the branch of a merged PR, GitHub may list
+  `main`'s later changes as its files: the job warns that PR's author, and a clash with it names the
+  command to set the bottom PR's base to the branch that PR merged into. The same job fails when the
   PR body lacks `Responsable:`, `Hilo:` with the thread's Discord link (not a message link; `sin
   hilo` does not count) or `Done when:`, or
   keeps the template's example text. The older PR holds the reservation and stays green. The newer one withdraws: it drops those paths,
@@ -160,7 +159,7 @@ their cursors keep the place.
   `gh api -X PATCH repos/obra-gruesa-equipo/obra-gruesa/pulls/<n> -f base=<its base>`
   (`gh pr edit --base` fails on this repo); if it was closed, do it before its branch is deleted, because GitHub closes a PR whose base
   branch disappears. Until you do, GitHub lists the later changes of that base as your files, and
-  `choques` fails while your base is the branch of a merged PR, and warns for any other base that no open PR heads. If your scope grows, run step 1 for the
+  `choques` warns that your base is not an open PR, and its clashes may name files you never touched. If your scope grows, run step 1 for the
   new paths, then edit `Archivos:` before you edit the file; saving the PR body runs CI again. A
   newer PR that already holds those paths does not turn yours red, so the check in step 1 is yours
   to make. Keep `Estado:` current in the PR and in the thread (`en revisión <full SHA>` when you

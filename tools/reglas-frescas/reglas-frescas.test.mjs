@@ -134,6 +134,19 @@ test("a shallow clone of a task branch with no merge base still warns", () => {
   assert.match(warning(stale), /AGENTS\.md/);
 });
 
+test("a shallow clone that already has origin/main keeps its merge base", () => {
+  const { root, origin, pushMain } = setup();
+  pushMain({ "src/app.mjs": "v2\n" }, "código");
+  pushMain({ "src/app.mjs": "v3\n" }, "más código");
+  const work = join(root, "depth3");
+  git(root, "clone", "-q", "--depth", "3", `file://${origin}`, work);
+  git(work, "checkout", "-q", "-b", "agente/x/t");
+  commit(work, { "src/app.mjs": "rama\n" }, "trabajo");
+  pushMain({ "src/app.mjs": "v4\n" }, "código nuevo");
+  assert.equal(staleRules(work), null);
+  assert.notEqual(git(work, "merge-base", "HEAD", "origin/main"), "");
+});
+
 test("the fetch never prompts: no terminal prompt and ssh in batch mode, keeping the user's ssh command", () => {
   assert.equal(fetchEnv({}).GIT_TERMINAL_PROMPT, "0");
   assert.equal(fetchEnv({}).GIT_SSH_COMMAND, "ssh -o BatchMode=yes");

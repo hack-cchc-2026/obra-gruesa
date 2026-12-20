@@ -44,8 +44,10 @@ function configuredSsh(cwd) {
 function fetchMain(cwd, timeout) {
   try {
     const env = fetchEnv(process.env, configuredSsh(cwd));
-    // A shallow clone fetches only main's tip; a full fetch of its history would not fit the timeout.
-    const depth = git(cwd, ["rev-parse", "--is-shallow-repository"]) === "true" ? ["--depth=1"] : [];
+    // A shallow clone with no origin/main yet fetches only main's tip: its whole history would not
+    // fit the timeout. With origin/main already there, a plain fetch keeps the history it has.
+    const shallow = git(cwd, ["rev-parse", "--is-shallow-repository"]) === "true";
+    const depth = shallow && !hasOriginMain(cwd) ? ["--depth=1"] : [];
     git(cwd, ["fetch", "--quiet", "--no-tags", ...depth, "origin", "+refs/heads/main:refs/remotes/origin/main"], { timeout, env, detached: true });
     return true;
   } catch {
