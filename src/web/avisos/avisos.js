@@ -341,16 +341,29 @@
       showToast("Completa destinatarios, mensaje y plazo");
       return;
     }
+    if (watchHora && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(watchHora)) {
+      showToast("La hora de vigilancia debe tener formato HH:MM (ej. 13:00)");
+      return;
+    }
     const res = await live.post("/api/avisos", { to_actor_ids: toActorIds, texto, plazo_min: plazoMin });
     if (res.error) {
       showToast(res.error);
       return;
     }
     if (watchHora && res.aviso?.id) {
-      await live.post(`/api/avisos/${encodeURIComponent(res.aviso.id)}/vigilar`, {
+      const vigRes = await live.post(`/api/avisos/${encodeURIComponent(res.aviso.id)}/vigilar`, {
         hora: watchHora,
         condicion: { tipo: "restriccion_liberada", constraint_id: watchConstraint },
       });
+      if (vigRes.error) {
+        ui.draftText = texto;
+        ui.draftPlazo = plazoMin;
+        ui.draftWatchHora = watchHora;
+        ui.draftWatchConstraint = watchConstraint;
+        showToast(`Aviso enviado, pero falló la vigilancia: ${vigRes.error}`);
+        render();
+        return;
+      }
     }
     ui.draftText = "";
     ui.draftWatchHora = "";
