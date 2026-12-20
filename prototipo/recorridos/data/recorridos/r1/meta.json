@@ -1,0 +1,168 @@
+{
+  "id": "r1",
+  "label": "Recorrido anterior",
+  "date": "2026-12-18",
+  "date_label": "Fecha de la demo: el video no trae fecha de grabación",
+  "source": "video",
+  "file": "video-1-recibido-2026-12-19-1106.mp4",
+  "sha256": "d3aede1de8af318f973c8b6b056282635d99ee7f70f66b3f5f29d362739b7779",
+  "author_id": "A02",
+  "frames": [
+    {
+      "t": 0,
+      "file": "t001.jpg"
+    },
+    {
+      "t": 2,
+      "file": "t002.jpg"
+    },
+    {
+      "t": 4,
+      "file": "t003.jpg"
+    },
+    {
+      "t": 6,
+      "file": "t004.jpg"
+    },
+    {
+      "t": 8,
+      "file": "t005.jpg"
+    },
+    {
+      "t": 10,
+      "file": "t006.jpg"
+    },
+    {
+      "t": 12,
+      "file": "t007.jpg"
+    },
+    {
+      "t": 14,
+      "file": "t008.jpg"
+    },
+    {
+      "t": 16,
+      "file": "t009.jpg"
+    },
+    {
+      "t": 18,
+      "file": "t010.jpg"
+    },
+    {
+      "t": 20,
+      "file": "t011.jpg"
+    },
+    {
+      "t": 22,
+      "file": "t012.jpg"
+    },
+    {
+      "t": 24,
+      "file": "t013.jpg"
+    },
+    {
+      "t": 26,
+      "file": "t014.jpg"
+    },
+    {
+      "t": 28,
+      "file": "t015.jpg"
+    },
+    {
+      "t": 30,
+      "file": "t016.jpg"
+    },
+    {
+      "t": 32,
+      "file": "t017.jpg"
+    },
+    {
+      "t": 34,
+      "file": "t018.jpg"
+    },
+    {
+      "t": 36,
+      "file": "t019.jpg"
+    },
+    {
+      "t": 38,
+      "file": "t020.jpg"
+    },
+    {
+      "t": 40,
+      "file": "t021.jpg"
+    },
+    {
+      "t": 42,
+      "file": "t022.jpg"
+    },
+    {
+      "t": 44,
+      "file": "t023.jpg"
+    },
+    {
+      "t": 46,
+      "file": "t024.jpg"
+    },
+    {
+      "t": 48,
+      "file": "t025.jpg"
+    },
+    {
+      "t": 50,
+      "file": "t026.jpg"
+    },
+    {
+      "t": 52,
+      "file": "t027.jpg"
+    },
+    {
+      "t": 54,
+      "file": "t028.jpg"
+    },
+    {
+      "t": 56,
+      "file": "t029.jpg"
+    },
+    {
+      "t": 58,
+      "file": "t030.jpg"
+    },
+    {
+      "t": 60,
+      "file": "t031.jpg"
+    },
+    {
+      "t": 62,
+      "file": "t032.jpg"
+    },
+    {
+      "t": 64,
+      "file": "t033.jpg"
+    },
+    {
+      "t": 66,
+      "file": "t034.jpg"
+    },
+    {
+      "t": 68,
+      "file": "t035.jpg"
+    },
+    {
+      "t": 70,
+      "file": "t036.jpg"
+    },
+    {
+      "t": 72,
+      "file": "t037.jpg"
+    },
+    {
+      "t": 74,
+      "file": "t038.jpg"
+    },
+    {
+      "t": 76,
+      "file": "t039.jpg"
+    }
+  ]
+}

@@ -1,0 +1,383 @@
+// Recorridos prototype server: node:http, no dependencies, port 4320.
+// Serves web/, the frames of each walkthrough, and the API and SSE stream of SPEC.md.
+import http from "node:http";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
+import { pipeline as streamPipeline } from "node:stream/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
+import { detectTipo, emptyFuentes, FuenteInvalida, loadEjemplo, TIPOS, withEjemplo, withVideo } from "./lib/fuentes.mjs";
+import { acceptedRecord } from "./lib/aceptar.mjs";
+import { ask } from "./lib/llm.mjs";
+import { cargarRegistro } from "./lib/agentes/registro.mjs";
+import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
+import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo } from "./lib/orquestador.mjs";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const DATA = path.join(ROOT, "data");
+const WEB = path.join(ROOT, "web");
+const THREE = path.join(ROOT, "../maqueta/vendor");
+const UPLOADS = path.join(DATA, "subidas");
+const FUENTES = path.join(DATA, "fixtures", "fuentes");
+const ROUTES = path.join(ROOT, "routes");
+const MODELS = path.resolve(process.env.RECONSTRUCTIONS_DIR || path.join(DATA, "modelos"));
+const SPARK = path.join(ROOT, "node_modules/@sparkjsdev/spark/dist/spark.module.js");
+const THREE_PASS = path.join(ROOT, "node_modules/three/examples/jsm/postprocessing/Pass.js");
+const MODEL_NAMES = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb", "modelo.spz", "modelo.ply", "paradas.json"];
+const PORT = Number(process.env.PORT || 4320);
+const HOST = process.env.HOST || "127.0.0.1";
+const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
+const COMMITTED = new Set(["r1", "r2"]);
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".glb": "model/gltf-binary" };
+
+const readJson = async (file) => JSON.parse(await fsp.readFile(file, "utf8"));
+const obra = await readJson(path.join(DATA, "obra.json"));
+const r1 = await readJson(path.join(DATA, "recorridos", "r1", "meta.json"));
+const r2 = await readJson(path.join(DATA, "recorridos", "r2", "meta.json"));
+const { modules, sources } = await loadModules();
+const ejemploFuentes = await loadEjemplo(FUENTES);
+for (const [file, source] of Object.entries(sources)) {
+  console.log(`[pipeline] lib/${file}: ${source === "real" ? "módulo real" : "stand-in con data/fixtures"}`);
+}
+const registro = await cargarRegistro({ ejemplo: ejemploFuentes });
+const estado = createEstadoAgentes({ registro, emit });
+const orquestador = createOrquestador({
+  obra, ask, eventos: estado, emit,
+  contexto: () => ({ planItems: state.plan_update?.items ?? [], decisiones: state.decisiones ?? null }),
+});
+
+// Replies the demo shows after "Seguir". They are simulated and the page labels them as such.
+const SIMULATED_REPLIES = {
+  "M1:A03": "Dale. Partimos a las 8:00 por el tramo de abajo y dejamos paso libre hasta las 10:00.",
+  "M2:A05": "Quedó terminada el sábado. Te mando la foto del muro en un rato.",
+  "M2:A07": "Lo reviso hoy a las 17:00 y te aviso cuando esté firmado.",
+  "M3:A09": "Con 2 no alcanzamos las dos. Movamos el acceso al miércoles.",
+  "M4:A09": "Sí, la retiramos el sábado. Va foto desde la escalera.",
+};
+
+let state = freshState();
+function freshState() {
+  return { run: null, running: false, log: [], recorridos: [r1], front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, decisiones: null };
+}
+
+const clients = new Set();
+let fuentes = emptyFuentes();
+function setFuentes(next) {
+  fuentes = next;
+  for (const res of clients) res.write(`event: fuentes\ndata: ${JSON.stringify(fuentes)}\n\n`);
+}
+
+function emit(event, data) {
+  const entry = { event, data };
+  state.log.push(entry);
+  if (event === "lectura.listo") state.front_states = data.front_states;
+  if (event === "comparacion.listo") state.changes = data.changes;
+  if (event === "plan.propuesto") state.plan_update = data.plan_update;
+  if (event === "manana.listo") state.manana = data.manana;
+  for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrough }) {
+  walkthrough.frames_dir = framesDir || outDir;
+  state = { ...freshState(), run: walkthrough, running: true };
+  state.recorridos.push(walkthrough);
+  for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
+  setFuentes(withVideo(fuentes, walkthrough));
+  const fuente = fuentes.fuentes.find((f) => f.id === `video-${walkthrough.id}`);
+  const pipelineEmit = (event, data) => {
+    emit(event, data);
+    videoAgent(event, data, walkthrough, fuente);
+  };
+  runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit: pipelineEmit, paceMs: PACE_MS, modules, sources })
+    .catch((e) => console.error("[pipeline]", e))
+    .finally(() => (state.running = false));
+}
+
+// The walkthrough pipeline is the video agent: its steps go to the agents' log, and the changes it
+// found reach the orchestrator once the program update is ready.
+function videoAgent(event, data, walkthrough, fuente) {
+  if (event === "recorrido.creado") {
+    estado.archivos("video", [fuente]);
+    estado.estado("video", "trabajando", fuente.id);
+  }
+  if (event === "lectura.lote") estado.paso("video", `Leí ${data.frames.length} cuadros: ${data.observaciones.length} observaciones.`, fuente.id);
+  if (event === "comparacion.listo") estado.paso("video", `Comparé con el recorrido anterior: ${data.changes.length} cambios.`, fuente.id);
+  if (event === "error") estado.estado("video", "error", fuente.id);
+  if (event !== "plan.propuesto") return;
+  const observaciones = observacionesDeVideo(state.changes, walkthrough);
+  estado.paso("video", `Entregué ${observaciones.length} observaciones al orquestador.`, fuente.id);
+  estado.estado("video", "listo", fuente.id);
+  orquestador.onEntrega({ agente: "video", fuente, observaciones, cambios: state.changes })
+    .catch((e) => console.error("[orquestador]", e));
+}
+
+const agentCtx = (tipo, fuente_id) => ({ obra, ask, now: () => new Date(), paso: (texto) => estado.paso(tipo, texto, fuente_id) });
+
+// A planificación agent may give its partidas only as observations; then they are the day's plan.
+function planificacionDe(tipo, result) {
+  if (result.planificacion !== undefined || tipo !== "planificacion") return result.planificacion;
+  const fuente = result.fuente ?? result.fuentes?.[0];
+  return { fuente_id: fuente?.id ?? null, fecha: obra.today, items: result.observaciones.filter((o) => o.item_id).map((o) => ({ item_id: o.item_id, meta: o.texto || null })) };
+}
+
+/** Runs one agent on an input and hands what it read to the orchestrator; returns it for /api/fuentes. */
+async function runAgent(agent, entrada) {
+  const { tipo } = agent.agente;
+  estado.estado(tipo, "trabajando");
+  let result;
+  try {
+    result = await agent.procesar(entrada, agentCtx(tipo));
+  } catch (e) {
+    estado.estado(tipo, "error");
+    throw e;
+  }
+  const leidas = fuentesDe(result);
+  const observaciones = result.observaciones ?? [];
+  const planificacion = planificacionDe(tipo, result);
+  estado.archivos(tipo, leidas);
+  estado.estado(tipo, "listo", leidas[0]?.id);
+  orquestador.onEntrega({ agente: tipo, fuentes: leidas, observaciones, planificacion })
+    .catch((e) => console.error("[orquestador]", e));
+  return { fuentes: leidas, evidencias: evidenciasDe(observaciones, leidas), planificacion };
+}
+
+function framesDirFor(id) {
+  return COMMITTED.has(id) ? path.join(DATA, "recorridos", id, "frames") : path.join(UPLOADS, id, "frames");
+}
+
+const unavailableFile = (error) => ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(error.code);
+
+async function modelExists(file) {
+  try {
+    await fsp.access(file, fs.constants.R_OK);
+    return (await fsp.stat(file)).isFile();
+  } catch (error) {
+    if (!unavailableFile(error)) throw error;
+    return false;
+  }
+}
+
+function send(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+async function readBody(req) {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  return raw ? JSON.parse(raw) : {};
+}
+
+async function serveFile(res, file, cache = "no-cache") {
+  let handle;
+  try {
+    handle = await fsp.open(file);
+  } catch (error) {
+    if (!unavailableFile(error)) throw error;
+    return send(res, 404, { mensaje: "No existe" });
+  }
+  try {
+    const st = await handle.stat();
+    if (!st.isFile()) return send(res, 404, { mensaje: "No existe" });
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": st.size, "cache-control": cache });
+    await streamPipeline(handle.createReadStream({ autoClose: false }), res);
+  } finally {
+    await handle.close();
+  }
+}
+
+function stamp() {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date());
+  const v = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${v.year}${v.month}${v.day}-${v.hour}${v.minute}${v.second}`;
+}
+
+const routes = [
+  ["GET", /^\/vendor\/(three\.(?:module|core)\.js)$/, (req, res, url, [file]) =>
+    serveFile(res, path.join(THREE, file))],
+  ["GET", /^\/vendor\/spark\.module\.js$/, (req, res) => serveFile(res, SPARK)],
+  ["GET", /^\/vendor\/addons\/postprocessing\/Pass\.js$/, (req, res) => serveFile(res, THREE_PASS)],
+  ["GET", /^\/vendor\/(addons\/(?:loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils))\.js)$/, (req, res, url, [file]) =>
+    serveFile(res, path.join(THREE, file))],
+
+  ["GET", /^\/api\/estado$/, (req, res) =>
+    send(res, 200, {
+      obra,
+      recorridos: state.recorridos,
+      plan_update: state.plan_update ?? undefined,
+      manana: state.manana ?? undefined,
+      seguimiento: state.seguimiento,
+      aceptado: state.aceptado,
+      plan_aceptado: state.plan_aceptado,
+      decisiones: state.decisiones ?? undefined,
+      en_proceso: state.running,
+      modulos: sources,
+    })],
+
+  ["GET", /^\/api\/eventos$/, (req, res) => {
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
+    res.write("retry: 2000\n\n");
+    for (const { event, data } of state.log) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    res.write(`event: fuentes\ndata: ${JSON.stringify(fuentes)}\n\n`);
+    res.write("event: sync\ndata: {}\n\n");
+    clients.add(res);
+    const ping = setInterval(() => res.write(": ping\n\n"), 15000);
+    req.on("close", () => { clients.delete(res); clearInterval(ping); });
+  }],
+
+  ["POST", /^\/api\/recorridos\/ejemplo$/, async (req, res) => {
+    if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
+    const walkthrough = { ...r2 };
+    startRun({ walkthrough, framesDir: framesDirFor("r2") });
+    send(res, 202, { id: walkthrough.id });
+  }],
+
+  ["POST", /^\/api\/recorridos$/, async (req, res, url) => {
+    if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
+    const nombre = path.basename(url.searchParams.get("nombre") || "video.mp4");
+    const id = `sub-${stamp()}`;
+    const dir = path.join(UPLOADS, id);
+    await fsp.mkdir(dir, { recursive: true });
+    const video = path.join(dir, `video${path.extname(nombre) || ".mp4"}`);
+    await streamPipeline(req, fs.createWriteStream(video));
+    const { size } = await fsp.stat(video);
+    if (!size) return send(res, 400, { mensaje: "El video llegó vacío." });
+    const cachedWalkthrough = await findCachedWalkthrough(video, [r1, r2]);
+    const framesDir = cachedWalkthrough && framesDirFor(cachedWalkthrough.id);
+    const walkthrough = { id, label: "Recorrido de hoy", date: obra.today, date_label: "Fecha de la demo: el video no trae fecha de grabación", source: "video", file: nombre, author_id: "A02", frames: [] };
+    startRun({ walkthrough, video, framesDir, outDir: path.join(dir, "frames"), cachedWalkthrough });
+    send(res, 202, { id });
+  }],
+
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/frames\/(t\d{3}\.jpg)$/, (req, res, url, [id, file]) =>
+    serveFile(res, path.join(framesDirFor(id), file), "public, max-age=3600")],
+
+  // The browser and the node tests share one copy of the recommendation rules. Served from lib/
+  // instead of a symlink in web/, which git checks out as a plain text file on Windows.
+  ["GET", /^\/recomendar\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "recomendar.mjs"))],
+
+  ["GET", /^\/api\/fuentes$/, (req, res) => send(res, 200, fuentes)],
+
+  ["POST", /^\/api\/fuentes\/ejemplo$/, async (req, res) => {
+    const tipos = TIPOS.filter((tipo) => ejemploFuentes.fuentes.some((f) => f.tipo === tipo));
+    let next = fuentes;
+    for (const tipo of tipos) next = withEjemplo(next, await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true }));
+    setFuentes(next);
+    send(res, 200, fuentes);
+  }],
+
+  ["POST", /^\/api\/fuentes$/, async (req, res, url) => {
+    let input;
+    if (String(req.headers["content-type"]).startsWith("application/json")) {
+      input = await readBody(req);
+    } else {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      if (!chunks.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
+      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: Buffer.concat(chunks) };
+    }
+    try {
+      const nombre = path.basename(input.nombre || "archivo");
+      const agent = input.tipo ? registro.porTipo(input.tipo) : registro.porTipo(detectTipo(nombre)) ?? registro.porArchivo(nombre);
+      if (!agent) throw new FuenteInvalida(`No reconozco el tipo de "${nombre}". Elige el tipo de fuente.`);
+      if (agent.agente.tipo === "video") throw new FuenteInvalida("El video se sube como recorrido, no como fuente.");
+      setFuentes(withEjemplo(fuentes, await runAgent(agent, { ...input, nombre })));
+    } catch (e) {
+      if (e instanceof FuenteInvalida) return send(res, 400, { mensaje: e.message });
+      throw e;
+    }
+    send(res, 200, fuentes);
+  }],
+
+  ["DELETE", /^\/api\/fuentes$/, (req, res) => {
+    setFuentes(emptyFuentes());
+    orquestador.quitarFuentes().catch((e) => console.error("[orquestador]", e));
+    send(res, 200, fuentes);
+  }],
+
+  ["GET", /^\/api\/fuentes\/media\/([a-z0-9-]+\.svg)$/, (req, res, url, [file]) => serveFile(res, path.join(FUENTES, "media", file))],
+
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos$/, async (req, res, url, [id]) => {
+    const files = await Promise.all(MODEL_NAMES.map(async (name) =>
+      await modelExists(path.join(MODELS, id, name)) ? name : null));
+    send(res, 200, { files: files.filter(Boolean) });
+  }],
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos\/([^/]+)$/, (req, res, url, [id, model]) =>
+    MODEL_NAMES.includes(model) ? serveFile(res, path.join(MODELS, id, model)) : send(res, 404, { mensaje: "No existe" })],
+
+  ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
+    if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });
+    const aceptado = acceptedRecord({ state, body: await readBody(req) });
+    await fsp.writeFile(path.join(DATA, "estado.json"), JSON.stringify(aceptado, null, 2));
+    state.aceptado = { accepted_at: aceptado.accepted_at, accepted_by: aceptado.accepted_by };
+    state.plan_aceptado = aceptado.plan_aceptado;
+    state.decisiones = aceptado.decisiones;
+    send(res, 200, state.aceptado);
+  }],
+
+  ["POST", /^\/api\/seguir$/, async (req, res) => {
+    const { manana_id, to_id } = await readBody(req);
+    const risk = state.manana?.find((m) => m.id === manana_id);
+    const follow = risk?.follow.find((f) => f.to_id === to_id);
+    if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
+    const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
+    state.seguimiento = [...state.seguimiento.filter((m) => m.id !== mensaje.id), mensaje];
+    send(res, 200, { mensaje });
+  }],
+
+  ["POST", /^\/api\/seguir\/([A-Za-z0-9-]+)\/respuesta$/, (req, res, url, [id]) => {
+    const mensaje = state.seguimiento.find((m) => m.id === id);
+    if (!mensaje) return send(res, 404, { mensaje: "Ese seguimiento no existe." });
+    mensaje.reply = { text: SIMULATED_REPLIES[`${mensaje.manana_id}:${mensaje.to_id}`] || "Recibido, te confirmo en un rato.", at: new Date().toISOString(), simulated: true };
+    mensaje.status = "respondido";
+    send(res, 200, { mensaje });
+  }],
+
+  ["POST", /^\/api\/reiniciar$/, (req, res) => {
+    if (state.running) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
+    state = freshState();
+    orquestador.reiniciar();
+    estado.reiniciar();
+    for (const c of clients) c.write(`event: reinicio\ndata: {}\n\n`);
+    setFuentes(emptyFuentes());
+    send(res, 200, {});
+  }],
+];
+
+// Route modules: each routes/*.mjs exports `routes = [[method, regex, handler(req, res, url, params, ctx)]]`.
+const routeFiles = await fsp.readdir(ROUTES).catch((e) => {
+  if (e.code === "ENOENT") return [];
+  throw e;
+});
+for (const file of routeFiles.filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs")).sort()) {
+  const mod = await import(pathToFileURL(path.join(ROUTES, file)).href);
+  if (!Array.isArray(mod.routes)) throw new Error(`routes/${file} no exporta routes`);
+  routes.push(...mod.routes);
+}
+const routeCtx = { send, emit, estado, registro, orquestador, obra, dia: () => ({ state, fuentes }) };
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  try {
+    for (const [method, re, handler] of routes) {
+      const m = url.pathname.match(re);
+      if (m && req.method === method) return await handler(req, res, url, m.slice(1), routeCtx);
+    }
+    if (url.pathname.startsWith("/api/")) return send(res, 404, { mensaje: "Ruta desconocida" });
+    if (req.method !== "GET") return send(res, 405, { mensaje: "Método no permitido" });
+    const file = path.join(WEB, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));
+    if (!file.startsWith(WEB + path.sep)) return send(res, 403, { mensaje: "Fuera de web/" });
+    await serveFile(res, file);
+  } catch (e) {
+    console.error(`[server] ${req.method} ${url.pathname}:`, e);
+    if (!res.headersSent) send(res, 500, { mensaje: e.message });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  const { address, family, port } = server.address();
+  const host = family === "IPv6" ? `[${address}]` : address;
+  console.log(`Recorridos en http://${host}:${port} (DEMO_PACE_MS=${PACE_MS})`);
+});

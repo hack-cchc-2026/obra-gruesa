@@ -1,0 +1,182 @@
+[
+  {
+    "id": "r1-1",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": "P01",
+    "kind": "partida",
+    "front_id": "F03",
+    "state": "sin_empezar",
+    "observed": "Peldaños con revestimiento de madera oscura, sin intervenir",
+    "frame_t": 30,
+    "box": [
+      0.08,
+      0.3,
+      0.84,
+      0.68
+    ],
+    "confidence": 0.9,
+    "frame": "t016.jpg"
+  },
+  {
+    "id": "r1-2",
+    "walkthrough_id": "r1",
+    "constraint_id": "R01",
+    "item_id": "P02",
+    "kind": "restriccion",
+    "front_id": "F02",
+    "state": "pendiente",
+    "observed": "Patio con betonera, tarros y escalera roja; no se ve madera nueva",
+    "frame_t": 22,
+    "box": [
+      0,
+      0.5,
+      1,
+      0.45
+    ],
+    "confidence": 0.7,
+    "frame": "t012.jpg"
+  },
+  {
+    "id": "r1-3",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": null,
+    "kind": "fuera_de_programa",
+    "front_id": "F05",
+    "state": "sin_empezar",
+    "observed": "Piso del hall cubierto con diarios y escombros",
+    "frame_t": 56,
+    "box": [
+      0.05,
+      0.55,
+      0.85,
+      0.45
+    ],
+    "confidence": 0.8,
+    "frame": "t029.jpg"
+  },
+  {
+    "id": "r1-4",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": "P04",
+    "kind": "partida",
+    "front_id": "F05",
+    "state": "sin_empezar",
+    "observed": "Perforaciones en el cielo del hall, sin focos",
+    "frame_t": 60,
+    "box": [
+      0.15,
+      0,
+      0.6,
+      0.18
+    ],
+    "confidence": 0.6,
+    "frame": "t031.jpg"
+  },
+  {
+    "id": "r1-5",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": "P03",
+    "kind": "partida",
+    "front_id": "F05",
+    "state": "sin_empezar",
+    "observed": "Puertas del hall blancas",
+    "frame_t": 60,
+    "box": [
+      0.3,
+      0.25,
+      0.4,
+      0.5
+    ],
+    "confidence": 0.75,
+    "frame": "t031.jpg"
+  },
+  {
+    "id": "r1-6",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": "P11",
+    "kind": "partida",
+    "front_id": "F04",
+    "state": "sin_empezar",
+    "observed": "Piso de vidrio de la pasarela cubierto con diarios",
+    "frame_t": 42,
+    "box": [
+      0.25,
+      0.5,
+      0.6,
+      0.5
+    ],
+    "confidence": 0.8,
+    "frame": "t022.jpg"
+  },
+  {
+    "id": "r1-7",
+    "walkthrough_id": "r1",
+    "constraint_id": "R06",
+    "item_id": "P05",
+    "kind": "restriccion",
+    "front_id": "F07",
+    "state": "pendiente",
+    "observed": "Pieza con ventanal: piso gris con escombros y cajas",
+    "frame_t": 66,
+    "box": [
+      0,
+      0.55,
+      1,
+      0.45
+    ],
+    "confidence": 0.8,
+    "frame": "t034.jpg"
+  },
+  {
+    "id": "r1-8",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": "P14",
+    "kind": "partida",
+    "front_id": "F01",
+    "state": "en_curso",
+    "observed": "Acceso con diarios en el piso, tarros de pintura y materiales envueltos",
+    "frame_t": 2,
+    "box": [
+      0.15,
+      0.65,
+      0.85,
+      0.35
+    ],
+    "confidence": 0.8,
+    "frame": "t002.jpg"
+  },
+  {
+    "id": "r1-9",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": null,
+    "kind": "frente",
+    "front_id": "F06",
+    "state": "terminado",
+    "observed": "Dormitorio amoblado, sin trabajos",
+    "frame_t": 46,
+    "box": null,
+    "confidence": 0.9,
+    "frame": "t024.jpg"
+  },
+  {
+    "id": "r1-10",
+    "walkthrough_id": "r1",
+    "constraint_id": null,
+    "item_id": "P06",
+    "kind": "partida",
+    "front_id": "F09",
+    "state": "no_visto",
+    "observed": "El recorrido no pasa por la oficina 7",
+    "frame_t": null,
+    "box": null,
+    "confidence": 1,
+    "frame": null
+  }
+]

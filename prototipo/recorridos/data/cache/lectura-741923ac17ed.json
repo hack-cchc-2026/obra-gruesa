@@ -1,0 +1,256 @@
+{
+  "key": "lectura-741923ac17ed",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 24582,
+    "cost_usd": 0.0963202,
+    "created_at": "2026-12-19T22:03:19.208Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 32,
+        "seen": "Entrada al acceso con puerta de madera, muro verde claro, piso cubierto con cartón, tarro de pintura",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 34,
+        "seen": "Acceso con piso cubierto de cartón y base de la escalera a la derecha con peldaños grises",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 36,
+        "seen": "Escalera con peldaños grises sin revestimiento oscuro, herramientas y cartón al pie",
+        "front_id": "F03",
+        "private": false
+      },
+      {
+        "t": 38,
+        "seen": "Peldaños con revestimiento gris claro y perfil metálico en el borde, subiendo hacia el hall",
+        "front_id": "F03",
+        "private": false
+      },
+      {
+        "t": 40,
+        "seen": "Últimos peldaños con tono madera y perfil de aluminio, llegando al hall",
+        "front_id": "F03",
+        "private": false
+      },
+      {
+        "t": 42,
+        "seen": "Hall con piso de madera clara nuevo, puerta pintada verde-gris y radiador",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 44,
+        "seen": "Muro verde-gris del hall con radiador y puerta abierta a un dormitorio",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 46,
+        "seen": "Cuadro movido, solo muro",
+        "front_id": null,
+        "private": false
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 32,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con cartón",
+        "box": [
+          0,
+          0.55,
+          1,
+          0.45
+        ],
+        "confidence": 0.7
+      },
+      {
+        "frame_t": 34,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con cartón y restos",
+        "box": [
+          0,
+          0.6,
+          0.7,
+          0.4
+        ],
+        "confidence": 0.8
+      },
+      {
+        "frame_t": 34,
+        "kind": "partida",
+        "front_id": "F03",
+        "item_id": "P01",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Peldaños grises sin el revestimiento oscuro antiguo",
+        "box": [
+          0.62,
+          0.15,
+          0.38,
+          0.7
+        ],
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 36,
+        "kind": "partida",
+        "front_id": "F03",
+        "item_id": "P01",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Peldaños sin revestimiento antiguo, superficie gris",
+        "box": [
+          0.42,
+          0.1,
+          0.58,
+          0.9
+        ],
+        "confidence": 0.7
+      },
+      {
+        "frame_t": 36,
+        "kind": "partida",
+        "front_id": "F03",
+        "item_id": "P02",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Peldaños grises sin madera nueva",
+        "box": [
+          0.42,
+          0.1,
+          0.58,
+          0.9
+        ],
+        "confidence": 0.55
+      },
+      {
+        "frame_t": 36,
+        "kind": "restriccion",
+        "front_id": "F03",
+        "item_id": "P02",
+        "constraint_id": "R02",
+        "state": "cumplida",
+        "observed": "Revestimiento antiguo retirado de los peldaños",
+        "box": [
+          0.42,
+          0.1,
+          0.58,
+          0.9
+        ],
+        "confidence": 0.65
+      },
+      {
+        "frame_t": 38,
+        "kind": "partida",
+        "front_id": "F03",
+        "item_id": "P02",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Peldaños con revestimiento claro nuevo y perfil metálico",
+        "box": [
+          0,
+          0.2,
+          1,
+          0.8
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 38,
+        "kind": "partida",
+        "front_id": "F03",
+        "item_id": "P01",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "No se ve el revestimiento oscuro antiguo",
+        "box": [
+          0,
+          0.2,
+          1,
+          0.8
+        ],
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 40,
+        "kind": "partida",
+        "front_id": "F03",
+        "item_id": "P02",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Peldaños con tono madera y perfil de aluminio",
+        "box": [
+          0,
+          0.35,
+          1,
+          0.65
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 42,
+        "kind": "fuera_de_programa",
+        "front_id": "F05",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de madera clara nuevo y limpio en el hall",
+        "box": [
+          0,
+          0.62,
+          1,
+          0.38
+        ],
+        "confidence": 0.75
+      },
+      {
+        "frame_t": 42,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Puerta del hall pintada verde-gris",
+        "box": [
+          0,
+          0,
+          0.2,
+          0.6
+        ],
+        "confidence": 0.75
+      },
+      {
+        "frame_t": 44,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Puerta verde-gris abierta junto al muro",
+        "box": [
+          0,
+          0,
+          0.15,
+          0.6
+        ],
+        "confidence": 0.5
+      }
+    ]
+  }
+}

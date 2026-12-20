@@ -1,0 +1,51 @@
+{
+  "key": "orquestador-347cbd960e58",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 4282,
+    "cost_usd": 0.0125107,
+    "created_at": "2026-12-20T07:50:25.610Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "C03",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El video, el WhatsApp de Luis con su foto y la foto de obra muestran los peldaños grises, sin el revestimiento antiguo. Las tres fuentes coinciden en que está terminado.",
+          "observacion_ids": [
+            "obs-video-r2-C03",
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida estaba planificada hasta hoy y queda terminada al 100%, es decir, cumplida en plazo. La escalera queda lista para la madera nueva."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "El video, el WhatsApp de Luis y la foto de obra coinciden en que la escalera no tiene el revestimiento antiguo y está terminada.",
+        "observacion_ids": [
+          "obs-video-r2-C03",
+          "obs-whatsapp-ev-wsp-p01",
+          "obs-foto-ev-foto-p01"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "El retiro del revestimiento de la escalera quedó terminado dentro del plazo."
+    ]
+  }
+}

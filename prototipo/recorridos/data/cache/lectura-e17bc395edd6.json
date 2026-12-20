@@ -1,0 +1,262 @@
+{
+  "key": "lectura-e17bc395edd6",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 25899,
+    "cost_usd": 0.0980528,
+    "created_at": "2026-12-19T22:04:06.576Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 64,
+        "seen": "Dormitorio con colchones apoyados contra la pared",
+        "front_id": "F08",
+        "private": true
+      },
+      {
+        "t": 66,
+        "seen": "Ventanal del dormitorio con sillón, vista de la pieza",
+        "front_id": "F08",
+        "private": true
+      },
+      {
+        "t": 68,
+        "seen": "Cuadro movido: muro, aire acondicionado y piso gris, saliendo de la pieza",
+        "front_id": null,
+        "private": false
+      },
+      {
+        "t": 70,
+        "seen": "Hall con pasarela de vidrio, baranda y focos encendidos en el cielo",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 72,
+        "seen": "Hall con focos instalados, puerta verde-gris y piso claro limpio",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 74,
+        "seen": "Hall con foco, puerta verde-gris abierta y piso claro limpio",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 76,
+        "seen": "Puerta verde-gris abierta hacia una pieza con ventanal",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 78,
+        "seen": "Pieza con ventanal, piso terminado y muros pintados, canasto con paño",
+        "front_id": "F07",
+        "private": false
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 64,
+        "kind": "frente",
+        "front_id": "F08",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio amoblado",
+        "box": null,
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 66,
+        "kind": "frente",
+        "front_id": "F08",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio con ventanal y sillón",
+        "box": null,
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 70,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P04",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Focos empotrados con lámpara encendida en el cielo del hall",
+        "box": [
+          0.2,
+          0.04,
+          0.3,
+          0.1
+        ],
+        "confidence": 0.8
+      },
+      {
+        "frame_t": 70,
+        "kind": "partida",
+        "front_id": "F04",
+        "item_id": "P11",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de vidrio de la pasarela a la vista, sin diarios ni protección",
+        "box": [
+          0,
+          0.8,
+          0.9,
+          0.2
+        ],
+        "confidence": 0.55
+      },
+      {
+        "frame_t": 70,
+        "kind": "fuera_de_programa",
+        "front_id": "F05",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de madera clara nuevo y limpio, sin diarios",
+        "box": [
+          0,
+          0.45,
+          0.6,
+          0.4
+        ],
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 72,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P04",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Tres focos empotrados con lámpara en el cielo del hall",
+        "box": [
+          0.35,
+          0.08,
+          0.6,
+          0.15
+        ],
+        "confidence": 0.9
+      },
+      {
+        "frame_t": 72,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Puerta del hall pintada verde-gris",
+        "box": [
+          0.49,
+          0.25,
+          0.15,
+          0.45
+        ],
+        "confidence": 0.85
+      },
+      {
+        "frame_t": 72,
+        "kind": "fuera_de_programa",
+        "front_id": "F05",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de madera clara nuevo y limpio, sin protección",
+        "box": [
+          0,
+          0.6,
+          0.85,
+          0.4
+        ],
+        "confidence": 0.7
+      },
+      {
+        "frame_t": 74,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P04",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Foco empotrado con lámpara en el cielo del hall",
+        "box": [
+          0.38,
+          0.06,
+          0.15,
+          0.06
+        ],
+        "confidence": 0.85
+      },
+      {
+        "frame_t": 74,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Puerta del hall pintada verde-gris",
+        "box": [
+          0.5,
+          0.2,
+          0.2,
+          0.5
+        ],
+        "confidence": 0.9
+      },
+      {
+        "frame_t": 74,
+        "kind": "fuera_de_programa",
+        "front_id": "F05",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de madera clara nuevo y limpio",
+        "box": [
+          0,
+          0.72,
+          0.85,
+          0.28
+        ],
+        "confidence": 0.7
+      },
+      {
+        "frame_t": 76,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Puerta pintada verde-gris abierta",
+        "box": [
+          0.33,
+          0,
+          0.43,
+          1
+        ],
+        "confidence": 0.9
+      },
+      {
+        "frame_t": 78,
+        "kind": "restriccion",
+        "front_id": "F07",
+        "item_id": "P05",
+        "constraint_id": "R06",
+        "state": "cumplida",
+        "observed": "Muros pintados y piso terminado en la pieza con ventanal",
+        "box": [
+          0,
+          0.6,
+          1,
+          0.4
+        ],
+        "confidence": 0.45
+      }
+    ]
+  }
+}

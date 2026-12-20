@@ -1,0 +1,79 @@
+{
+  "tipo": "guia_despacho",
+  "nombre": "Agente guía de despacho",
+  "descripcion": "Lee guías de despacho de proveedores para saber qué materiales llegaron a la obra, cuántos, cuándo y qué falta por recibir.",
+  "acepta": [
+    ".txt",
+    ".pdf",
+    ".jpg",
+    ".jpeg",
+    ".png"
+  ],
+  "instrucciones": "Lee la guía de despacho completa y extrae solo lo que está escrito. Busca:\n\n1. Identificación: número de guía, fecha de emisión, emisor (proveedor), destino (obra o bodega) y referencia (orden de compra u otro documento). Si el destino no es esta obra, dilo.\n2. Detalle de materiales: por cada línea, código, descripción, cantidad y unidad. Relaciona cada material con la partida o el frente que lo usa, solo si la descripción o la referencia lo permiten (por ejemplo, huellas y contrahuellas de roble para escaleras o peldaños). Si no puedes asociarlo con seguridad, indica que la partida no está clara.\n3. Faltantes y entregas pendientes: revisa las observaciones y busca frases como \"faltan\", \"quedan pendientes\", \"segundo despacho\", \"entrega parcial\" o \"sin stock\". Anota qué falta, cuántas unidades y la fecha prometida. Si la guía no da fecha, escribe \"sin fecha informada\".\n4. Recepción en obra: fecha y hora de recepción, quién recibió y si hay firma. Indica si la guía aparece recibida o sin recepción. Si hay observaciones de daños o diferencias, inclúyelas.\n5. Restricciones: un faltante o una entrega tardía puede frenar una partida o un frente. Dilo como riesgo o restricción solo cuando el documento lo respalde. Señala también si una fecha prometida cae en un día no hábil y la guía no lo aclara.\n6. Cuadre: compara las cantidades de la guía con la orden de compra solo si la guía trae esa cantidad. Si la guía no incluye lo pedido, no calcules diferencias. Anota solo el faltante que la guía declara.\n\nReglas: no inventes datos, cantidades, fechas, partidas ni proveedores. Si un dato no aparece o es ilegible, escribe \"no informado\". Si el documento se declara simulado o de demostración, menciónalo. Entrega un resumen breve y claro, con lo recibido, lo pendiente con su fecha y las partidas o frentes que podrían verse afectados.",
+  "estado": "activo",
+  "creado_at": "2026-12-20T08:01:19.950Z",
+  "simulado": true,
+  "ejemplo": {
+    "archivo": "guia-despacho-simulada.txt",
+    "simulado": true,
+    "observaciones": [
+      {
+        "id": "obs-guia_despacho-f12571b785-1",
+        "agente": "guia_despacho",
+        "fuente_id": "guia-despacho-f12571b785",
+        "item_id": "P02",
+        "front_id": null,
+        "constraint_id": null,
+        "dice": "informa",
+        "avance_pct": null,
+        "texto": "Llegaron 16 huellas y 14 contrahuellas de roble para el revestimiento de la escalera. Faltan 2 contrahuellas, que llegan el martes 22-12-2026, el día en que parte la partida.",
+        "evidencia": {
+          "tipo": "documento",
+          "ref": null,
+          "cita": "faltan 2 contrahuellas de la OC-0412. Llegan en un segundo despacho el martes 22-12-2026."
+        },
+        "confianza": 0.85,
+        "recibido_at": "2026-12-20T08:01:19.950Z",
+        "simulado": true
+      },
+      {
+        "id": "obs-guia_despacho-f12571b785-2",
+        "agente": "guia_despacho",
+        "fuente_id": "guia-despacho-f12571b785",
+        "item_id": null,
+        "front_id": null,
+        "constraint_id": "R01",
+        "dice": "informa",
+        "avance_pct": null,
+        "texto": "La madera para peldaños llegó a la bodega de obra, pero la entrega es parcial: faltan 2 contrahuellas hasta el 22-12-2026. La restricción figura liberada.",
+        "evidencia": {
+          "tipo": "documento",
+          "ref": null,
+          "cita": "Recibido en obra: sábado 19-12-2026, 10:40, bodeguero de obra (firma simulada)."
+        },
+        "confianza": 0.8,
+        "recibido_at": "2026-12-20T08:01:19.950Z",
+        "simulado": true
+      },
+      {
+        "id": "obs-guia_despacho-f12571b785-3",
+        "agente": "guia_despacho",
+        "fuente_id": "guia-despacho-f12571b785",
+        "item_id": null,
+        "front_id": "F03",
+        "constraint_id": null,
+        "dice": "informa",
+        "avance_pct": null,
+        "texto": "Llegó a la bodega de obra la madera de roble para los peldaños de la escalera, salvo 2 contrahuellas pendientes.",
+        "evidencia": {
+          "tipo": "documento",
+          "ref": null,
+          "cita": "1 | HU-ROB-120 | Huella de peldaño en roble, 120 x 28 cm | 16 | un"
+        },
+        "confianza": 0.75,
+        "recibido_at": "2026-12-20T08:01:19.950Z",
+        "simulado": true
+      }
+    ]
+  }
+}

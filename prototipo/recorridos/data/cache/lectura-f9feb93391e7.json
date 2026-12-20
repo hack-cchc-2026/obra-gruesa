@@ -1,0 +1,161 @@
+{
+  "key": "lectura-f9feb93391e7",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 21466,
+    "cost_usd": 0.0909635,
+    "created_at": "2026-12-19T22:03:40.676Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 48,
+        "seen": "Pasarela de piso de vidrio con ventanal y lámpara; puerta verde-gris a un lado",
+        "front_id": "F04",
+        "private": false
+      },
+      {
+        "t": 50,
+        "seen": "Pasarela de vidrio despejada frente al ventanal; marco de puerta verde-gris a la derecha",
+        "front_id": "F04",
+        "private": false
+      },
+      {
+        "t": 52,
+        "seen": "Muro cercano movido, sin información útil",
+        "front_id": null,
+        "private": false
+      },
+      {
+        "t": 54,
+        "seen": "Dormitorio amoblado",
+        "front_id": "F06",
+        "private": true
+      },
+      {
+        "t": 56,
+        "seen": "Dormitorio amoblado, imagen movida",
+        "front_id": "F06",
+        "private": true
+      },
+      {
+        "t": 58,
+        "seen": "Dormitorio amoblado con ventanal",
+        "front_id": "F07",
+        "private": true
+      },
+      {
+        "t": 60,
+        "seen": "Muro movido, sin información útil",
+        "front_id": null,
+        "private": false
+      },
+      {
+        "t": 62,
+        "seen": "Pieza con ventanal, colchones apoyados y piso de madera oscura sin protección",
+        "front_id": "F08",
+        "private": false
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 48,
+        "kind": "partida",
+        "front_id": "F04",
+        "item_id": "P11",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de vidrio de la pasarela sin diarios ni protección",
+        "box": [
+          0,
+          0.55,
+          0.7,
+          0.35
+        ],
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 50,
+        "kind": "partida",
+        "front_id": "F04",
+        "item_id": "P11",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de vidrio de la pasarela limpio, sin protección",
+        "box": [
+          0,
+          0.76,
+          0.9,
+          0.24
+        ],
+        "confidence": 0.7
+      },
+      {
+        "frame_t": 50,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Marco y puerta pintados verde-gris",
+        "box": [
+          0.85,
+          0.1,
+          0.15,
+          0.8
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 54,
+        "kind": "frente",
+        "front_id": "F06",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio amoblado y terminado",
+        "box": null,
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 56,
+        "kind": "frente",
+        "front_id": "F06",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio amoblado y terminado",
+        "box": null,
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 58,
+        "kind": "frente",
+        "front_id": "F07",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio amoblado con ventanal",
+        "box": null,
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 62,
+        "kind": "partida",
+        "front_id": "F08",
+        "item_id": "P08",
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Piso de madera oscura a la vista, sin cartón de protección",
+        "box": [
+          0,
+          0.55,
+          0.9,
+          0.45
+        ],
+        "confidence": 0.35
+      }
+    ]
+  }
+}

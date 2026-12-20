@@ -1,0 +1,128 @@
+{
+  "key": "orquestador-615d6858f354",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 9134,
+    "cost_usd": 0.032698700000000004,
+    "created_at": "2026-12-20T07:49:22.322Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "fuentes-P01",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": null,
+          "a": "100%"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El WhatsApp de Luis con foto y la foto de obra muestran la escalera sin el revestimiento viejo. Coincide con la Gantt, que ya informa 100 %.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01",
+            "obs-gantt-gantt-clorinda-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Estaba planificada para hoy terminar el retiro y las fuentes confirman que quedó terminado."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P04",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "30%",
+          "a": "100%"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Solo el WhatsApp de Jorge dice que los focos quedaron instalados y probados, sin foto ni otra fuente que lo respalde. La Gantt informa 30 %, así que conviene confirmarlo antes de aceptar.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p04",
+            "obs-gantt-gantt-clorinda-p04"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Estaba planificada para hoy instalar y probar los focos; el capataz dice que se hizo, pero falta respaldo."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P03",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "30%",
+          "a": "50%"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Marcela dice en su audio que las puertas llevan solo la primera mano y que la segunda se da mañana. El 50 % es coherente con eso y con el 30 % de la Gantt.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p03",
+            "obs-gantt-gantt-clorinda-p03"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_avance",
+            "texto": "Hoy se planificó la segunda mano y no se alcanzó a hacer; queda para mañana temprano."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P06",
+        "item_id": "P06",
+        "titulo": "Canalización eléctrica oficina 7",
+        "cambio": {
+          "de": "90%",
+          "a": "100%"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Jorge informa con foto la canalización terminada y las cajas a la vista para el protocolo. Es coherente con el 90 % de la Gantt y con la meta de cerrarla hoy.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p06",
+            "obs-gantt-gantt-clorinda-p06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Estaba planificada para cerrarse hoy y se informa terminada, pendiente el protocolo antes de cerrar el tabique."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "El WhatsApp de Luis y la foto de obra coinciden en que la escalera quedó sin revestimiento.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p01",
+          "obs-foto-ev-foto-p01"
+        ]
+      },
+      {
+        "texto": "El WhatsApp de Jorge dice que los focos están terminados, pero la Gantt informa solo 30 %.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p04",
+          "obs-gantt-gantt-clorinda-p04"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "Se completaron el retiro del revestimiento de la escalera y la canalización de la oficina 7.",
+      "La pintura de las puertas del hall no alcanzó la segunda mano y pasa a mañana.",
+      "Los focos del hall se informan terminados sin respaldo, por lo que quedan por revisar."
+    ]
+  }
+}
