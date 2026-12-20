@@ -271,6 +271,35 @@ test("a change left por revisar keeps the partida's previous state and colors it
   assert.equal(run(`zoneStatus("F03", zoneData)`), "por_revisar");
 });
 
+test("an accepted report from the other sources sets the stamp; por revisar and rejected do not", () => {
+  const { run } = pageContext();
+  const pu = run(`effectivePlan({
+    items: [{ id: "P06", window: "debia_terminar", seen_state: "no_visto", seen_progress: null, mark: "sin_evidencia", evidence_change_ids: ["C14"], reported_progress: 90 }],
+    constraints: [], unplanned: [],
+  }, { "fuentes-P06": "aceptado", "fuentes-P05": "por_revisar", "fuentes-P09": "rechazado", "fuentes-P04": "aceptado" }, [
+    { id: "fuentes-P06", source: "fuentes", item_id: "P06", to: "terminado" },
+    { id: "fuentes-P05", source: "fuentes", item_id: "P05", to: "en_curso" },
+    { id: "fuentes-P09", source: "fuentes", item_id: "P09", to: "en_curso" },
+    { id: "fuentes-P04", source: "fuentes", item_id: "P04", to: "en_curso" },
+  ], (id) => ({
+    P05: { start: "2026-12-21", end: "2026-12-22", reported_progress: 0 },
+    P09: { start: "2026-12-29", end: "2026-12-30", reported_progress: 0 },
+    P04: { start: "2026-12-20", end: "2026-12-23", reported_progress: 0 },
+  })[id], "2026-12-21")`);
+  const byId = Object.fromEntries(pu.items.map((i) => [i.id, i]));
+  assert.equal(byId.P06.mark, "cumplido");
+  assert.equal(byId.P06.seen_progress, 100);
+  assert.equal(byId.P06.report_id, "fuentes-P06");
+  assert.deepEqual(byId.P06.evidence_change_ids, ["C14"]);
+  assert.equal(byId.P04.mark, "en_plazo");
+  assert.equal(byId.P04.window, "en_ventana");
+  assert.equal(byId.P04.discrepancy, "sub_informado");
+  assert.equal(byId.P05.mark, null);
+  assert.equal(byId.P05.por_revisar, true);
+  assert.equal(byId.P09, undefined);
+  assert.equal(run(`planGroups(${JSON.stringify(pu.items)}).late.length`), 0);
+});
+
 test("a dropped event stream without data does not break the page", () => {
   const listeners = {};
   function EventSource() { return { addEventListener: (name, fn) => { listeners[name] = fn; } }; }

@@ -132,14 +132,48 @@ function reviewCards(changes, planItems, evidencias = [], evidenceSignal) {
   return [...list, ...extra];
 }
 
+// Same mark table as lib/aplicar.mjs, for a partida whose state today comes from an accepted report.
+const REPORT_MARKS = {
+  debia_terminar: { terminado: "cumplido", en_curso: "no_cumplido" },
+  en_ventana: { terminado: "adelantado", en_curso: "en_plazo" },
+  futura: { terminado: "adelantado", en_curso: "adelantado" },
+};
+const REPORT_PROGRESS = { terminado: 100, en_curso: 50 };
+const planWindowOf = ({ start, end } = {}, today) => (end <= today ? "debia_terminar" : start <= today ? "en_ventana" : "futura");
+
+// A card made only from the other sources (WhatsApp, fotos) changes the program as the OT decides it:
+// accepted, its state sets today's stamp, as a video reading would; left por revisar, the partida keeps
+// its previous state and shows as por revisar; rejected, nothing changes.
+function applyReports(items, reports, decisions, itemOf, today) {
+  const byItem = new Map(items.map((i) => [i.id, i]));
+  for (const c of reports) {
+    const decision = decisions[c.id];
+    const { rejected, por_revisar, ...prev } = byItem.get(c.item_id) || {};
+    const it = itemOf(c.item_id) || {};
+    const base = { evidence_change_ids: [], reported_progress: it.reported_progress ?? null, ...prev, id: c.item_id };
+    if (decision === "aceptado" && c.to in REPORT_PROGRESS) {
+      const window = base.window ?? planWindowOf(it, today);
+      const seen = REPORT_PROGRESS[c.to];
+      const gap = base.reported_progress === null ? null : seen - base.reported_progress;
+      const discrepancy = gap === null ? null : gap <= -40 ? "sobre_informado" : gap >= 40 ? "sub_informado" : null;
+      byItem.set(c.item_id, { ...base, window, seen_state: c.to, seen_progress: seen, mark: REPORT_MARKS[window]?.[c.to] ?? null, gap, discrepancy, report_id: c.id });
+    } else if (decision === "por_revisar") {
+      byItem.set(c.item_id, { ...base, mark: null, seen_progress: null, gap: null, discrepancy: null, por_revisar: true });
+    }
+  }
+  return [...byItem.values()];
+}
+
 // The plan update with the OT's decisions applied: a partida whose evidence was all rejected or left por
-// revisar keeps its row and its previous state, without today's stamp.
-function effectivePlan(pu, decisions = {}) {
+// revisar keeps its row and its previous state, without today's stamp. Reports are the cards made only
+// from the other sources (see applyReports).
+function effectivePlan(pu, decisions = {}, reports = [], itemOf = (id) => item(id), today = S.obra?.today) {
   if (!pu) return null;
   const out = (id) => decisions[id] === "rechazado" || decisions[id] === "por_revisar";
-  const items = pu.items.map((i) => (i.evidence_change_ids?.length && i.evidence_change_ids.every(out)
+  const fromVideo = pu.items.map((i) => (i.evidence_change_ids?.length && i.evidence_change_ids.every(out)
     ? { ...i, mark: null, seen_progress: null, gap: null, discrepancy: null, ...(i.evidence_change_ids.some((id) => decisions[id] === "por_revisar") ? { por_revisar: true } : { rejected: true }) }
     : i));
+  const items = reports.length ? applyReports(fromVideo, reports, decisions, itemOf, today) : fromVideo;
   return {
     ...pu,
     items,
@@ -183,7 +217,7 @@ const item = (id) => byId.items[id];
 const actor = (id) => byId.actors[id];
 const constraint = (id) => byId.constraints[id];
 const change = (id) => S.changes?.find((c) => c.id === id);
-const programPlan = () => effectivePlan(S.plan_update, S.decisions);
+const programPlan = () => effectivePlan(S.plan_update, S.decisions, reviewList().filter((c) => c.source === "fuentes"));
 const planItem = (id) => programPlan()?.items.find((i) => i.id === id);
 const reviewReady = () => Boolean(S.changes && S.plan_update);
 const fuente = (id) => S.fuentes.fuentes.find((f) => f.id === id);
@@ -194,6 +228,11 @@ const evidencias = () => S.fuentes.evidencias.map((e) => {
 });
 const reviewList = () => reviewCards(S.changes, S.plan_update?.items, evidencias(), R?.evidenceSignal);
 const cardEvidence = (c) => (c.kind === "partida" ? evidencias().filter((e) => e.item_id === c.item_id) : []);
+// The strongest report on a partida, with who sent it: "WhatsApp de Jorge (capataz)".
+const reportOf = (itemId) => {
+  const e = evidencias().filter((x) => x.item_id === itemId).sort((a, b) => (b.confianza ?? 0) - (a.confianza ?? 0))[0];
+  return e && { ...e, from: e.tipo === "foto" ? "la foto de obra" : (e.titulo || "otra fuente").replace(" · ", " de ") };
+};
 const recommendationOf = (c) => R?.recommend(c.source === "fuentes" ? null : c, cardEvidence(c));
 const planningList = () => R?.planningComments(S.fuentes.planificacion, S.changes, S.fuentes.evidencias) || [];
 const dayChanges = () => {
@@ -906,6 +945,7 @@ function renderGantt(animate) {
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (!pi.rejected && !pi.por_revisar && pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
+      if (pi.report_id) tail += `<span class="disc src">${icon("check", 13)}según ${esc(reportOf(it.id)?.from || "otra fuente")}, aceptado por la OT</span>`;
       if (tail) h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
     }
     if (libs.length) {
@@ -964,26 +1004,38 @@ function showStampPop(btn) {
   const [kind, id] = btn.dataset.ref.split(":");
   const pop = $("#stamp-pop");
   let c, title, text, extra = "";
+  let reportId = null;
   if (kind === "item") {
     const pi = planItem(id), it = item(id);
-    c = change(pi.evidence_change_ids[0]);
+    const report = pi.report_id && reportOf(id);
+    reportId = pi.report_id || null;
+    c = report ? null : change(pi.evidence_change_ids[0]);
     title = it.name;
-    text = c ? observationText(c.observed_after) : "";
+    text = report ? `"${report.texto}"` : c ? observationText(c.observed_after) : "";
     const rep = pi.reported_progress;
-    extra = `Informado ${rep ?? "—"} % · visto ${pi.seen_progress === null ? "sin cuadro" : pi.seen_progress + " %"} (${STATE_LABEL[pi.seen_state].toLowerCase()})`;
+    extra = report
+      ? `Informado ${rep ?? "—"} % · ${STATE_LABEL[pi.seen_state].toLowerCase()} según ${report.from}`
+      : `Informado ${rep ?? "—"} % · visto ${pi.seen_progress === null ? "sin cuadro" : pi.seen_progress + " %"} (${STATE_LABEL[pi.seen_state].toLowerCase()})`;
   } else {
     c = change(id);
     title = `Piso nuevo en el ${front(c.front_id).name.replace("Hall", "hall")}`;
     text = S.plan_update.unplanned.find((u) => u.change_id === id)?.question || observationText(c.observed_after);
   }
-  const d = c && S.decisions[c.id];
+  const d = reportId ? S.decisions[reportId] : c && S.decisions[c.id];
   const m = MARK[btn.classList[1]];
   const narrow = innerWidth < 640;
-  pop.innerHTML = `${shotHtml(c?.after, narrow ? 110 : 180, narrow ? 196 : 320, { color: c ? VERDICT[c.verdict].color : "#fff", anim: true, frontId: c?.front_id })}
-    <div class="pop-body"><span class="verdict ${c?.verdict || "no_visto"}" style="height:32px;font-size:15px">${m.glyph} ${m.word}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>
+  const w = narrow ? 110 : 180, h = narrow ? 196 : 320;
+  const media = reportId && reportOf(id)?.media;
+  const shot = media
+    ? `<div class="shot" style="width:${w}px;height:${h}px"><img src="${esc(media)}" alt="" draggable="false"></div>`
+    : shotHtml(c?.after, w, h, { color: c ? VERDICT[c.verdict].color : "#fff", anim: true, frontId: c?.front_id });
+  const foot = c?.after ? `Cuadro ${mmss(c.after.frame_t)} del recorrido de hoy · confianza ${confWord(c.confidence)}`
+    : reportId ? "Sin cuadro del recorrido: lo respalda el reporte que aceptó la OT · simulado" : "Sin cuadro: se pide una foto";
+  pop.innerHTML = `${shot}
+    <div class="pop-body"><span class="verdict ${c?.verdict || (reportId ? "avance" : "no_visto")}" style="height:32px;font-size:15px">${m.glyph} ${m.word}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>
     ${extra ? `<p style="color:var(--ink)">${esc(extra)}</p>` : ""}
     ${d === "aceptado" ? `<p class="pop-ok">${icon("check", 15)}Aceptado por la OT</p>` : ""}
-    <small>${c?.after ? `Cuadro ${mmss(c.after.frame_t)} del recorrido de hoy · confianza ${confWord(c.confidence)}` : "Sin cuadro: se pide una foto"}</small></div>`;
+    <small>${foot}</small></div>`;
   const r = btn.getBoundingClientRect();
   pop.hidden = false;
   const ph = pop.offsetHeight, pw = pop.offsetWidth;

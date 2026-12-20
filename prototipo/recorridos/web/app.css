@@ -342,6 +342,7 @@ button { font: inherit; color: inherit; }
 .disc.under .ico-svg { transform: rotate(180deg); }
 .disc.none { background: var(--panel-2); color: var(--ink-3); }
 .disc.star { background: rgba(242, 183, 5, 0.12); color: var(--ink-2); font-weight: 550; }
+.disc.src { background: rgba(31, 200, 120, 0.12); color: var(--green-ink); font-weight: 550; }
 .g-lib { position: absolute; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--green-ink); white-space: nowrap; z-index: 3; }
 .g-lib em { font-style: normal; color: var(--ink-3); }
 .g-legend b.lg-rep { display: inline-block; width: 4px; height: 18px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px #0d0e10; }
