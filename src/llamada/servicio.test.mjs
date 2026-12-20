@@ -7,7 +7,7 @@ import { buildSeed } from "../store/seed.mjs";
 import { runAudit } from "../server/routes/manana.mjs";
 import { EJEMPLOS } from "./ejemplos.mjs";
 import { CONFIG } from "./agente.mjs";
-import { ACTIONS, CallError, dispatch, endWebCall, llamar } from "./servicio.mjs";
+import { ACTIONS, CallError, answerIncoming, dispatch, e164, endWebCall, llamar, resumePhoneCalls } from "./servicio.mjs";
 
 process.env.LLM_MODE = "cache";
 let store;
@@ -218,4 +218,36 @@ test("registering an additional requires a call to the jefe de obra", async () =
   const invocation = await EJEMPLOS.adicional.build(store);
   await rejects(llamar({ ...invocation, to_actor_id: "A05" }, store), 403);
   assert.equal(store.all("llamadas").length, 0);
+});
+
+test("a call to the torre puts an aviso without acuse first and says when nothing is pending", async () => {
+  process.env.LLAMADA_NUMBER_A05 = "+56911112222";
+  try {
+    assert.equal(e164("9 1111 2222"), "+56911112222");
+    assert.equal(e164("sip:56911112222@pbx.example.com"), "+56911112222");
+    assert.equal(e164("anonymous"), null);
+
+    const calm = await answerIncoming({ caller_id: "+56 9 1111 2222" }, store);
+    assert.match(calm.variables.apertura, /No tienes nada pendiente/);
+    assert.deepEqual(store.get("llamadas", calm.llamada_id).acciones, []);
+
+    const aviso = store.insert("avisos", { to_actor_ids: ["A05"], texto: "Mañana se corta el agua a las 8", acuses: {}, estado: "pendiente", historial: [] });
+    const { llamada_id, variables } = await answerIncoming({ caller_id: "56911112222" }, store);
+    assert.match(variables.apertura, /Tienes 1 pendiente; el más urgente es mañana se corta el agua a las 8/);
+    assert.equal(variables.llamada_id, llamada_id);
+    const call = store.get("llamadas", llamada_id);
+    assert.deepEqual(call.acciones, ["acusar_recibo", "reenviar"]);
+    await dispatch(llamada_id, "acusar_recibo", { aviso_id: aviso.id }, store);
+    assert.ok(store.get("avisos", aviso.id).acuses.A05);
+  } finally {
+    delete process.env.LLAMADA_NUMBER_A05;
+  }
+});
+
+test("after a restart a phone call that cannot be followed is closed instead of ringing forever", () => {
+  const ringing = store.insert("llamadas", { transporte: "telefono", status: "sonando", transcript: [], transport_ref: { conversation_id: "conv_1" } });
+  const web = store.insert("llamadas", { transporte: "webrtc", status: "sonando", transcript: [] });
+  resumePhoneCalls(store);
+  assert.equal(store.get("llamadas", ringing.id).status, "terminada");
+  assert.equal(store.get("llamadas", web.id).status, "sonando");
 });

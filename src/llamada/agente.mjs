@@ -71,8 +71,16 @@ export async function findAdicional(state, { message_id = null } = {}) {
 
 const apiBase = () => process.env.ELEVENLABS_API_BASE || "https://api.elevenlabs.io";
 
-function savedIds() {
-  return existsSync(IDS_FILE) ? JSON.parse(readFileSync(IDS_FILE, "utf8")) : {};
+export function savedIds(file = IDS_FILE) {
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+}
+
+/** Merges ids into the ids file, keeping what other commands saved there. */
+export function saveIds(patch, file = IDS_FILE) {
+  const next = { ...savedIds(file), ...patch };
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(next, null, 2));
+  return next;
 }
 
 /** Whether the real call can run. Never returns the key itself. */
@@ -80,9 +88,9 @@ export function realCallReady() {
   return Boolean(process.env.ELEVENLABS_API_KEY && agentId());
 }
 
-/** The phone transport needs a number imported in ElevenLabs (Twilio or SIP trunk). */
+/** The phone transport needs the phone agent and a number imported in ElevenLabs (SIP trunk or Twilio). */
 export function phoneReady() {
-  return Boolean(realCallReady() && process.env.ELEVENLABS_PHONE_NUMBER_ID);
+  return Boolean(process.env.ELEVENLABS_API_KEY && phoneAgentId() && phoneNumberId());
 }
 
 export function phoneDestination(actor) {
@@ -91,13 +99,39 @@ export function phoneDestination(actor) {
 }
 
 export const agentId = () => process.env.ELEVENLABS_AGENT_ID || savedIds().agent_id || null;
+export const phoneAgentId = () => process.env.ELEVENLABS_PHONE_AGENT_ID || savedIds().phone_agent_id || null;
+export const phoneNumberId = () => process.env.ELEVENLABS_PHONE_NUMBER_ID || savedIds().phone_number_id || null;
+
+const PROVIDERS = ["sip_trunk", "twilio"];
+export function phoneProvider() {
+  const provider = process.env.ELEVENLABS_PHONE_PROVIDER || "sip_trunk";
+  if (!PROVIDERS.includes(provider)) throw new ElevenLabsError("ELEVENLABS_PHONE_PROVIDER debe ser sip_trunk o twilio");
+  return provider;
+}
 
 export class ElevenLabsError extends Error {}
 
-async function api(method, path, body) {
+const SECRET_VARS = ["ELEVENLABS_API_KEY", "LLAMADA_WEBHOOK_TOKEN", "SIP_TRUNK_PASSWORD", "SIP_TRUNK_USERNAME", "SIP_TRUNK_INBOUND_PASSWORD", "LLAMADA_PASSWORD"];
+
+/** A message from ElevenLabs, cut down to something safe to show: no configured secret, no long token. */
+export function safeMessage(message) {
+  let text = typeof message === "string" ? message : "";
+  for (const name of SECRET_VARS) {
+    const value = process.env[name];
+    if (value) text = text.split(value).join("•••");
+  }
+  text = text
+    .replace(/\b(authorization|password|passwd|token|api[_-]?key|secret|xi-api-key)\b\s*[:=]\s*\S+/gi, "$1=•••")
+    .replace(/[A-Za-z0-9_\-]{24,}/g, "•••")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+}
+
+export async function api(method, path, body, { fetchImpl = fetch } = {}) {
   let res;
   try {
-    res = await fetch(apiBase() + path, {
+    res = await fetchImpl(apiBase() + path, {
       method,
       headers: { "xi-api-key": process.env.ELEVENLABS_API_KEY, ...(body ? { "content-type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -118,35 +152,65 @@ export async function conversationToken() {
   return token;
 }
 
-/** Dials a real phone number (POST /v1/convai/twilio/outbound-call). */
+const ringingSecs = () => {
+  const n = Number(process.env.LLAMADA_RINGING_SECS);
+  return Number.isInteger(n) && n >= 5 && n <= 120 ? n : 40;
+};
+
+/**
+ * Dials a real phone number with the phone agent: POST /v1/convai/sip-trunk/outbound-call (async,
+ * returns once dispatched) or /v1/convai/twilio/outbound-call. Returns the conversation to follow.
+ */
 export async function outboundCall({ to_number, dynamic_variables }) {
-  return api("POST", "/v1/convai/twilio/outbound-call", {
-    agent_id: agentId(),
-    agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID,
+  const provider = phoneProvider();
+  const body = {
+    agent_id: phoneAgentId(),
+    agent_phone_number_id: phoneNumberId(),
     to_number,
     conversation_initiation_client_data: { dynamic_variables },
-  });
+    telephony_call_config: { ringing_timeout_secs: ringingSecs() },
+  };
+  const r = provider === "twilio"
+    ? await api("POST", "/v1/convai/twilio/outbound-call", body)
+    : await api("POST", "/v1/convai/sip-trunk/outbound-call", { ...body, async: true });
+  if (r?.success === false) {
+    const why = safeMessage(r.message);
+    throw new ElevenLabsError(`ElevenLabs no pudo hacer la llamada${why ? `: ${why}` : ""}`);
+  }
+  return { conversation_id: r?.conversation_id || null, call_ref: r?.sip_call_id || r?.callSid || null };
 }
 
-function agentBody(toolIds) {
-  const placeholders = {
-    obra: "Obra Clorinda", destinatario: "Andrés Soto, jefe de obra", motivo: "una prueba",
-    apertura: "Hola, te habla la torre de control.", hechos: "- Sin hechos: es una prueba.",
-    acciones: "- descartar(nota): no hacer nada.", pregunta: "¿Lo dejo así?",
-  };
+/** One conversation (GET /v1/convai/conversations/{id}): status, transcript and phone metadata. */
+export function getConversation(conversationId, options) {
+  return api("GET", `/v1/convai/conversations/${encodeURIComponent(conversationId)}`, null, options);
+}
+
+const PLACEHOLDERS = {
+  obra: "Obra Clorinda", destinatario: "Andrés Soto, jefe de obra", motivo: "una prueba",
+  apertura: "Hola, te habla la torre de control.", hechos: "- Sin hechos: es una prueba.",
+  acciones: "- descartar(nota): no hacer nada.", pregunta: "¿Lo dejo así?",
+};
+
+const systemTool = (type) => ({ name: type, description: "", params: { system_tool_type: type } });
+
+/** The agent body. The phone agent also hangs up on voicemail and gets llamada_id for its webhooks. */
+export function agentBody(toolIds, { phone = false } = {}) {
   return {
-    name: CONFIG.name,
+    name: phone ? `${CONFIG.name} · teléfono` : CONFIG.name,
     tags: ["obra-gruesa", "hack-cchc-2026"],
     conversation_config: {
       agent: {
         first_message: CONFIG.first_message,
         language: CONFIG.language,
-        dynamic_variables: { dynamic_variable_placeholders: placeholders },
+        dynamic_variables: { dynamic_variable_placeholders: phone ? { ...PLACEHOLDERS, llamada_id: "prueba" } : PLACEHOLDERS },
         prompt: {
           prompt: CONFIG.prompt,
           llm: CONFIG.llm,
           tool_ids: toolIds,
-          built_in_tools: { end_call: { name: "end_call", description: "", params: { system_tool_type: "end_call" } } },
+          built_in_tools: {
+            end_call: systemTool("end_call"),
+            ...(phone ? { voicemail_detection: systemTool("voicemail_detection") } : {}),
+          },
         },
       },
       tts: { model_id: CONFIG.tts.model_id, ...(CONFIG.tts.voice_id ? { voice_id: CONFIG.tts.voice_id } : {}) },
@@ -176,8 +240,6 @@ export async function upsertAgent() {
   const agent_id = existing
     ? (await api("PATCH", `/v1/convai/agents/${existing}`, body)).agent_id
     : (await api("POST", "/v1/convai/agents/create", body)).agent_id;
-  const next = { agent_id, tool_ids: toolIds };
-  mkdirSync(dirname(IDS_FILE), { recursive: true });
-  writeFileSync(IDS_FILE, JSON.stringify(next, null, 2));
-  return next;
+  saveIds({ agent_id, tool_ids: toolIds });
+  return { agent_id, tool_ids: toolIds };
 }
