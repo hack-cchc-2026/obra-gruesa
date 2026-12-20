@@ -457,7 +457,8 @@ const routes = [
     sourceGeneration++;
     await orquestador.quitarFuentes((reviews) => {
       const next = emptyFuentes();
-      const manana = updateLiveTomorrow(true);
+      const hadLive = committedReviews.observaciones.some((o) => o.agente === "whatsapp" && !o.simulado);
+      const manana = hadLive && updateLiveTomorrow(true);
       const events = [{ event: "revisiones.actualizadas", data: reviews }];
       if (manana) events.push({ event: "manana.listo", data: { manana } });
       saveDay({ ...state, log: [...state.log, ...events] }, next, orquestador.snapshot());
