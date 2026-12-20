@@ -3,6 +3,18 @@
 export const DICE = ["avance", "terminado", "sin_cambio", "retroceso", "no_iniciado", "bloqueado", "informa"];
 export const EVIDENCIA = ["cuadro", "foto", "audio", "texto", "documento", "fila"];
 
+const ID_FIELDS = ["item_id", "front_id", "constraint_id"];
+const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+
+// A real calendar date and time with its zone: Date.parse alone accepts 30 February.
+function isIsoInstant(s) {
+  const m = typeof s === "string" && ISO.exec(s);
+  if (!m) return false;
+  const [, y, mo, d, h, mi, se] = m.map(Number);
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  return day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d && h < 24 && mi < 60 && se < 60;
+}
+
 /** validarObservacion(o) → list of problems in Spanish; empty when the observation is valid. */
 export function validarObservacion(o) {
   if (!o || typeof o !== "object") return ["no es un objeto"];
@@ -10,13 +22,16 @@ export function validarObservacion(o) {
   if (typeof o.id !== "string" || !o.id.startsWith(`obs-${o.agente}-`)) problems.push("id debe empezar con obs-<agente>-");
   if (typeof o.agente !== "string" || !/^[a-z][a-z0-9_]*$/.test(o.agente)) problems.push("agente inválido");
   if (typeof o.fuente_id !== "string" || !o.fuente_id) problems.push("falta fuente_id");
-  if (!o.item_id && !o.front_id && !o.constraint_id) problems.push("falta item_id, front_id o constraint_id");
+  for (const f of ID_FIELDS) {
+    if (o[f] != null && (typeof o[f] !== "string" || !o[f])) problems.push(`${f} debe ser un texto no vacío o null`);
+  }
+  if (!ID_FIELDS.some((f) => typeof o[f] === "string" && o[f])) problems.push("falta item_id, front_id o constraint_id");
   if (!DICE.includes(o.dice)) problems.push(`dice debe ser uno de: ${DICE.join(", ")}`);
   if (o.avance_pct != null && !(Number.isFinite(o.avance_pct) && o.avance_pct >= 0 && o.avance_pct <= 100)) problems.push("avance_pct fuera de 0..100");
   if (typeof o.texto !== "string") problems.push("falta texto");
   if (!o.evidencia || !EVIDENCIA.includes(o.evidencia.tipo)) problems.push(`evidencia.tipo debe ser uno de: ${EVIDENCIA.join(", ")}`);
   if (!(Number.isFinite(o.confianza) && o.confianza >= 0 && o.confianza <= 1)) problems.push("confianza fuera de 0..1");
-  if (typeof o.recibido_at !== "string" || Number.isNaN(Date.parse(o.recibido_at))) problems.push("recibido_at no es una fecha ISO");
+  if (!isIsoInstant(o.recibido_at)) problems.push("recibido_at debe ser una fecha ISO real con zona, como 2026-12-21T10:00:00Z");
   if (typeof o.simulado !== "boolean") problems.push("simulado debe ser true o false");
   return problems;
 }
