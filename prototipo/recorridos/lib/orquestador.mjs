@@ -136,6 +136,7 @@ function revisionBase(card, observaciones) {
     change_id: c?.id ?? null,
     titulo: card.titulo,
     cambio: a ? { de: c?.from ?? null, a } : null,
+    ...(a === "en_curso" && top?.avance_pct != null && { avance_pct: top.avance_pct }),
   };
 }
 

@@ -512,6 +512,38 @@ test("a change left por revisar keeps the partida's previous state and colors it
   assert.equal(run(`zoneStatus("F03", zoneData)`), "por_revisar");
 });
 
+test("accepting a WhatsApp progress card sends the reported percentage to the server", async () => {
+  const { procesar } = await import("../lib/agentes/whatsapp.mjs");
+  const { evidenciasDe, porReglas } = await import("../lib/orquestador.mjs");
+  const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
+  const { observaciones, mensajes } = await procesar({ texto: "La partida quedó al 35%.", item_id: "P07" }, {
+    obra, now: () => new Date("2026-12-21T20:00:00Z"), paso() {},
+  });
+  const card = { id: "fuentes-P07", kind: "partida", item_id: "P07" };
+  const revision = porReglas(card, { observaciones, fuentes: mensajes, changes: [] });
+  assert.equal(revision.avance_pct, 35);
+  let saved;
+  const fetch = (url, options) => {
+    if (url !== "/api/plan/aceptar") return new Promise(() => {});
+    saved = JSON.parse(options.body).plan_aceptado;
+    return Promise.resolve({ ok: true, json: async () => ({ accepted_by: "A01" }) });
+  };
+  const { context, run } = pageContext({ obra, revision, evidencia: evidenciasDe(observaciones, mensajes), LIB: await import("../lib/recomendar.mjs"), fetch });
+  runInContext(`
+    R = LIB;
+    S.obra = obra;
+    byId.items = Object.fromEntries(obra.items.map(i => [i.id, i]));
+    S.plan_update = { items: [], constraints: [], unplanned: [] };
+    S.decisions["fuentes-P07"] = "aceptado";
+    S.fuentes.evidencias = evidencia;
+  `, context);
+  assert.equal(run("programPlan().items[0].seen_progress"), 35);
+  runInContext("S.fuentes.evidencias = []; S.orq = { revisiones: [revision] }; showTab = () => {}", context);
+  assert.equal(run("programPlan().items[0].seen_progress"), 35);
+  await runInContext("acceptPlan()", context);
+  assert.equal(saved.items[0].seen_progress, 35);
+});
+
 test("an accepted report from the other sources sets the stamp; por revisar and rejected do not", () => {
   const { run } = pageContext();
   const pu = run(`effectivePlan({

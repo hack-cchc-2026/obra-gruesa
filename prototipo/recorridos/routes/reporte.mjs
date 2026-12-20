@@ -55,7 +55,7 @@ const sameDecisions = (a = {}, b = {}) => {
 };
 // The cards made only from the other sources, as the page builds them from the orchestrator's revisiones
 // (app.js cardFromRevision): no change of the walkthrough behind them.
-const reportCards = (revisiones = []) => revisiones.filter((r) => !r.change_id).map((r) => ({ id: r.id, item_id: r.item_id ?? null, to: r.cambio?.a ?? null }));
+const reportCards = (revisiones = []) => revisiones.filter((r) => !r.change_id).map((r) => ({ id: r.id, item_id: r.item_id ?? null, to: r.cambio?.a ?? null, avance_pct: r.avance_pct }));
 
 /**
  * reporteDiario({ obra, state, fuentes, vigentes, decisiones, observaciones }) → the report's data.

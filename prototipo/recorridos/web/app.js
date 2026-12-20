@@ -129,6 +129,7 @@ function reviewCards(changes, planItems, evidencias = [], evidenceSignal) {
       id: `fuentes-${id}`, kind: "partida", source: "fuentes", item_id: id, front_id: item(id)?.front_id,
       verdict: { terminado: "avance", avance: "avance", problema: "retroceso", sin_avance: "sin_cambio" }[signal],
       to: { terminado: "terminado", avance: "en_curso" }[signal] ?? null, before: null, after: null,
+      ...(signal === "avance" && top.avance_pct != null && { avance_pct: top.avance_pct }),
     };
   });
   return [...list, ...extra];
@@ -196,6 +197,7 @@ const cardFromRevision = (r) => ({
   id: r.id, kind: r.constraint_id ? "restriccion" : "partida", source: "fuentes", item_id: r.item_id ?? null,
   constraint_id: r.constraint_id ?? null, front_id: r.front_id ?? item(r.item_id)?.front_id ?? null,
   verdict: r.cambio?.a ? "avance" : "sin_cambio", to: r.cambio?.a ?? null, before: null, after: null,
+  avance_pct: r.avance_pct,
 });
 function reviewList() {
   const local = reviewCards(S.changes, S.plan_update?.items, evidencias(), R?.evidenceSignal);

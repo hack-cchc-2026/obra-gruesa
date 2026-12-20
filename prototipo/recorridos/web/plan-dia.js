@@ -22,7 +22,7 @@ export function applyReports(items, reports, decisions, itemOf, today) {
     const base = { evidence_change_ids: [], reported_progress: it.reported_progress ?? null, ...prev, id: c.item_id };
     if (decision === "aceptado" && c.to in REPORT_PROGRESS) {
       const window = base.window ?? planWindowOf(it, today);
-      const seen = REPORT_PROGRESS[c.to];
+      const seen = c.to === "en_curso" ? c.avance_pct ?? REPORT_PROGRESS.en_curso : REPORT_PROGRESS[c.to];
       const gap = base.reported_progress === null ? null : seen - base.reported_progress;
       const discrepancy = gap === null ? null : gap <= -40 ? "sobre_informado" : gap >= 40 ? "sub_informado" : null;
       byItem.set(c.item_id, { ...base, window, seen_state: c.to, seen_progress: seen, mark: REPORT_MARKS[window]?.[c.to] ?? null, gap, discrepancy, report_id: c.id });
