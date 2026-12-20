@@ -88,22 +88,29 @@ test("one state per key, from the most confident observation", async () => {
 
 test("a private frame is not the highlight when another frame shows the same", async () => {
   const { ask } = fakeAsk([
-    obs({ frame_t: 4, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.9 }),
-    obs({ frame_t: 6, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.6 }),
+    obs({ frame_t: 4, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.9, observed: "detalle privado" }),
+    obs({ frame_t: 6, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.6, observed: "detalle público" }),
   ], [4]);
   const states = await readWalkthrough({ walkthrough: walkthrough(4), obra, ask });
   const f06 = states.find((s) => s.front_id === "F06");
   assert.equal(f06.frame_t, 6);
+  assert.equal(f06.observed, "detalle público");
 });
 
 test("a private frame that is the only evidence keeps the state without exposing the frame", async () => {
   const { ask } = fakeAsk([obs({ frame_t: 4, kind: "frente", front_id: "F06", state: "terminado", confidence: 0.9 })], [4]);
-  const states = await readWalkthrough({ walkthrough: walkthrough(4), obra, ask });
+  const observations = [];
+  const states = await readWalkthrough({
+    walkthrough: walkthrough(4), obra, ask,
+    onFrame: ({ observaciones }) => observations.push(...observaciones),
+  });
+  assert.equal(observations[0].observed, "");
   const f06 = states.find((s) => s.front_id === "F06");
   assert.equal(f06.state, "terminado");
   assert.equal(f06.frame, null);
   assert.equal(f06.frame_t, null);
   assert.equal(f06.box, null);
+  assert.equal(f06.observed, "");
 });
 
 test("the public frame with the chosen state wins over a more confident public frame with a different state", async () => {
@@ -143,21 +150,66 @@ test("a public frame with a different state is not evidence for a private observ
   assert.equal(p01.frame, null);
   assert.equal(p01.frame_t, null);
   assert.equal(p01.box, null);
+  assert.equal(p01.observed, "");
 });
 
 test("the cached r2 reading does not expose t028.jpg for F06", async () => {
   const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+  const obra = readJson(new URL("../data/obra.json", import.meta.url));
+  const ask = async ({ cacheKey }) => readJson(join(CACHE_DIR, `${cacheKey}.json`)).answer;
+  const previous_states = await readWalkthrough({
+    walkthrough: readJson(new URL("../data/recorridos/r1/meta.json", import.meta.url)),
+    obra,
+    ask,
+  });
   const states = await readWalkthrough({
     walkthrough: readJson(new URL("../data/recorridos/r2/meta.json", import.meta.url)),
-    obra: readJson(new URL("../data/obra.json", import.meta.url)),
-    previous_states: readJson(new URL("../data/lectura/front_states.r1.json", import.meta.url)),
-    ask: async ({ cacheKey }) => readJson(join(CACHE_DIR, `${cacheKey}.json`)).answer,
+    obra,
+    previous_states,
+    ask,
   });
   const f06 = states.find((s) => s.kind === "frente" && s.front_id === "F06");
   assert.equal(f06.state, "terminado");
   assert.equal(f06.frame, null);
   assert.equal(f06.frame_t, null);
   assert.equal(f06.box, null);
+});
+
+test("fresh r1 and r2 replay from cache without publishing private observation text", async (t) => {
+  const oldMode = process.env.LLM_MODE;
+  const oldCalls = calls.length;
+  process.env.LLM_MODE = "cache";
+  t.after(() => {
+    if (oldMode === undefined) delete process.env.LLM_MODE;
+    else process.env.LLM_MODE = oldMode;
+    calls.length = oldCalls;
+  });
+  const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const obra = readJson("../data/obra.json");
+  const read = (id, previous_states) => readWalkthrough({
+    obra, previous_states,
+    walkthrough: readJson(`../data/recorridos/${id}/meta.json`),
+    onFrame({ cuadros, observaciones }) {
+      const privateTs = new Set(cuadros.filter((f) => f.private).map((f) => f.t));
+      for (const o of observaciones.filter((o) => privateTs.has(o.frame_t))) {
+        assert.equal(o.observed, "");
+        assert.ok(!Object.hasOwn(o, "_prompt_observed"));
+      }
+    },
+  });
+  const r1 = await read("r1");
+  const r2 = await read("r2", r1);
+  for (const states of [r1, r2]) {
+    const privateOnly = states.filter((s) => s.state !== "no_visto" && s.frame === null);
+    assert.ok(privateOnly.length > 0);
+    for (const state of privateOnly) {
+      assert.equal(state.observed, "");
+      assert.ok(!Object.hasOwn(state, "_prompt_observed"));
+    }
+  }
+  const replayCalls = calls.slice(oldCalls);
+  assert.ok(replayCalls.length > 0);
+  assert.ok(replayCalls.every(({ path }) => path === "cache"));
 });
 
 test("active partidas never seen and fronts without rows become no_visto", async () => {

@@ -101,7 +101,7 @@ function main() {
     }
     if (acc[id].extra.length) {
       md.push("", "Filas del modelo sin etiqueta:", "");
-      for (const s of acc[id].extra) md.push(`- ${label(s)}: ${s.state} (${s.frame ?? "sin cuadro"}). ${s.observed}`);
+      for (const s of acc[id].extra) md.push(`- ${label(s)}: ${s.state} (${s.frame ?? "sin cuadro"}). ${s.observed}`.trimEnd());
     }
     md.push("");
   }

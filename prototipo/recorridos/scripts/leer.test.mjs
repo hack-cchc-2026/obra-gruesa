@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 test("the reading CLI handles claude output", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "leer-cli-test-"));
@@ -70,4 +71,30 @@ test("the reading CLI handles claude output", async (t) => {
     const states = JSON.parse(readFileSync(join(dir, "data/lectura/front_states.r1.json"), "utf8"));
     assert.equal(states[0].observed, "baño");
   });
+});
+
+test("r2 replays from its cache using saved redacted r1 states without the r1 cache", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "leer-cache-test-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const path of ["lib", "scripts", "data/obra.json", "data/cache", "data/recorridos"]) {
+    cpSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), join(dir, path), { recursive: true });
+  }
+  for (const args of [["r1"], ["r2", "--anterior", "r1"]]) {
+    const run = spawnSync(process.execPath, ["scripts/leer.mjs", ...args], {
+      cwd: dir,
+      env: { ...process.env, LLM_MODE: "cache" },
+      encoding: "utf8",
+    });
+    assert.equal(run.error, undefined);
+    assert.equal(run.status, 0, run.stderr);
+    const states = JSON.parse(readFileSync(join(dir, `data/lectura/front_states.${args[0]}.json`), "utf8"));
+    const privateOnly = states.filter((s) => s.state !== "no_visto" && s.frame === null);
+    assert.ok(privateOnly.length > 0);
+    assert.ok(privateOnly.every((s) => s.observed === ""));
+    if (args[0] === "r1") {
+      const { calls } = JSON.parse(readFileSync(join(dir, "data/lectura/llamadas.r1.json"), "utf8"));
+      assert.ok(calls.length > 0);
+      for (const { cacheKey } of calls) rmSync(join(dir, "data/cache", `${cacheKey}.json`));
+    }
+  }
 });

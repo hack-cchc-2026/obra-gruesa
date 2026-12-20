@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { calls } from "../lib/llm.mjs";
-import { readWalkthrough } from "../lib/leer.mjs";
+import { readWalkthrough, statesForStorage } from "../lib/leer.mjs";
 
 const DATA = join(dirname(fileURLToPath(import.meta.url)), "..", "data");
 const OUT = join(DATA, "lectura");
@@ -32,6 +32,6 @@ const states = await readWalkthrough({
   process.exit(1);
 });
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, `front_states.${id}.json`), JSON.stringify(states, null, 2) + "\n");
+writeFileSync(join(OUT, `front_states.${id}.json`), JSON.stringify(statesForStorage(states), null, 2) + "\n");
 writeFileSync(join(OUT, `llamadas.${id}.json`), JSON.stringify({ ms: Date.now() - started, calls }, null, 2) + "\n");
 console.log(`${states.length} estados en data/lectura/front_states.${id}.json`);
