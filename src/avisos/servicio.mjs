@@ -24,6 +24,8 @@ export function createAvisosService({
 } = {}) {
   const deadlineCancels = new Map();
   const watchCancels = new Map();
+  const pendingEscalations = new Map();
+  const pendingWatchEvals = new Map();
   let initializingTable = false;
 
   function clearAllTimers() {
@@ -34,43 +36,57 @@ export function createAvisosService({
   }
 
   function scheduleDeadline(aviso) {
-    if (aviso.estado !== "pendiente") return;
-    if (aviso.to_actor_ids.every((id) => Boolean(aviso.acuses?.[id]))) return;
+    if (aviso.estado !== "pendiente") return null;
+    if (aviso.to_actor_ids.every((id) => Boolean(aviso.acuses?.[id]))) return null;
     const deadlineMs = Date.parse(aviso.deadline_at);
-    if (!Number.isFinite(deadlineMs)) return;
+    if (!Number.isFinite(deadlineMs)) return null;
     const prev = deadlineCancels.get(aviso.id);
     if (prev) prev();
+    if (deadlineMs <= clock.nowMs()) {
+      deadlineCancels.delete(aviso.id);
+      return escalarPorPlazo(aviso.id);
+    }
     const cancel = clock.schedule(deadlineMs, () => escalarPorPlazo(aviso.id));
     deadlineCancels.set(aviso.id, cancel);
+    return null;
   }
 
   function scheduleWatch(avisoId, vigilancia) {
-    if (vigilancia.estado !== "pendiente") return;
+    if (vigilancia.estado !== "pendiente") return null;
     const targetMs = Date.parse(vigilancia.programada_at);
-    if (!Number.isFinite(targetMs)) return;
+    if (!Number.isFinite(targetMs)) return null;
     const prev = watchCancels.get(vigilancia.id);
     if (prev) prev();
+    if (targetMs <= clock.nowMs()) {
+      watchCancels.delete(vigilancia.id);
+      return evaluarVigilancia(avisoId, vigilancia.id);
+    }
     const cancel = clock.schedule(targetMs, () => evaluarVigilancia(avisoId, vigilancia.id));
     watchCancels.set(vigilancia.id, cancel);
+    return null;
   }
 
   function rehydrateTimers() {
+    const immediate = [];
     for (const aviso of store.all("avisos") || []) {
-      scheduleDeadline(aviso);
+      const p = scheduleDeadline(aviso);
+      if (p) immediate.push(p);
       for (const vig of aviso.vigilancias || []) {
-        scheduleWatch(aviso.id, vig);
+        const vp = scheduleWatch(aviso.id, vig);
+        if (vp) immediate.push(vp);
       }
     }
+    return immediate.length ? Promise.all(immediate) : Promise.resolve();
   }
 
   store.on((ev) => {
     if (ev.type === "reset" && !initializingTable) {
       clearAllTimers();
-      rehydrateTimers();
+      void rehydrateTimers();
     }
   });
 
-  rehydrateTimers();
+  const ready = rehydrateTimers();
 
   function ensureTable() {
     if (Array.isArray(store.all("avisos"))) return;
@@ -157,6 +173,8 @@ export function createAvisosService({
       acuses: {},
       estado: "pendiente",
       llamada_id: null,
+      escalamiento_motivo: null,
+      escalado_at: null,
       vigilancias: [],
       historial: [
         {
@@ -173,12 +191,23 @@ export function createAvisosService({
     return { aviso, messages };
   }
 
-  function acusarRecibo(avisoId, { actor_id }) {
+  async function acusarRecibo(avisoId, { actor_id }) {
     ensureTable();
-    const aviso = store.get("avisos", avisoId);
+    let aviso = store.get("avisos", avisoId);
     if (!aviso) throw notFound("No existe ese aviso");
     if (typeof actor_id !== "string" || !aviso.to_actor_ids.includes(actor_id)) {
       throw badRequest("actor_id no corresponde a un destinatario de este aviso");
+    }
+
+    const deadlineMs = Date.parse(aviso.deadline_at);
+    if (
+      aviso.estado === "pendiente" &&
+      !aviso.to_actor_ids.every((id) => Boolean(aviso.acuses?.[id])) &&
+      Number.isFinite(deadlineMs) &&
+      clock.nowMs() >= deadlineMs
+    ) {
+      await escalarPorPlazo(aviso.id);
+      aviso = store.get("avisos", avisoId);
     }
 
     const at = clock.nowIso();
@@ -214,42 +243,55 @@ export function createAvisosService({
     return { aviso: updated };
   }
 
-  async function escalarPorPlazo(avisoId) {
-    deadlineCancels.delete(avisoId);
-    const aviso = store.get("avisos", avisoId);
-    if (!aviso || aviso.estado !== "pendiente") return null;
-    if (aviso.to_actor_ids.every((id) => Boolean(aviso.acuses[id]))) return null;
+  function escalarPorPlazo(avisoId) {
+    const inflight = pendingEscalations.get(avisoId);
+    if (inflight) return inflight;
+    const run = (async () => {
+      deadlineCancels.delete(avisoId);
+      const aviso = store.get("avisos", avisoId);
+      if (!aviso || aviso.estado !== "pendiente") return null;
+      if (aviso.to_actor_ids.every((id) => Boolean(aviso.acuses[id]))) return null;
 
-    const at = clock.nowIso();
-    const jefeId = jefeDeObraId();
-    const { llamada_id, simulado } = await invokeLlamada({
-      to_actor_id: jefeId,
-      motivo: "aviso_sin_acuse",
-      contexto: { aviso },
-      acciones_permitidas: ["acusar_recibo", "reenviar"],
+      const at = clock.nowIso();
+      const jefeId = jefeDeObraId();
+      const { llamada_id, simulado } = await invokeLlamada({
+        to_actor_id: jefeId,
+        motivo: "aviso_sin_acuse",
+        contexto: { aviso },
+        acciones_permitidas: ["acusar_recibo", "reenviar"],
+      });
+
+      const latest = store.get("avisos", avisoId);
+      if (!latest || latest.estado !== "pendiente") return null;
+
+      const missing = latest.to_actor_ids.filter((id) => !latest.acuses[id]).map(actorName).join(", ");
+      const patch = {
+        estado: "escalado",
+        llamada_id,
+        escalamiento_motivo: "aviso_sin_acuse",
+        escalado_at: at,
+        historial: [
+          ...(latest.historial || []),
+          {
+            at,
+            tipo: "aviso.escalado",
+            motivo: "aviso_sin_acuse",
+            to_actor_id: jefeId,
+            llamada_id,
+            simulado,
+            texto: `Plazo vencido sin acuse de ${missing}: escalado a ${actorName(jefeId)}${simulado ? " (llamada simulada)" : ""}`,
+          },
+        ],
+        evento: "aviso.escalado",
+      };
+      if (simulado) patch.simulado = true;
+
+      return store.update("avisos", latest.id, patch);
+    })().finally(() => {
+      pendingEscalations.delete(avisoId);
     });
-
-    const missing = aviso.to_actor_ids.filter((id) => !aviso.acuses[id]).map(actorName).join(", ");
-    const patch = {
-      estado: "escalado",
-      llamada_id,
-      historial: [
-        ...(aviso.historial || []),
-        {
-          at,
-          tipo: "aviso.escalado",
-          motivo: "aviso_sin_acuse",
-          to_actor_id: jefeId,
-          llamada_id,
-          simulado,
-          texto: `Plazo vencido sin acuse de ${missing}: escalado a ${actorName(jefeId)}${simulado ? " (llamada simulada)" : ""}`,
-        },
-      ],
-      evento: "aviso.escalado",
-    };
-    if (simulado) patch.simulado = true;
-
-    return store.update("avisos", aviso.id, patch);
+    pendingEscalations.set(avisoId, run);
+    return run;
   }
 
   function programarVigilancia(avisoId, { hora, condicion }) {
@@ -298,70 +340,85 @@ export function createAvisosService({
     return { aviso: updated, vigilancia };
   }
 
-  async function evaluarVigilancia(avisoId, vigId) {
-    watchCancels.delete(vigId);
-    const aviso = store.get("avisos", avisoId);
-    if (!aviso) return null;
-    const watches = aviso.vigilancias || [];
-    const current = watches.find((v) => v.id === vigId);
-    if (!current || current.estado !== "pendiente") return null;
+  function evaluarVigilancia(avisoId, vigId) {
+    const inflight = pendingWatchEvals.get(vigId);
+    if (inflight) return inflight;
+    const run = (async () => {
+      watchCancels.delete(vigId);
+      const aviso = store.get("avisos", avisoId);
+      if (!aviso) return null;
+      const watches = aviso.vigilancias || [];
+      const current = watches.find((v) => v.id === vigId);
+      if (!current || current.estado !== "pendiente") return null;
 
-    const at = clock.nowIso();
-    const constraintId = current.condicion.constraint_id;
-    const constraint = store.get("constraints", constraintId);
-    const label = constraint?.description || constraintId;
+      const at = clock.nowIso();
+      const constraintId = current.condicion.constraint_id;
+      const constraint = store.get("constraints", constraintId);
+      const label = constraint?.description || constraintId;
 
-    if (constraint?.status === "liberada") {
-      const nextWatches = watches.map((v) =>
-        v.id === vigId ? { ...v, estado: "cumplida", evaluada_at: at } : v,
+      if (constraint?.status === "liberada") {
+        const nextWatches = watches.map((v) =>
+          v.id === vigId ? { ...v, estado: "cumplida", evaluada_at: at } : v,
+        );
+        const historial = [
+          ...(aviso.historial || []),
+          {
+            at,
+            tipo: "vigilancia.cumplida",
+            constraint_id: constraintId,
+            hora: current.hora,
+            texto: `Restricción liberada antes de las ${current.hora} (${label}); no se realizó llamada`,
+          },
+        ];
+        return store.update("avisos", aviso.id, { vigilancias: nextWatches, historial });
+      }
+
+      const jefeId = jefeDeObraId();
+      const { llamada_id, simulado } = await invokeLlamada({
+        to_actor_id: jefeId,
+        motivo: "restriccion_no_liberada",
+        contexto: { aviso, constraint },
+        acciones_permitidas: ["mover_partida", "reenviar"],
+      });
+
+      const latest = store.get("avisos", avisoId);
+      if (!latest) return null;
+      const latestWatches = latest.vigilancias || [];
+      const nextWatches = latestWatches.map((v) =>
+        v.id === vigId ? { ...v, estado: "escalada", llamada_id, simulado, evaluada_at: at } : v,
       );
       const historial = [
-        ...(aviso.historial || []),
+        ...(latest.historial || []),
         {
           at,
-          tipo: "vigilancia.cumplida",
+          tipo: "aviso.escalado",
+          motivo: "restriccion_no_liberada",
           constraint_id: constraintId,
-          hora: current.hora,
-          texto: `Restricción liberada antes de las ${current.hora} (${label}); no se realizó llamada`,
+          to_actor_id: jefeId,
+          llamada_id,
+          simulado,
+          texto: `A las ${current.hora} seguía pendiente "${label}": escalado a ${actorName(jefeId)}${simulado ? " (llamada simulada)" : ""}`,
         },
       ];
-      return store.update("avisos", aviso.id, { vigilancias: nextWatches, historial });
-    }
-
-    const jefeId = jefeDeObraId();
-    const { llamada_id, simulado } = await invokeLlamada({
-      to_actor_id: jefeId,
-      motivo: "restriccion_no_liberada",
-      contexto: { aviso, constraint },
-      acciones_permitidas: ["mover_partida", "reenviar"],
-    });
-
-    const nextWatches = watches.map((v) =>
-      v.id === vigId ? { ...v, estado: "escalada", llamada_id, simulado, evaluada_at: at } : v,
-    );
-    const historial = [
-      ...(aviso.historial || []),
-      {
-        at,
-        tipo: "aviso.escalado",
-        motivo: "restriccion_no_liberada",
-        constraint_id: constraintId,
-        to_actor_id: jefeId,
+      const patch = {
+        estado: "escalado",
         llamada_id,
-        simulado,
-        texto: `A las ${current.hora} seguía pendiente "${label}": escalado a ${actorName(jefeId)}${simulado ? " (llamada simulada)" : ""}`,
-      },
-    ];
-    const patch = {
-      estado: "escalado",
-      llamada_id,
-      vigilancias: nextWatches,
-      historial,
-      evento: "aviso.escalado",
-    };
-    if (simulado) patch.simulado = true;
+        escalamiento_motivo: "restriccion_no_liberada",
+        escalado_at: at,
+        escalamiento_hora: current.hora,
+        escalamiento_constraint_id: constraintId,
+        vigilancias: nextWatches,
+        historial,
+        evento: "aviso.escalado",
+      };
+      if (simulado) patch.simulado = true;
 
-    return store.update("avisos", aviso.id, patch);
+      return store.update("avisos", latest.id, patch);
+    })().finally(() => {
+      pendingWatchEvals.delete(vigId);
+    });
+    pendingWatchEvals.set(vigId, run);
+    return run;
   }
 
   return {
@@ -373,6 +430,7 @@ export function createAvisosService({
     evaluarVigilancia,
     clearAllTimers,
     clock,
+    ready,
   };
 }
 

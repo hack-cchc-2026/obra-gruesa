@@ -70,13 +70,17 @@
     `;
   }
 
-  function statusLabel(estado) {
-    if (estado === "acusado") return "Acusado";
-    if (estado === "escalado") return "Escalado a llamada";
+  function statusLabel(aviso) {
+    if (aviso.estado === "acusado") return "Acusado";
+    if (aviso.estado === "escalado") {
+      return aviso.escalamiento_motivo === "restriccion_no_liberada"
+        ? "Escalado por vigilancia"
+        : "Escalado sin acuse";
+    }
     return "Pendiente de acuse";
   }
 
-  function clockBlock(aviso, currentMs) {
+  function clockBlock(s, aviso, currentMs) {
     const deadlineMs = Date.parse(aviso.deadline_at);
     const leftMs = deadlineMs - currentMs;
     const ackedCount = aviso.to_actor_ids.filter((id) => Boolean(aviso.acuses?.[id])).length;
@@ -96,14 +100,30 @@
     }
 
     if (aviso.estado === "escalado") {
+      const byWatch = aviso.escalamiento_motivo === "restriccion_no_liberada";
+      if (byWatch) {
+        const escalatedWatch = (aviso.vigilancias || []).find((v) => v.estado === "escalada");
+        const watchHora = aviso.escalamiento_hora || escalatedWatch?.hora || hour(aviso.escalado_at || aviso.deadline_at);
+        const constraint = constraintOf(s, aviso.escalamiento_constraint_id || escalatedWatch?.condicion?.constraint_id);
+        return `<div class="clock-box">
+          <div class="clock-main">
+            ${I("phone", 36)}
+            <span class="clock-digits" data-countdown-id="${esc(aviso.id)}">${esc(watchHora)}</span>
+          </div>
+          <div class="clock-label">
+            <b>Restricción pendiente · escalado al jefe de obra</b>
+            <span>${aviso.simulado ? "Llamada simulada · " : ""}Vigilancia ${esc(watchHora)}${constraint?.description ? ` · ${esc(constraint.description)}` : ""}</span>
+          </div>
+        </div>`;
+      }
       return `<div class="clock-box">
         <div class="clock-main">
           ${I("phone", 36)}
           <span class="clock-digits" data-countdown-id="${esc(aviso.id)}">00:00</span>
         </div>
         <div class="clock-label">
-          <b>Escalado al jefe de obra</b>
-          <span>${aviso.simulado ? "Llamada simulada · " : ""}Venció ${esc(hour(aviso.deadline_at))}</span>
+          <b>Sin acuse · escalado al jefe de obra</b>
+          <span>${aviso.simulado ? "Llamada simulada · " : ""}Venció acuse ${esc(hour(aviso.deadline_at))}</span>
         </div>
       </div>`;
     }
@@ -187,12 +207,12 @@
     return `<article class="aviso ${esc(aviso.estado)} ${urgent ? "urgent" : ""}" data-aviso-id="${esc(aviso.id)}">
       <div class="aviso-top">
         <div class="badges">
-          <span class="pill ${esc(aviso.estado)}">${esc(statusLabel(aviso.estado))}</span>
+          <span class="pill ${esc(aviso.estado)}">${esc(statusLabel(aviso))}</span>
           ${aviso.simulado ? `<span class="sim-badge">${I("phone", 14)} Llamada simulada</span>` : ""}
         </div>
         <span class="meta-time">Enviado ${esc(hour(aviso.creado_at))} · plazo ${esc(aviso.plazo_min)} min</span>
       </div>
-      ${clockBlock(aviso, currentMs)}
+      ${clockBlock(s, aviso, currentMs)}
       <p class="aviso-text">${esc(aviso.texto)}</p>
       ${recipientsHtml(s, aviso)}
       ${watchesHtml(s, aviso)}

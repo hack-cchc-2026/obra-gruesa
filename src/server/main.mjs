@@ -32,7 +32,7 @@ const PAGES = [
 
 export async function start({ port = PORT, store = createStore() } = {}) {
   if (!store.meta().now) store.replace(buildSeed());
-  const routes = await loadRoutes();
+  const routes = await loadRoutes(store);
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -69,12 +69,13 @@ export async function start({ port = PORT, store = createStore() } = {}) {
   return { server, store };
 }
 
-async function loadRoutes() {
+async function loadRoutes(store) {
   const dir = join(HERE, "routes");
   const files = readdirSync(dir).filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs")).sort();
   const all = [];
   for (const f of files) {
     const mod = await import(pathToFileURL(join(dir, f)).href);
+    await mod.init?.(store);
     for (const r of mod.routes || []) all.push({ ...r, file: f, parts: r.path.split("/").filter(Boolean) });
   }
   all.push({ method: "GET", path: "/media/fotos/:file", parts: ["media", "fotos", ":file"],

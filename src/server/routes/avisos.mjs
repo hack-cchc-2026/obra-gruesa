@@ -12,6 +12,11 @@ function handle(fn) {
   };
 }
 
+export async function init(store) {
+  const svc = getAvisosService(store);
+  await svc.ready;
+}
+
 export const routes = [
   {
     method: "GET",
@@ -33,9 +38,9 @@ export const routes = [
   {
     method: "POST",
     path: "/api/avisos/:id/acuse",
-    handler: handle((req, res, ctx) => {
+    handler: handle(async (req, res, ctx) => {
       const svc = getAvisosService(ctx.store);
-      const result = svc.acusarRecibo(ctx.params.id, ctx.body || {});
+      const result = await svc.acusarRecibo(ctx.params.id, ctx.body || {});
       ctx.send(200, result);
     }),
   },
