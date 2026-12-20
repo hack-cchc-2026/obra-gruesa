@@ -217,7 +217,7 @@ const item = (id) => byId.items[id];
 const actor = (id) => byId.actors[id];
 const constraint = (id) => byId.constraints[id];
 const change = (id) => S.changes?.find((c) => c.id === id);
-const programPlan = () => effectivePlan(S.plan_update, S.decisions, reviewList().filter((c) => c.source === "fuentes"));
+const programPlan = () => S.aceptado?.plan_aceptado ?? effectivePlan(S.plan_update, S.decisions, reviewList().filter((c) => c.source === "fuentes"));
 const planItem = (id) => programPlan()?.items.find((i) => i.id === id);
 const reviewReady = () => Boolean(S.changes && S.plan_update);
 const fuente = (id) => S.fuentes.fuentes.find((f) => f.id === id);
@@ -1409,21 +1409,26 @@ function frontDecisionLines(id) {
     }),
   ];
 }
+function restoreAcceptance({ aceptado, decisiones, plan_aceptado }) {
+  S.aceptado = aceptado ? { ...aceptado, plan_aceptado } : null;
+  S.decisions = { ...decisiones };
+}
 async function acceptPlan() {
   if (S.accepting || S.aceptado) return;
   const decisions = S.decisions;
+  const acceptedPlan = programPlan();
   S.accepting = true;
   $("#accept-btn").disabled = true;
   try {
     const r = await fetch("/api/plan/aceptar", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ decisiones: decisions, plan_aceptado: programPlan() }),
+      body: JSON.stringify({ decisiones: decisions, plan_aceptado: acceptedPlan }),
     });
     const body = await r.json();
     if (!r.ok) return failure(body.mensaje);
     if (S.decisions !== decisions) return;
-    S.aceptado = body;
+    S.aceptado = { ...body, plan_aceptado: acceptedPlan };
   } catch {
     return failure("No se pudo confirmar la actualización del programa. Vuelve a intentarlo.");
   } finally {
@@ -1581,8 +1586,7 @@ async function init() {
   initPlan();
   resetRun();
   S.seguimiento = st.seguimiento || [];
-  S.aceptado = st.aceptado;
-  S.decisions = { ...(st.decisiones || {}) };
+  restoreAcceptance(st);
   initWipe();
 
   const drop = $("#drop");

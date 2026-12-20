@@ -464,7 +464,7 @@ test("only a changed decision reopens acceptance and the next save uses the orig
   runInContext(`${GANTT_SETUP}
     S.changes = [{ id: "C2", kind: "partida", item_id: "I2", front_id: "F1", verdict: "avance" }];
     S.decisions = { C2: "por_revisar" };
-    S.aceptado = { accepted_by: "A1" };
+    S.aceptado = { accepted_by: "A1", plan_aceptado: programPlan() };
     Object.assign($("#rv-card"), { insertAdjacentHTML() {}, classList: { add() {} } });
     showTab = (tab) => { S.tab = tab; };
   `, context);
@@ -512,4 +512,34 @@ test("replaying sources after the video keeps a fully decided review closed on r
   `, context);
   assert.equal(run("reviewList().length"), 2);
   assert.equal(run("revisionesMode()"), "done");
+});
+
+test("clearing sources and reloading preserve the accepted report on the Gantt", async () => {
+  const { context, elements, run } = pageContext({
+    LIB: await import("../lib/recomendar.mjs"),
+    fetch: async (url) => url === "/api/plan/aceptar"
+      ? { ok: true, json: async () => ({ accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" }) }
+      : new Promise(() => {}),
+  });
+  runInContext(`${GANTT_SETUP}
+    R = LIB;
+    S.tab = "fuentes";
+    S.changes = [];
+    S.decisions = { "fuentes-I1": "aceptado" };
+    setFuentes({ evidencias: [{ item_id: "I1", dice: "terminado", confianza: 0.95 }] });
+    showTab = () => {};
+    const accepted = programPlan();
+  `, context);
+  assert.equal(run("accepted.items[0].seen_progress"), 100);
+  await runInContext("acceptPlan()", context);
+  runInContext("setFuentes({})", context);
+  assert.deepEqual(run("programPlan()"), run("accepted"));
+  runInContext(`
+    S.aceptado = null;
+    restoreAcceptance({ aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" },
+      decisiones: S.decisions, plan_aceptado: accepted });
+    renderGantt(false);
+  `, context);
+  assert.match(elements.get("#gantt").innerHTML, /data-ref="item:I1"/);
+  assert.equal(run("S.plan_update.items[0].seen_progress"), 0);
 });
