@@ -281,7 +281,7 @@ function showPlanLevel(level) {
   $("#plano-leer").innerHTML = planoSvg();
   for (const button of $$("[data-plan-level]")) button.setAttribute("aria-pressed", String(Number(button.dataset.planLevel) === level));
   plan.scene?.setLevel(FLOORS[level], planRooms());
-  if (plan.view === "3d") refreshPlanModel();
+  if (plan.view === "3d" && !plan.scene?.hasSplat()) refreshPlanModel();
   closePlanMedia();
   renderPlanDetail();
 }

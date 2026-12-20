@@ -47,6 +47,29 @@ test("an unreadable splat falls back to the walkthrough mesh", async () => {
   assert.equal(warnings.length, 2);
 });
 
+test("changing the sector does not reload the mounted splat", async () => {
+  const updates = [];
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, updates,
+    document: { querySelectorAll: () => [], querySelector: () => ({}) },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  await runInContext(`
+    plan.view = "3d";
+    plan.scene = {
+      hasSplat: () => true,
+      setLevel: (floor) => updates.push(floor.name),
+    };
+    planoSvg = () => "";
+    closePlanMedia = renderPlanDetail = () => {};
+    refreshPlanModel = () => updates.push("reload");
+    showPlanLevel(2);
+  `, context);
+  assert.equal(runInContext("plan.level", context), 2);
+  assert.deepEqual(updates, [runInContext("FLOORS[2].name", context)]);
+});
+
 function planPlacement(canStandOnPlan = () => true) {
   const listeners = new Map();
   const context = createContext({

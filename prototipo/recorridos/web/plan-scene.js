@@ -168,7 +168,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
           wall.w ? .012 : WALL + .005, h * .98, wall.h ? .012 : WALL + .005);
       }
     }
-    resetCamera();
+    if (!scan?.splat) resetCamera();
     update();
   }
   function disposeModel(model) {
@@ -551,6 +551,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
   resize.observe(host);
   return {
     setLevel, setMode, setModel, loadSplat, disposeModel, step, update, placeAt, setPlacing, followRoute, goToDestination,
+    hasSplat: () => scan?.splat === true,
     hasRoute: () => !!scan?.viewpoints.length,
     setVisible(next) {
       visible = next;
