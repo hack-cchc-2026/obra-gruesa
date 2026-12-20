@@ -7,7 +7,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node server/main.mjs",
-    "demo": "LLM_MODE=cache node server/main.mjs --reset",
+    "demo": "node server/main.mjs --reset",
     "test": "node --test \"**/*.test.mjs\"",
     "escena": "node escena/run.mjs"
   },

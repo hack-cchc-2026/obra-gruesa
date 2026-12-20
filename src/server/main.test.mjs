@@ -57,3 +57,13 @@ test("demo reset restores the 18:15 scene on loopback even with a network HOST",
   assert.ok(store.all("messages").length > 0);
   assert.equal(server.address().address, "127.0.0.1");
 });
+
+test("a busy demo port leaves the previous scene intact", async (t) => {
+  const { server } = await start({ port: 0, store: createStore({ persist: false }), reset: true });
+  t.after(() => server.close());
+  const store = createStore({ persist: false });
+  store.setMeta({ now: "2026-12-22T10:00:00Z", scene_step: 4 });
+  const before = store.snapshot();
+  await assert.rejects(start({ port: server.address().port, store, reset: true }), { code: "EADDRINUSE" });
+  assert.deepEqual(store.snapshot(), before);
+});
