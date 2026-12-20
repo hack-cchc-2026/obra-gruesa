@@ -7,10 +7,30 @@ import pycolmap
 from reconstruir import map_global, prepare_global_features
 
 
-def viewpoints(model):
-    for image in sorted(model.images.values(), key=lambda image: image.name):
-        if not image.has_pose:
-            continue
+def viewpoints(model, anchor=None):
+    images = sorted((image for image in model.images.values() if image.has_pose), key=lambda image: image.name)
+    parent = {image.image_id: image.image_id for image in images}
+
+    def root(image_id):
+        while parent[image_id] != image_id:
+            parent[image_id] = parent[parent[image_id]]
+            image_id = parent[image_id]
+        return image_id
+
+    for point in model.points3D.values():
+        observers = (element.image_id for element in point.track.elements if element.image_id in parent)
+        first = next(observers, None)
+        if first is not None:
+            for image_id in observers:
+                parent[root(image_id)] = root(first)
+
+    groups = {}
+    for image in images:
+        groups.setdefault(root(image.image_id), []).append(image)
+    stops = max(groups.values(), key=len, default=[])
+    if anchor is not None:
+        stops = next((group for group in groups.values() if any(image.name == anchor for image in group)), [])
+    for image in stops:
         camera_to_world = image.cam_from_world().inverse()
         rotation = camera_to_world.rotation.matrix()
         yield {
@@ -58,7 +78,7 @@ def main():
     count, model, directory = max(candidates, key=lambda row: row[0])
     dataset = output / "dataset"
     pycolmap.undistort_images(dataset, directory, frames, num_threads=args.threads)
-    (dataset / "paradas.json").write_text(json.dumps(list(viewpoints(model))))
+    (dataset / "paradas.json").write_text(json.dumps(list(viewpoints(model, args.anchor))))
     print(f"Cuadros registrados: {count}/{inputs}; puntos: {model.num_points3D()}; "
           f"error de reproyección medio: {model.compute_mean_reprojection_error():.3f} px.")
 

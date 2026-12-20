@@ -81,6 +81,31 @@ with TemporaryDirectory() as directory:
   assert.equal(run.status, 0, run.stderr);
 });
 
+test("splat walking stops stay in the largest group of shared 3D points", (t) => {
+  const python = process.env.RECONSTRUCTION_PYTHON || "python3";
+  if (spawnSync(python, ["-c", "import pycolmap"]).status !== 0) return t.skip("Requiere PyCOLMAP");
+  const run = spawnSync(python, ["-B", "-c", `
+import pycolmap as colmap
+from importlib import import_module
+
+viewpoints = import_module("poses-splats").viewpoints
+model = colmap.Reconstruction()
+model.add_camera_with_trivial_rig(colmap.Camera.create_from_model_name(1, "SIMPLE_PINHOLE", 50, 100, 100))
+for image_id in (6, 4, 1, 2, 5, 3):
+    image = colmap.Image(name=f"{image_id}.jpg", camera_id=1, image_id=image_id,
+                         keypoints=[[45, 50], [55, 50]])
+    model.add_image_with_trivial_frame(image, colmap.Rigid3d(colmap.Rotation3d(), [-image_id, 0, 0]))
+for left, right in ((1, 3), (3, 5), (2, 4)):
+    track = colmap.Track([colmap.TrackElement(left, 1), colmap.TrackElement(right, 0)])
+    model.add_point3D([0, 0, 10], track)
+stops = [pose["position"][0] for pose in viewpoints(model)]
+assert stops == [1, 3, 5], stops
+anchored_stops = [pose["position"][0] for pose in viewpoints(model, "4.jpg")]
+assert anchored_stops == [2, 4], anchored_stops
+`], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+});
+
 test("global mapping reports its optional dependency when PyCOLMAP is missing", (t) => {
   const run = spawnSync("python3", ["-B", "-S", "-c", `
 from reconstruir import global_models

@@ -97,8 +97,9 @@ python reconstruccion/extraer-splats.py "$VIDEO" "$CORRIDA/cuadros" --keep "$INI
 Prueba también `--mapper incremental` en un directorio distinto si el global
 deja tramos sueltos. Compara continuidad del tramo, cuadros registrados y error
 de reproyección. `--anchor` elige un componente que incluya un cuadro concreto.
-Se escribe el tramo conectado en `sfm/dataset`, con imágenes sin distorsión,
-modelo disperso y `paradas.json`, en orden de captura.
+En `sfm/dataset` se guardan las imágenes sin distorsión y el modelo disperso.
+`paradas.json` conserva el grupo más grande unido por puntos 3D compartidos,
+o el grupo del ancla si se indicó una, en orden de captura.
 
 Entrena con el ejemplo `simple_trainer.py` de [gsplat](https://github.com/nerfstudio-project/gsplat/tree/v1.5.3/examples)
 en su propio entorno. Usa NumPy 1.x y el lector PyCOLMAP indicado en
