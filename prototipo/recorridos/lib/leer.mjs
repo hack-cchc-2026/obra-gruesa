@@ -146,7 +146,7 @@ export async function readWalkthrough({ walkthrough, obra, previous_states = [],
     const privateTs = new Set(infos.filter((f) => f.private).map((f) => f.t));
     frameInfos.push(...infos);
     observations.push(...obs);
-    onFrame({
+    await onFrame({
       frames: batch.map((f) => f.t),
       observaciones: obs.map((o) => privateTs.has(o.frame_t) ? { ...o, observed: "" } : o),
       cuadros: infos,

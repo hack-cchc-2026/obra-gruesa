@@ -7,11 +7,30 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { readWalkthrough } from "./leer.mjs";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./pipeline.mjs";
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "data");
 const readJson = async (f) => JSON.parse(await fs.readFile(path.join(DATA, f), "utf8"));
 const exec = promisify(execFile);
+
+test("fast reading batches are paced in order before the plan and tomorrow risks", async () => {
+  const r2 = await readJson("recorridos/r2/meta.json");
+  const walkthrough = { ...r2, frames: r2.frames.slice(0, 9) };
+  const obra = await readJson("obra.json");
+  const { modules, sources } = await loadModules({ forceFixtures: true });
+  const events = [];
+  const run = runPipeline({
+    walkthrough, framesDir: path.join(DATA, "recorridos/r2/frames"), obra,
+    emit: (event) => events.push(event), paceMs: 30,
+    modules: { ...modules, readWalkthrough: (args) => readWalkthrough({ ...args, ask: async () => ({ frames: [], observations: [] }) }) },
+    sources,
+  });
+  await run;
+  assert.deepEqual(events.filter((event) => !["recorrido.creado", "frames.extraido"].includes(event)), [
+    "lectura.lote", "lectura.lote", "lectura.listo", "comparacion.listo", "plan.propuesto", "manana.listo",
+  ]);
+});
 
 test("the pipeline emits the SSE events of the spec in order, one frames.extraido per frame", async () => {
   const walkthrough = await readJson("recorridos/r2/meta.json");
