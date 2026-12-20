@@ -142,9 +142,12 @@ their cursors keep the place.
   number), draft or not, that ends on the same base changes or reserves one of the same paths, and
   names that PR and the paths. A PR ends on the branch at the bottom of its stack: its base, followed
   down through the heads of open PRs. PRs that end on `main` compare with each other; a PR into
-  another branch compares only with PRs that end on that branch. The same job fails when the PR body
-  lacks `Responsable:`, `Hilo:` with the thread's Discord link (`sin hilo` does not count) or
-  `Done when:`, or keeps the template's example text. The older PR holds the reservation and stays green. The newer one withdraws: it drops those paths,
+  another branch compares only with PRs that end on that branch. A PR that ends on a branch no open
+  PR heads, other than `main` (a merged branch or one with no PR), is also compared with the PRs
+  that end on `main`, and the job warns with the command to set the base of the PR at the bottom of
+  the stack back to `main`. The same job fails when the PR body lacks `Responsable:`, `Hilo:` with
+  the thread's Discord link (not a message link; `sin hilo` does not count) or `Done when:`, or
+  keeps the template's example text. The older PR holds the reservation and stays green. The newer one withdraws: it drops those paths,
   waits for the other to merge, or stacks on it (merges the other's branch into its own and sets its
   PR base to that branch). PRs in one stack never clash, in a chain of any length. Dated lesson
   cards (`docs/lessons/YYYY-MM-DD-*.md`) never count: any PR may add one or an occurrence, and no
