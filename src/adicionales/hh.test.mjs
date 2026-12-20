@@ -12,6 +12,7 @@ test("the pintura audio gives 9 HH, matched by the tarja, with its sources and t
   const est = estimarHH({ partida_id: "P03", personas: 2, horas: 4.5, tarja, referencia: { partida: P03, simulado: true } });
   assert.equal(est.hh, 9);
   assert.deepEqual(est.rango, { min: 9, max: 9 });
+  assert.equal(est.cruce, "coincide");
   assert.equal(est.tope, 16.8);
   assert.equal(est.programa_hh, 33.6);
   assert.deepEqual(est.fuentes.map((f) => f.tipo), ["declarado", "tarja", "ley", "programa"]);
@@ -22,6 +23,8 @@ test("the pintura audio gives 9 HH, matched by the tarja, with its sources and t
 test("without tarja or programa the rango is the declared point and supuestos say why", () => {
   const est = estimarHH({ partida_id: "P99", personas: 2, horas: 4.5 });
   assert.deepEqual(est.rango, { min: 9, max: 9 });
+  assert.equal(est.cruce, "sin_tarja");
+  assert.equal(est.presentes, null);
   assert.equal(est.tope, null);
   assert.equal(est.programa_hh, null);
   assert.deepEqual(est.fuentes.map((f) => f.tipo), ["declarado"]);
@@ -34,7 +37,16 @@ test("when the capataz says more people than the tarja, the rango covers both", 
   const est = estimarHH({ partida_id: "P03", personas: 3, horas: 4.5, tarja });
   assert.equal(est.hh, 13.5);
   assert.deepEqual(est.rango, { min: 9, max: 13.5 });
+  assert.equal(est.cruce, "difiere");
+  assert.equal(est.presentes, 2);
   assert.ok(est.supuestos.some((s) => s.includes("3 personas") && s.includes("2 presentes")));
+});
+
+test("a tarja with 0 presentes is a mismatch, not a missing tarja", () => {
+  const est = estimarHH({ partida_id: "P03", personas: 2, horas: 4.5, tarja: { fecha: "2026-12-21", presentes: [] } });
+  assert.deepEqual(est.rango, { min: 0, max: 9 });
+  assert.equal(est.cruce, "difiere");
+  assert.equal(est.presentes, 0);
 });
 
 test("HH above the jornada of the presentes are flagged, not capped", () => {

@@ -1,5 +1,5 @@
 // Printable hoja de respaldo of a registered adicional: one page, no money.
-import { decimal, fechaLarga, fuentesDelAdicional } from "./hh.mjs";
+import { decimal, fechaLarga, fuentesDelAdicional, nPresentes } from "./hh.mjs";
 
 const TZ = "America/Santiago";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -26,13 +26,17 @@ export function hojaRespaldo(adicional, state) {
   const capataz = state.actors.find((a) => a.id === audio?.from_id) || null;
   const obra = state.meta.obra?.name || "Obra sin nombre";
   const simulado = Boolean(state.meta.simulated);
-  const nombres = tarja?.presentes.map((w) => w.name) || [];
-  const quienes = nombres.length
-    ? `${nombres.join(", ")}. Presentes en la tarja de ese día.`
-    : `${adicional.personas} personas, según el capataz. No hay tarja del día para nombrarlas.`;
-  const rango = est.rango.min === est.rango.max
-    ? `Sin rango: el audio y la tarja dicen lo mismo, ${decimal(est.hh)} HH.`
-    : `Entre ${decimal(est.rango.min)} y ${decimal(est.rango.max)} HH.`;
+  const segunCapataz = `${adicional.personas} personas, según el capataz.`;
+  const quienes = est.cruce === "sin_tarja"
+    ? `${segunCapataz} No hay tarja del día para nombrarlas.`
+    : est.presentes === 0
+      ? `${segunCapataz} La tarja de ese día no marca presentes en la cuadrilla.`
+      : `${tarja.presentes.map((w) => w.name).join(", ")}. Presentes en la tarja de ese día.`;
+  const rango = {
+    sin_tarja: `Sin rango. No hay tarja del día para cruzar, así que las ${decimal(est.hh)} HH salen solo de lo que dijo el capataz.`,
+    coincide: `Sin rango: el audio y la tarja dicen lo mismo, ${decimal(est.hh)} HH.`,
+    difiere: `Entre ${decimal(est.rango.min)} y ${decimal(est.rango.max)} HH, porque el capataz dijo ${adicional.personas} personas y la tarja marca ${nPresentes(est.presentes)}.`,
+  }[est.cruce];
   const contexto = [
     est.tope != null ? `Tope del día: ${decimal(est.tope)} HH (presentes × jornada de 8,4 h).` : "",
     est.programa_hh ? `La partida tiene ${decimal(est.programa_hh)} HH programadas; este adicional es el ${Math.round((est.hh / est.programa_hh) * 100)} % de eso.` : "",

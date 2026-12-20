@@ -12,6 +12,7 @@ export const JORNADA = {
 
 const round = (n) => Math.round(n * 10) / 10;
 export const decimal = (n) => String(round(n)).replace(".", ",");
+export const nPresentes = (n) => `${n} ${n === 1 ? "presente" : "presentes"}`;
 export const fechaLarga = (iso) =>
   new Intl.DateTimeFormat("es-CL", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${iso}T12:00:00Z`));
 
@@ -46,7 +47,8 @@ function workdays(start, end) {
  * - tarja: { fecha, simulado, presentes: [{ id, name }] } of the partida's cuadrilla, or null.
  * - referencia: { partida: programa row, simulado: boolean }, or null.
  * The rango only widens when the tarja disagrees with the declared personas; without data it is
- * a single point and `supuestos` says why.
+ * a single point and `supuestos` says why. `cruce` is "sin_tarja", "coincide" or "difiere", and
+ * `presentes` is the tarja count (null without tarja).
  */
 export function estimarHH({ partida_id, personas, horas, tarja = null, referencia = null, declarado_simulado = false }) {
   if (!(personas > 0) || !(horas > 0)) throw new Error("estimarHH necesita personas y horas mayores que cero");
@@ -56,13 +58,14 @@ export function estimarHH({ partida_id, personas, horas, tarja = null, referenci
   let [pMin, pMax] = [personas, personas];
   let tope = null;
   let programa_hh = null;
+  const presentes = tarja ? tarja.presentes.length : null;
+  const cruce = !tarja ? "sin_tarja" : presentes === personas ? "coincide" : "difiere";
 
   if (tarja) {
-    const presentes = tarja.presentes.length;
-    fuentes.push({ tipo: "tarja", detalle: `Tarja del ${fechaLarga(tarja.fecha)}: ${presentes} presentes de la cuadrilla`, simulado: Boolean(tarja.simulado) });
+    fuentes.push({ tipo: "tarja", detalle: `Tarja del ${fechaLarga(tarja.fecha)}: ${nPresentes(presentes)} de la cuadrilla`, simulado: Boolean(tarja.simulado) });
     [pMin, pMax] = [Math.min(personas, presentes), Math.max(personas, presentes)];
     if (presentes !== personas) {
-      supuestos.push(`El capataz dijo ${personas} personas y la tarja marca ${presentes} presentes: el rango cubre las dos cifras.`);
+      supuestos.push(`El capataz dijo ${personas} personas y la tarja marca ${nPresentes(presentes)}: el rango cubre las dos cifras.`);
     }
     tope = round(presentes * JORNADA.horas_dia);
     fuentes.push({ tipo: "ley", detalle: JORNADA.fuente, url: JORNADA.url, simulado: false });
@@ -94,7 +97,7 @@ export function estimarHH({ partida_id, personas, horas, tarja = null, referenci
 
   return {
     partida_id, hh, rango: { min: round(pMin * horas), max: round(pMax * horas) },
-    metodo, fuentes, supuestos, tope, programa_hh,
+    cruce, presentes, metodo, fuentes, supuestos, tope, programa_hh,
   };
 }
 
