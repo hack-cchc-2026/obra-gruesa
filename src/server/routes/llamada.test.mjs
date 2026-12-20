@@ -250,6 +250,55 @@ test("without the key the token route reports the browser fallback", async () =>
   assert.equal(token.json.conversationToken, undefined);
 });
 
+test("the QR offers the urgent zone example and the crew picker has seeded demo data", async () => {
+  const { json: options } = await get("/api/llamadas/marcajes");
+  assert.ok(options.zonas.includes("Oficina 7"));
+  assert.ok(options.trabajadores.some(w => w.id === "T16" && w.capataz_id === "A06"));
+  assert.deepEqual(options.variantes.map(v => v.id), ["inmediato_sin_video", "grabar_recorrido", "revision_con_video"]);
+  const { json: status } = await get("/api/llamadas/estado");
+  assert.ok(status.ejemplos.some(e => e.id === "zona-inmediata"));
+  const ring = await post("/api/llamadas/ejemplos/zona-inmediata", { ensayo: true });
+  assert.equal(ring.status, 200);
+  assert.equal(ring.json.simulado, true);
+  const call = (await state()).llamadas.find(c => c.id === ring.json.llamada_id);
+  assert.match(call.variables.apertura, /ahora mismo a Oficina 7/);
+});
+
+test("a zone dispatch uses the authorized worker number or their capataz's number", async () => {
+  await authorizePhone();
+  process.env.ELEVENLABS_API_KEY = KEY;
+  process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
+  process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
+  process.env.LLAMADA_TRANSPORTE = "telefono";
+  process.env.LLAMADA_NUMBER_T16 = "+12025550116";
+  process.env.LLAMADA_NUMBER_A06 = "+12025550106";
+  const invocation = { to_actor_id: "A06", motivo: "dirigirse_a_zona", contexto: {
+    worker_id: "T16", zona: "Oficina 7", variante: "grabar_recorrido",
+  } };
+  const invalid = await post("/api/llamadas", { ...invocation, contexto: { ...invocation.contexto, zona: " " } });
+  assert.equal(invalid.status, 400);
+  assert.equal(dialedNumber, undefined);
+  const direct = await post("/api/llamadas", invocation);
+  assert.equal(direct.status, 200);
+  assert.equal(direct.json.transporte, "telefono");
+  assert.equal(direct.json.destinatario, "Daniel Toribio");
+  assert.equal(direct.json.derivacion, undefined);
+  assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_T16);
+  let call = (await state()).llamadas.at(-1);
+  assert.match(call.opening, /Hola, Daniel.*tu video.*ahora por Oficina 7.*grabar.*video del recorrido/);
+  assert.match(call.variables.pregunta, /Puedes ir ahora/);
+
+  delete process.env.LLAMADA_NUMBER_T16;
+  const fallback = await post("/api/llamadas", { ...invocation, contexto: { ...invocation.contexto, variante: "revision_con_video" } });
+  assert.equal(fallback.status, 200);
+  assert.equal(fallback.json.transporte, "telefono");
+  assert.equal(fallback.json.destinatario, "Pedro Vidal");
+  assert.equal(fallback.json.derivacion.motivo, "sin_numero");
+  assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_A06);
+  call = (await state()).llamadas.at(-1);
+  assert.match(call.opening, /Hola, Pedro.*Daniel Toribio.*ahora mismo a Oficina 7.*video de respaldo/);
+});
+
 test("with the key the browser gets a token and never the key, also when ElevenLabs fails", async () => {
   process.env.ELEVENLABS_API_KEY = KEY;
   await authorizePhone();

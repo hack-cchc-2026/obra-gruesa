@@ -4,7 +4,7 @@
 // password of the screens.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { CONFIG, ElevenLabsError, conversationToken, phoneDestination, phoneReady, realCallReady } from "../../llamada/agente.mjs";
-import { ACTIVE, CallError, answerIncoming, attendanceCrews, cardActions, dispatch, endWebCall, llamar, pendingPhotos, resumePhoneCalls } from "../../llamada/servicio.mjs";
+import { ACTIVE, CallError, answerIncoming, attendanceOptions, cardActions, dispatch, endWebCall, llamar, resumePhoneCalls } from "../../llamada/servicio.mjs";
 import { EJEMPLOS } from "../../llamada/ejemplos.mjs";
 
 const WHO = ["agente", "persona"];
@@ -153,8 +153,7 @@ export const routes = [
   {
     method: "GET", path: "/api/llamadas/marcajes",
     handler: guarded((req, res, ctx) => {
-      const state = ctx.store.snapshot();
-      ctx.send(200, { cuadrillas: attendanceCrews(state), fotos: pendingPhotos(state) });
+      ctx.send(200, attendanceOptions(ctx.store.snapshot()));
     }),
   },
   {

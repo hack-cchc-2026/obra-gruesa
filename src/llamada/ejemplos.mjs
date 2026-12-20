@@ -45,4 +45,16 @@ export const EJEMPLOS = {
   },
   "marcaje-pedro": attendanceExample("A06", "Pedro"),
   "marcaje-juanito": attendanceExample("A11", "Juanito"),
+  "zona-inmediata": {
+    nombre: "Pedir a Daniel que vaya a Oficina 7 por el video pendiente",
+    build(store) {
+      const worker = store.get("workers", "T16");
+      const front = store.get("fronts", "F09");
+      if (!worker || !front) return null;
+      return {
+        to_actor_id: worker.foreman_id, motivo: "dirigirse_a_zona",
+        contexto: { worker_id: worker.id, zona: front.name, variante: "inmediato_sin_video" },
+      };
+    },
+  },
 };

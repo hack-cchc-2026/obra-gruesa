@@ -69,3 +69,45 @@ test("attendance proxy rejects remote HTTP before making any upstream request", 
     assert.equal(upstream.mock.calls.at(-1).arguments[0], `${base}${path}`);
   }
 });
+
+test("zone dispatch forwards the worker, trimmed zone and variant without bypassing the phone gate", async (t) => {
+  const upstream = t.mock.method(globalThis, "fetch", async () => Response.json({ llamada_id: "zone", transporte: "webrtc" }));
+  const path = "/api/llamadas/marcajes";
+  const [, , handler] = routes.find(([verb, pattern]) => verb === "POST" && pattern.test(path));
+  const post = (body) => {
+    const req = Readable.from([JSON.stringify(body)]);
+    req.headers = { host: "localhost", "content-type": "application/json", "x-forwarded-for": "192.0.2.1" };
+    req.socket = { remoteAddress: "127.0.0.1" };
+    return handler(req, {}, null, [], { send: (_res, status, body) => ({ status, body }) });
+  };
+  const body = { capataz_id: "A06", worker_id: "T16", motivo: "dirigirse_a_zona",
+    zona: " Oficina 7 ", variante: "grabar_recorrido" };
+  for (const invalid of [{ zona: "" }, { zona: 7 }, { zona: "a".repeat(81) }, { worker_id: undefined }]) {
+    assert.equal((await post({ ...body, ...invalid })).status, 400);
+  }
+  assert.equal(upstream.mock.callCount(), 0);
+  assert.equal((await post(body)).status, 200);
+  assert.deepEqual(JSON.parse(upstream.mock.calls[0].arguments[1].body), {
+    to_actor_id: "A06", motivo: "dirigirse_a_zona",
+    contexto: { worker_id: "T16", zona: "Oficina 7", variante: "grabar_recorrido" }, ensayo: true,
+  });
+  upstream.mock.mockImplementation(async () => new Response(null, { status: 404 }));
+  const [, , list] = routes.find(([verb, pattern]) => verb === "GET" && pattern.test(path));
+  const options = await list({}, {}, null, [], { send: (_res, status, body) => ({ status, body }) });
+  assert.ok(options.body.zonas.includes("Oficina 7"));
+  assert.ok(options.body.trabajadores.some(w => w.id === "T16"));
+  assert.ok(options.body.variantes.some(v => v.id === "grabar_recorrido"));
+  const rejected = await post({ ...body, variante: "otra" });
+  assert.equal(rejected.status, 400);
+  assert.match(rejected.body.mensaje, /variante/);
+  const local = await post(body);
+  assert.equal(local.status, 200);
+  assert.equal(local.body.simulado, true);
+  assert.match(local.body.apertura, /Oficina 7.*video del recorrido/);
+
+  const confirmPath = `${path}/${local.body.llamada_id}/confirmar`;
+  const [, , confirm] = routes.find(([verb, pattern]) => verb === "POST" && pattern.test(confirmPath));
+  const confirmed = await confirm({ headers: { host: "localhost" } }, {}, null, [local.body.llamada_id],
+    { send: (_res, status, body) => ({ status, body }) });
+  assert.deepEqual(confirmed, { status: 200, body: { resultado: "Pedido confirmado" } });
+});

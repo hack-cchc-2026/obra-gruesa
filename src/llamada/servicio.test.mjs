@@ -179,6 +179,43 @@ test("llamar rejects unknown actions and a phone transport without its env vars"
   await rejects(llamar({ ...base, transporte: "telefono", to_number: "+56900000000" }, store), 409);
 });
 
+test("a zone dispatch defaults to the urgent video request and records a refusal without changing the crew", async () => {
+  const workers = store.all("workers");
+  const { llamada_id: id, transporte, simulado, derivacion } = await llamar({
+    to_actor_id: "A06", motivo: "dirigirse_a_zona",
+    contexto: { worker_id: "T16", zona: "  Oficina 7 " }, ensayo: true,
+  }, store);
+  const c = store.get("llamadas", id);
+  assert.equal(transporte, "webrtc");
+  assert.equal(simulado, true);
+  assert.equal(c.to_id, "A06");
+  assert.equal(derivacion.trabajador, "Daniel Toribio");
+  assert.deepEqual(c.contexto, { worker_id: "T16", zona: "Oficina 7", variante: "inmediato_sin_video" });
+  assert.match(c.opening, /Daniel Toribio.*ahora mismo a Oficina 7/);
+  assert.match(c.variables.hechos, /video de avance.*Daniel Toribio/);
+  assert.match(c.variables.pregunta, /avisar que vaya ahora/);
+  assert.deepEqual(c.acciones, ["confirmar_recordatorio", "descartar"]);
+  answer(id);
+  await rejects(dispatch(id, "descartar", {}, store), 400);
+  const { outcome } = await dispatch(id, "descartar", { nota: "No hay acceso" }, store);
+  assert.equal(outcome.estado, "descartado");
+  assert.equal(outcome.destacado, "No hay acceso");
+  assert.deepEqual(store.all("workers"), workers);
+});
+
+test("zone dispatch requires a worker from the crew, a nonempty zone, and a supported variant", async () => {
+  for (const contexto of [
+    { worker_id: "T16" }, { worker_id: "T16", zona: "  " },
+    { worker_id: "T16", zona: 7 }, { worker_id: "T16", zona: "a".repeat(81) },
+    { zona: "Oficina 7" }, { worker_id: "T01", zona: "Oficina 7" },
+    { worker_id: "T16", zona: "Oficina 7", variante: "constructor" },
+    { worker_id: "T16", zona: "Oficina 7", variante: null },
+  ]) {
+    await rejects(llamar({ to_actor_id: "A06", motivo: "dirigirse_a_zona", contexto }, store), 400);
+  }
+  assert.deepEqual(store.all("llamadas"), []);
+});
+
 test("the voice agent declares every client action and its arguments", () => {
   const params = Object.fromEntries(CONFIG.tools.map(t => [t.name, Object.keys(t.parameters.properties)]));
   assert.deepEqual(Object.keys(params).sort(), Object.keys(ACTIONS).sort());
