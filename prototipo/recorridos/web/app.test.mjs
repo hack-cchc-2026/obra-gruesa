@@ -307,3 +307,29 @@ test("a dropped event stream without data does not break the page", () => {
   runInContext("connect()", context);
   assert.doesNotThrow(() => listeners.error({}));
 });
+
+test("summary counts bedroom cards as pending and keeps walkthrough-only readings informational", async () => {
+  const { context, run } = pageContext({ LIB: await import("../lib/recomendar.mjs") });
+  runInContext(`
+    R = LIB;
+    byId = { items: { P05: { front_id: "F07" } } };
+    S.changes = [{ id: "C05", kind: "partida", item_id: "P05", front_id: "F07", verdict: "avance" }];
+    S.fuentes.evidencias = [{ item_id: "P05", dice: "avance", confianza: 0.35 }];
+  `, context);
+  assert.deepEqual(run("dayChanges().map(decisionOf)"), ["pendiente", "frente"]);
+  runInContext('S.decisions[reviewList()[0].id] = "por_revisar"', context);
+  assert.deepEqual(run("dayChanges().map(decisionOf)"), ["por_revisar", "frente"]);
+});
+
+test("closing from the last card counts only decisions already made", () => {
+  const { context, elements } = pageContext();
+  runInContext(`
+    S.changes = ["A", "B", "C"].map((id) => ({ id, front_id: "F01", verdict: "avance" }));
+    S.decisions.C = "aceptado";
+    S.reviewIdx = 3;
+    renderDayClose();
+  `, context);
+  const html = elements.get("#av-done").innerHTML;
+  assert.equal(html.match(/<p>[^0-9]*(\d+)/)[1], "1");
+  assert.match(html, /class="cc"><b>2<\/b>/);
+});

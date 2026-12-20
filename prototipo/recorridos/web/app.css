@@ -264,7 +264,7 @@ button { font: inherit; color: inherit; }
 .g-today span { position: absolute; bottom: 6px; left: 8px; white-space: nowrap; background: var(--hazard); color: #16130a; font-size: 13px; font-weight: 750; padding: 3px 8px; border-radius: 6px; }
 .g-walk { position: absolute; top: 4px; z-index: 2; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 650; color: var(--ink-3); white-space: nowrap; pointer-events: none; }
 .stamp {
-  position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; border: 0; z-index: 4; cursor: pointer;
+  position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 0; z-index: 4; cursor: pointer;
   display: grid; place-items: center; font-size: 21px; font-weight: 800; line-height: 1;
   background: var(--sc); color: #0d0e10; box-shadow: 0 0 0 3px var(--panel);
 }
@@ -429,7 +429,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 
 /* ---------- Programa ---------- */
 .prog-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; }
-.gantt-scroll { min-width: 0; min-height: 420px; display: flex; }
+.gantt-scroll { overflow: auto; min-width: 0; min-height: 420px; display: flex; }
 .kpis { flex-wrap: wrap; gap: 8px; }
 .kpis .kpi { padding: 6px 14px 6px 8px; }
 .kpi.empty { color: var(--ink-2); padding: 10px 16px; }
@@ -496,6 +496,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 /* ---------- Revisiones pendientes ---------- */
 .pips { display: flex; gap: 6px; flex-wrap: wrap; }
 .pip { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--line-2); background: var(--panel); color: var(--ink-2); font-weight: 700; font-size: 14px; display: grid; place-items: center; cursor: pointer; transition: background 0.2s, border-color 0.2s; }
+.pip:focus-visible { outline: 2px solid var(--hazard); outline-offset: 2px; }
 .pip .ico-svg { stroke-width: 3; }
 .pip.on { border-color: var(--hazard); color: var(--hazard); }
 .pip.aceptado { background: var(--green); border-color: var(--green); color: #06170e; }
@@ -725,7 +726,6 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
   .scanner { width: 216px; height: 384px; }
   .read-mid { width: 100%; }
   .mosaic { grid-template-columns: repeat(13, 1fr); gap: 3px; }
-  .pip { width: 44px; height: 44px; font-size: 13px; }
   .rv-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "shot" "actions" "body"; padding: 12px; gap: 12px; border-radius: 12px; }
   .rv-shot { justify-self: center; }
   .wipe { width: 198px; height: 352px; }
