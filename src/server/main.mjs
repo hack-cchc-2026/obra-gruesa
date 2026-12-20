@@ -27,6 +27,7 @@ const PAGES = [
   { prefix: "/wsp", dir: "wsp" },
   { prefix: "/llamada", dir: "llamada" },
   { prefix: "/reporte", dir: "reporte" },
+  { prefix: "/avisos", dir: "avisos" },
 ];
 
 export async function start({ port = PORT, store = createStore() } = {}) {
