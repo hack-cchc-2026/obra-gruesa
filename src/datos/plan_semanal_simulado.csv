@@ -1,0 +1,9 @@
+compromiso_id,partida_id,fecha,personas,hora_inicio,estado,causa_no_cumplimiento
+K01,P02,2026-12-22,3,08:00,comprometido,
+K02,P07,2026-12-22,2,08:00,comprometido,
+K03,P03,2026-12-22,2,08:00,comprometido,
+K04,P04,2026-12-22,1,09:00,comprometido,
+K05,P05,2026-12-22,2,14:00,comprometido,
+K06,P03,2026-12-21,2,08:00,por cerrar,
+K07,P04,2026-12-21,1,08:00,por cerrar,
+K08,P06,2026-12-21,1,08:00,por cerrar,

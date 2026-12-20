@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-07-1931fddcbf05",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 5265,
+    "cost_usd": 0.018249300000000003,
+    "created_at": "2026-12-19T19:23:48.273Z"
+  },
+  "answer": {
+    "seen": "Puerta pintada de verde claro abierta, con manilla. Al fondo una pieza vacía con ventanal de marcos oscuros y baranda exterior, un baúl de mimbre con un paño rosado y piso de cemento o radier sin terminación. Sin trabajo visible ni herramientas.",
+    "front_id": "F07",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Vista de una pieza vacía con ventanal desde la puerta; no se ve trabajo de ninguna partida.",
+    "confidence": 0.4,
+    "question": "¿Esta foto es del dormitorio 2, el de la pieza con ventanal? ¿Se hizo algo ahí hoy, o es solo una vista general?"
+  }
+}

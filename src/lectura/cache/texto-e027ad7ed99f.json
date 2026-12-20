@@ -1,0 +1,33 @@
+{
+  "key": "texto-e027ad7ed99f",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 4108,
+    "cost_usd": 0.0183611,
+    "created_at": "2026-12-19T19:22:49.859Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "respuesta",
+        "front_id": "F03",
+        "item_id": "P02",
+        "what_happened": "Confirma que mañana van los 3 carpinteros a la escalera a las 8",
+        "useful_for_decisions": true,
+        "confidence": 0.95,
+        "extra": null,
+        "answers": [
+          {
+            "finding_id": "F-cuadrilla",
+            "intent": "confirma",
+            "text": "Mañana van los 3 carpinteros a las 8:00",
+            "people": 3,
+            "time": "08:00",
+            "date": "mañana"
+          }
+        ]
+      }
+    ]
+  }
+}

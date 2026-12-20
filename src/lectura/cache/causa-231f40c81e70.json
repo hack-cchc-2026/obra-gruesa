@@ -1,0 +1,14 @@
+{
+  "key": "causa-231f40c81e70",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2489,
+    "cost_usd": 0.008522,
+    "created_at": "2026-12-19T19:21:17.781Z"
+  },
+  "answer": {
+    "category": "equipos y herramientas",
+    "reason": "La betonera se echó a perder, por lo que la partida no pudo ejecutarse por falla de equipo."
+  }
+}

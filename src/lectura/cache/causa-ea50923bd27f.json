@@ -1,0 +1,14 @@
+{
+  "key": "causa-ea50923bd27f",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2599,
+    "cost_usd": 0.0049542,
+    "created_at": "2026-12-19T19:21:23.032Z"
+  },
+  "answer": {
+    "category": "programación",
+    "reason": "El mandante pidió priorizar la oficina 6, lo que cambió la prioridad y el orden del trabajo planificado."
+  }
+}

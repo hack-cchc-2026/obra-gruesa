@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-10-c111b1ce15a8",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 5275,
+    "cost_usd": 0.0177339,
+    "created_at": "2026-12-19T19:23:53.549Z"
+  },
+  "answer": {
+    "seen": "Exterior con muro perimetral, árboles y adoquines. Pallet de ladrillos o adoquines cubierto con cartón, encima materiales varios: espuma/protección verde, rollo blanco, esponja amarilla, una betonera pequeña, caja de herramienta y una pletina metálica perforada.",
+    "front_id": "F02",
+    "item_id": null,
+    "role": "material",
+    "what_happened": "Acopio de materiales y herramientas en el patio, sin relación clara con una partida del programa.",
+    "confidence": 0.9,
+    "question": null
+  }
+}

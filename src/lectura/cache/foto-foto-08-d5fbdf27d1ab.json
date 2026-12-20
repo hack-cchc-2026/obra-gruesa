@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-08-d5fbdf27d1ab",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 5250,
+    "cost_usd": 0.018012800000000002,
+    "created_at": "2026-12-19T19:23:48.449Z"
+  },
+  "answer": {
+    "seen": "Vista desde un balcón con baranda metálica de pletinas horizontales hacia el jardín y una piscina. No se ve interior, piso ni herramientas ni materiales.",
+    "front_id": "F08",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Vista del balcón hacia la piscina, sin trabajo de ninguna partida a la vista.",
+    "confidence": 0.62,
+    "question": null
+  }
+}

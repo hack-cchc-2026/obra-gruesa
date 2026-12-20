@@ -1,0 +1,14 @@
+{
+  "key": "causa-9315878a249d",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2842,
+    "cost_usd": 0.0049602,
+    "created_at": "2026-12-19T19:21:20.624Z"
+  },
+  "answer": {
+    "category": "prerrequisito",
+    "reason": "El tabique no se pudo cerrar porque la canalización, que es la partida anterior, no estaba terminada."
+  }
+}

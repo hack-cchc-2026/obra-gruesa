@@ -14,3 +14,7 @@ target/
 dist/
 build/
 .DS_Store
+
+# Interview audio and raw transcripts (tools/transcripcion): never in git
+audios/
+transcripciones/

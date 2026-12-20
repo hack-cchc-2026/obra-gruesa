@@ -1,0 +1,10 @@
+frente_id,nombre,piso,descripcion,origen,bloquea_acceso_a
+F01,Acceso 1er piso,1,Sala de acceso con puerta vidriada,real (plano 1 de Clorinda),
+F02,Patio y acopio,1,Antejardín junto al portón; ahí se acopian los materiales,real (plano 1),
+F03,Escalera,1-2,Escalera recta de 16 peldaños; único acceso al 2º piso,real (planos 1 y 2),F05;F07
+F04,Pasarela doble altura,2,Pasarela con piso de vidrio sobre el vacío de 540 cm,real (plano 2),
+F05,Hall 2º piso,2,Hall con baranda y puertas a los dormitorios,real (plano 2),
+F06,Dormitorio 1,2,Dormitorio junto al hall,real (plano 2; nombre anonimizado),
+F07,Dormitorio 2,2,Pieza con ventanal,real (plano 2; nombre anonimizado),
+F08,Dormitorio 3,2,Pieza con balcón hacia la piscina,real (plano 2; nombre anonimizado),
+F09,Oficina 7,2,Oficina del lote de oficinas; modificación marcada en amarillo en el plano,real (plano 2),

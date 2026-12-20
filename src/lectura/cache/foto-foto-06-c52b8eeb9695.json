@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-06-c52b8eeb9695",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 6811,
+    "cost_usd": 0.0201075,
+    "created_at": "2026-12-19T19:23:48.762Z"
+  },
+  "answer": {
+    "seen": "Pieza con ventanal grande de marco de madera, piso de madera oscura, muros blancos y un sillón tapizado claro junto a la ventana. Recinto despejado, sin herramientas ni materiales a la vista.",
+    "front_id": "F07",
+    "item_id": "P05",
+    "role": "contexto",
+    "what_happened": "Vista del dormitorio con ventanal, despejado y con el piso limpio, aparentemente listo para el aseo final; no se ve trabajo en curso.",
+    "confidence": 0.55,
+    "question": "¿Esta foto es del dormitorio 2? ¿Se hizo algo de aseo ahí hoy o solo lo estabas revisando?"
+  }
+}

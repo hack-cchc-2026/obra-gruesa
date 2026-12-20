@@ -24,8 +24,25 @@ Respondió Daniel en el hilo, sáb 19 dic, 18:22.
 
 ## D2. Conseguir la información que hace falta para decidir
 
-En revisión. Diego L. pidió ampliarlo (sáb 19 dic, 18:20): no es solo perseguir reportes de terreno,
-sino conseguir la información en sentido amplio, la base que cambia poco (programa de Primavera o
-Excel, bases de contrato, directorio de contratistas con teléfonos, planos y sus versiones, videos
-del recorrido) y la viva que se persigue cada día (validaciones con evidencia). Cada fuente entra
-porque una decisión la usa.
+Versión 3 (14 letras, a–n), publicada el sáb 19 dic a las 18:49. Respondió Daniel en el hilo a las
+18:57: "nos gustó lo de D2, todas; hay que meter deep research y que todos estén interconectados".
+
+| Letra | Propuesta | Decisión |
+|---|---|---|
+| a | La obra se carga sola | aceptada |
+| b | Programa | aceptada |
+| c | Directorio | aceptada |
+| d | Bases | aceptada |
+| e | Traspaso de turno | aceptada |
+| f | BIM sin computador | aceptada |
+| g | Interferencia avisada | aceptada |
+| h | Correo que sí llega | aceptada |
+| i | Reporte a medias | aceptada |
+| j | Persigue lo que falta | aceptada |
+| k | Validación con encuadre | aceptada |
+| l | Mapa de lo que se sabe | aceptada |
+| m | Recorrido al programa | aceptada (prototipo en `prototipo/recorridos/`) |
+| n | Calla | aceptada |
+
+Pendiente: la investigación a fondo de cada letra y el mapa de cómo se conectan entre sí. Antes de
+la v3, Diego L. había pedido ampliar D2 (18:20) a la información en sentido amplio.
