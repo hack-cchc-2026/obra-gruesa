@@ -19,6 +19,13 @@ def registered(images):
     return [line.split(maxsplit=9)[9] for index, line in enumerate(lines) if index % 2 == 0]
 
 
+def publish_model(source, destination):
+    with tempfile.TemporaryDirectory(prefix=".recorridos-", dir=destination.parent) as staging:
+        pending = Path(staging) / destination.name
+        shutil.copyfile(source, pending)
+        pending.replace(destination)
+
+
 def reconstruct(args, work):
     images = args.input.resolve()
     if not images.is_dir():
@@ -78,7 +85,7 @@ def reconstruct(args, work):
         str(args.max_faces), *map(str, args.align or ()), cwd=dense)
     if not output.is_file():
         raise SystemExit("Blender no generó el GLB.")
-    shutil.copyfile(output, args.output)
+    publish_model(output, args.output)
     print(f"Modelo generado: {args.output} ({args.output.stat().st_size:,} bytes)")
 
 
