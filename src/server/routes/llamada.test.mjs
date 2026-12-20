@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { start } from "../main.mjs";
 import { createStore } from "../../store/store.mjs";
+import { ringMode } from "../../web/llamada-qr/modo.mjs";
 
 process.env.LLM_MODE = "cache";
 const KEY = "sk_test_esta_llave_no_sale_42";
@@ -361,4 +362,24 @@ test("LLAMADA_TRANSPORTE=telefono sends a call without transporte to the configu
   assert.equal((await post("/api/llamadas", { ...invocation, ensayo: true })).json.transporte, "webrtc");
   delete process.env.LLAMADA_NUMBER_A02;
   assert.equal((await post("/api/llamadas", invocation)).json.transporte, "webrtc");
+});
+
+test("the big screen rings the cell phone when only the SIP phone is set up", async () => {
+  await phoneSetup();
+  process.env.LLAMADA_TRANSPORTE = "telefono";
+  const info = (await get("/api/llamadas/estado")).json;
+  assert.equal(info.telefono, true);
+  const { ensayo } = ringMode(info);
+  const rang = await post("/api/llamadas/ejemplos/adicional", { ensayo });
+  assert.equal(rang.status, 200);
+  assert.equal(rang.json.transporte, "telefono");
+  assert.equal(rang.json.simulado, false);
+  assert.equal(dialedNumber, "+56912345678");
+});
+
+test("ensayo is decided per channel: web voice only, phone only, neither, or asked for", () => {
+  assert.deepEqual(ringMode({ webrtc_real: true, telefono_por_defecto: false }), { ensayo: false, canToggle: true });
+  assert.deepEqual(ringMode({ webrtc_real: false, telefono_por_defecto: true }), { ensayo: false, canToggle: true });
+  assert.deepEqual(ringMode({ webrtc_real: false, telefono: true, telefono_por_defecto: false }), { ensayo: true, canToggle: false });
+  assert.deepEqual(ringMode({ webrtc_real: true, telefono_por_defecto: true }, { ensayoParam: true }), { ensayo: true, canToggle: true });
 });

@@ -141,10 +141,14 @@ export const routes = [
   },
   {
     method: "GET", path: "/api/llamadas/estado",
-    handler: guarded((req, res, ctx) => ctx.send(200, {
-      real: realCallReady(), telefono: phoneReady() && ctx.store.all("actors").some(phoneDestination),
-      ejemplos: Object.entries(EJEMPLOS).map(([id, e]) => ({ id, nombre: e.nombre })),
-    })),
+    handler: guarded((req, res, ctx) => {
+      const telefono = phoneReady() && ctx.store.all("actors").some(phoneDestination);
+      ctx.send(200, {
+        real: realCallReady(), webrtc_real: realCallReady(), telefono,
+        telefono_por_defecto: telefono && process.env.LLAMADA_TRANSPORTE === "telefono",
+        ejemplos: Object.entries(EJEMPLOS).map(([id, e]) => ({ id, nombre: e.nombre })),
+      });
+    }),
   },
   {
     // Body: an invocation of llamar(), or { finding_id } to call about a card of /manana.

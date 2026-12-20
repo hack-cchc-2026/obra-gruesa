@@ -10,10 +10,12 @@
     return;
   }
   const params = new URLSearchParams(location.search);
+  const { ringMode } = await import("/llamada/qr/modo.mjs");
+  const ringing = ringMode(info, { ensayoParam: params.has("ensayo") });
   const phoneUrl = params.get("url") || `${location.origin}/llamada`;
   const local = /^(localhost|127\.|\[::1\])/.test(new URL(phoneUrl).hostname);
   const ui = {
-    ensayo: params.has("ensayo") || !info.real, error: "",
+    ensayo: ringing.ensayo, error: "",
     ejemplo: params.get("ejemplo") || info.ejemplos[0]?.id,
   };
 
@@ -76,8 +78,8 @@
       </div>
       <div class="controls">
         <button class="ring-btn" id="ring">${Icon("phone", 28)} ${label}</button>
-        <label class="toggle"><input type="checkbox" id="ensayo" ${ui.ensayo ? "checked" : ""} ${info.real ? "" : "disabled"}>
-          Modo ensayo${info.real ? "" : " (sin llave de ElevenLabs)"}</label>
+        <label class="toggle"><input type="checkbox" id="ensayo" ${ui.ensayo ? "checked" : ""} ${ringing.canToggle ? "" : "disabled"}>
+          Modo ensayo${ringing.canToggle ? "" : " (sin llave de ElevenLabs)"}</label>
         ${ui.error ? `<p class="err">${esc(ui.error)}</p>` : ""}
       </div>`;
   }
