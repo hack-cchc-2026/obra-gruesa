@@ -1,0 +1,301 @@
+{
+  "key": "orquestador-22c11f16d088",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 34953,
+    "cost_usd": 0.0899527,
+    "created_at": "2026-12-20T07:49:58.009Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "C02",
+        "item_id": "P02",
+        "titulo": "Madera para peldaños en obra",
+        "cambio": {
+          "de": "pendiente",
+          "a": "cumplida"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "La orden de compra dice que la madera llegaba el sábado 20 y el video muestra una pila de tablas, pero con poca confianza y grabado el 19. Conviene confirmar en obra que las 16 huellas y 16 contrahuellas llegaron.",
+          "observacion_ids": [
+            "obs-orden_compra-oc-0412-p02",
+            "obs-video-r2-C02"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "otro",
+            "texto": "La partida de revestimiento con madera parte mañana 22 dic; no está en la planificación de hoy."
+          }
+        ]
+      },
+      {
+        "id": "C03",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "La foto de Luis, la foto de obra y el video muestran los peldaños sin revestimiento viejo. Además estaba planificada para hoy.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01",
+            "obs-video-r2-C03",
+            "obs-planificacion-plan-2026-12-21-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Cumple la meta de hoy: terminar el retiro del revestimiento de la escalera."
+          }
+        ]
+      },
+      {
+        "id": "C05",
+        "item_id": "P02",
+        "titulo": "Frente despejado: revestimiento antiguo retirado",
+        "cambio": {
+          "de": "pendiente",
+          "a": "cumplida"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El video ve los peldaños sin revestimiento y la foto de Luis lo confirma. El frente queda libre para la madera nueva.",
+          "observacion_ids": [
+            "obs-video-r2-C05",
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "otro",
+            "texto": "La partida que depende de esto parte mañana 22 dic."
+          }
+        ]
+      },
+      {
+        "id": "C06",
+        "item_id": null,
+        "titulo": "Trabajo fuera de programa en Hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Solo el video, con confianza media, ve un piso de madera clara nuevo en el hall. No hay otra fuente ni partida que lo respalde, así que hay que verificarlo en terreno.",
+          "observacion_ids": [
+            "obs-video-r2-C06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "No hay una partida ni una planificación para este trabajo en el hall."
+          }
+        ]
+      },
+      {
+        "id": "C09",
+        "item_id": "P11",
+        "titulo": "Retiro protección y limpieza pasarela",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "rechazar",
+          "motivo": "Sofía avisó con foto que se trizó un vidrio del piso, que volvieron a proteger la pasarela y que está cerrada con cinta. Eso pesa más que el video, que la mostraba limpia y sin protección.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p11",
+            "obs-video-r2-C09"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "La partida estaba prevista para el 23 dic, no para hoy. Además hay un vidrio trizado que debe revisarse antes de seguir."
+          }
+        ]
+      },
+      {
+        "id": "C10",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Jorge dice que los tres focos están instalados y prenden, y el video ve tres focos con lámpara en el cielo del hall. La prueba de encendido solo la informa Jorge.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p04",
+            "obs-video-r2-C10",
+            "obs-planificacion-plan-2026-12-21-p04"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Cumple la meta de hoy, instalar y probar los focos. Va más adelantado que el 30 % de la Gantt."
+          }
+        ]
+      },
+      {
+        "id": "C11",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "rechazar",
+          "motivo": "Marcela dice en un audio claro que las puertas solo tienen la primera mano y que la segunda se da mañana. El video solo muestra una puerta pintada, lo que no contradice eso.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p03",
+            "obs-video-r2-C11"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_avance",
+            "texto": "No se cumplió la meta de hoy, que era la segunda mano. Queda para mañana temprano, según Marcela."
+          }
+        ]
+      },
+      {
+        "id": "C01",
+        "item_id": "P14",
+        "titulo": "Retiro de protección y limpieza acceso 1er piso",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "La Gantt informa 100 %, pero el video muestra el piso aún cubierto con cartón y un bulto envuelto. No hay foto reciente que lo aclare.",
+          "observacion_ids": [
+            "obs-gantt-gantt-clorinda-p14",
+            "obs-video-r2-C01",
+            "obs-planificacion-plan-2026-12-21-p14"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_avance",
+            "texto": "Estaba planificada para hoy y no hay evidencia de que se haya hecho."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P06",
+        "item_id": "P06",
+        "titulo": "Canalización eléctrica oficina 7",
+        "cambio": {
+          "de": "90 %",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Jorge mandó foto de la canalización terminada, con las cajas a la vista para el protocolo. Cuadra con el 90 % de la Gantt y con la meta de hoy.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p06",
+            "obs-gantt-gantt-clorinda-p06",
+            "obs-planificacion-plan-2026-12-21-p06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Cumple la meta de cerrar la canalización. El protocolo queda pendiente antes de cerrar el tabique. El video no la cubrió."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P05",
+        "item_id": "P05",
+        "titulo": "Aseo final dormitorio 2",
+        "cambio": {
+          "de": "0 %",
+          "a": "avance sin porcentaje"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Solo hay un mensaje de Sofía que dice que el dormitorio va casi listo, con confianza baja y sin foto ni porcentaje.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p05"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "otro",
+            "texto": "La partida está planificada para mañana 22 dic, no para hoy."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P09",
+        "item_id": "P09",
+        "titulo": "Guardapolvos dormitorio 1",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "El audio de Luis casi no se entiende y no dice qué avance hay. No alcanza para cambiar nada.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p09"
+          ]
+        },
+        "comentarios": []
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "Sofía avisó con foto que se trizó un vidrio de la pasarela y que la volvieron a proteger. El video la ve limpia y sin protección, así que no está terminada.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p11",
+          "obs-video-r2-C09"
+        ]
+      },
+      {
+        "texto": "La Gantt da el acceso del 1er piso como 100 %, pero el video lo muestra todavía con cartón y plástico.",
+        "observacion_ids": [
+          "obs-gantt-gantt-clorinda-p14",
+          "obs-video-r2-C01"
+        ]
+      },
+      {
+        "texto": "Marcela dice que las puertas del hall solo tienen la primera mano. El video las ve pintadas, pero eso no prueba que esté la segunda mano.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p03",
+          "obs-video-r2-C11"
+        ]
+      },
+      {
+        "texto": "La orden de compra dice que la madera llegaba el 20 dic y el video del 19 dic ya ve una pila de tablas. Las fechas no calzan del todo.",
+        "observacion_ids": [
+          "obs-orden_compra-oc-0412-p02",
+          "obs-video-r2-C02"
+        ]
+      },
+      {
+        "texto": "El WhatsApp de Jorge y el video coinciden en que hay tres focos instalados en el hall.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p04",
+          "obs-video-r2-C10"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "Escalera lista (retiro terminado), focos del hall y canalización de la oficina 7 con buen respaldo.",
+      "La pasarela tiene un vidrio trizado y sigue cerrada, y la pintura de las puertas del hall quedó en primera mano.",
+      "El acceso del 1er piso no muestra avance y hay un piso de madera en el hall sin partida asociada."
+    ]
+  }
+}

@@ -1,11 +1,11 @@
 {
-  "key": "orquestador-fe03bd062b1d",
+  "key": "orquestador-4c3124b55d11",
   "meta": {
     "path": "cli",
     "model": "claude-sonnet-5-5",
-    "ms": 22127,
-    "cost_usd": 0.0712061,
-    "created_at": "2026-12-20T07:14:04.671Z"
+    "ms": 12513,
+    "cost_usd": 0.0410447,
+    "created_at": "2026-12-20T07:50:12.756Z"
   },
   "answer": {
     "revisiones": [
@@ -19,7 +19,7 @@
         },
         "recomendacion": {
           "opcion": "aceptar",
-          "motivo": "El video muestra los peldaños sin el revestimiento antiguo y Luis lo confirma con una foto de obra. Las dos fuentes coinciden en que está terminado.",
+          "motivo": "El video muestra los peldaños sin el revestimiento antiguo y Luis confirma con foto que la escalera quedó lista para la madera nueva.",
           "observacion_ids": [
             "obs-video-r2-C03",
             "obs-whatsapp-ev-wsp-p01"
@@ -28,7 +28,7 @@
         "comentarios": [
           {
             "caso": "con_avance",
-            "texto": "Estaba planificada hasta hoy y queda terminada, cumpliendo el plazo."
+            "texto": "La partida termina hoy según el plan y queda cumplida."
           }
         ]
       },
@@ -42,7 +42,7 @@
         },
         "recomendacion": {
           "opcion": "rechazar",
-          "motivo": "El video muestra la pasarela limpia, pero Sofía mandó una foto de un vidrio trizado, con la pasarela protegida otra vez y cerrada con cinta. Un problema con foto pesa más que lo visto en el video.",
+          "motivo": "Sofía mandó foto: al limpiar se trizó un vidrio del piso, se volvió a proteger y la pasarela está cerrada con cinta. Eso pesa más que el video que la ve limpia.",
           "observacion_ids": [
             "obs-whatsapp-ev-wsp-p11",
             "obs-video-r2-C09"
@@ -50,8 +50,8 @@
         },
         "comentarios": [
           {
-            "caso": "otro",
-            "texto": "La partida estaba prevista para el 23 de diciembre. Con el vidrio trizado y la protección vuelta a poner, no se puede dar por terminada."
+            "caso": "fuera_de_plan",
+            "texto": "Estaba planificada para el 23 de diciembre y se adelantó, pero con el vidrio trizado no se puede dar por terminada."
           }
         ]
       },
@@ -65,16 +65,16 @@
         },
         "recomendacion": {
           "opcion": "por_revisar",
-          "motivo": "El video muestra tres focos instalados, pero con poca confianza. Jorge dice que están probados y prenden, pero solo por texto, sin foto. Conviene confirmar con una foto o una visita.",
+          "motivo": "Jorge dice que los tres focos prenden, pero es solo texto y el video tiene poca confianza. Conviene una foto o una revisión en terreno antes de aceptar.",
           "observacion_ids": [
-            "obs-video-r2-C10",
-            "obs-whatsapp-ev-wsp-p04"
+            "obs-whatsapp-ev-wsp-p04",
+            "obs-video-r2-C10"
           ]
         },
         "comentarios": [
           {
             "caso": "con_avance",
-            "texto": "Estaba planificada para hoy y mañana. Si se confirma, va adelantada."
+            "texto": "Parte hoy según el plan y ya se informa como terminada, adelantada respecto de lo previsto hasta mañana."
           }
         ]
       },
@@ -88,7 +88,7 @@
         },
         "recomendacion": {
           "opcion": "rechazar",
-          "motivo": "El video muestra una puerta pintada, pero Marcela avisa por audio que solo llevan la primera mano y que la segunda se da mañana. No está terminada, a lo más va a la mitad.",
+          "motivo": "Marcela dice en audio que las puertas llevan solo la primera mano y la segunda se da mañana. El video ve la puerta pintada, pero no muestra que esté terminada.",
           "observacion_ids": [
             "obs-whatsapp-ev-wsp-p03",
             "obs-video-r2-C11"
@@ -97,7 +97,7 @@
         "comentarios": [
           {
             "caso": "con_avance",
-            "texto": "Está planificada hoy y mañana. Lleva la primera mano y falta la segunda, que se daría mañana temprano."
+            "texto": "Va como a la mitad y la segunda mano queda para mañana, dentro del plazo hasta el 22."
           }
         ]
       },
@@ -111,7 +111,7 @@
         },
         "recomendacion": {
           "opcion": "aceptar",
-          "motivo": "Jorge informa la canalización terminada con una foto de obra y las cajas a la vista para el protocolo. El video no la vio, pero nada lo contradice.",
+          "motivo": "Jorge mandó foto de la canalización terminada con las cajas a la vista para el protocolo. Falta el protocolo antes de cerrar el tabique.",
           "observacion_ids": [
             "obs-whatsapp-ev-wsp-p06"
           ]
@@ -119,7 +119,7 @@
         "comentarios": [
           {
             "caso": "con_avance",
-            "texto": "Estaba planificada hasta hoy y queda terminada a tiempo. El video no la cubrió."
+            "texto": "Cierra hoy, dentro del plazo. No hay video que lo confirme."
           }
         ]
       },
@@ -130,7 +130,7 @@
         "cambio": null,
         "recomendacion": {
           "opcion": "por_revisar",
-          "motivo": "Sofía solo dice por texto que el dormitorio va casi listo, con confianza baja y sin foto. No alcanza para dar un avance.",
+          "motivo": "Solo hay un mensaje de Sofía que dice «casi listo», sin porcentaje ni foto y con confianza baja. No alcanza para cambiar nada.",
           "observacion_ids": [
             "obs-whatsapp-ev-wsp-p05"
           ]
@@ -138,7 +138,7 @@
         "comentarios": [
           {
             "caso": "sin_informacion",
-            "texto": "Está planificada para el 22 de diciembre y no hay datos claros de avance."
+            "texto": "Está planificada para el 22 de diciembre y no hay información que la respalde."
           }
         ]
       },
@@ -149,7 +149,7 @@
         "cambio": null,
         "recomendacion": {
           "opcion": "por_revisar",
-          "motivo": "El audio de Luis casi no se entiende y no dice cuánto se avanzó. No sirve para cambiar nada.",
+          "motivo": "El audio de Luis casi no se entiende y no dice qué se hizo. No se puede sacar ningún avance.",
           "observacion_ids": [
             "obs-whatsapp-ev-wsp-p09"
           ]
@@ -157,31 +157,38 @@
         "comentarios": [
           {
             "caso": "fuera_de_plan",
-            "texto": "La partida está planificada para el 29 y 30 de diciembre, así que hoy no le tocaba."
+            "texto": "La partida está planificada para el 29 y 30 de diciembre, no para hoy."
           }
         ]
       }
     ],
     "cruces": [
       {
-        "texto": "En la pasarela, el video la muestra limpia y sin protección, pero Sofía manda una foto de un vidrio trizado con la pasarela protegida y cerrada con cinta.",
+        "texto": "El video ve la pasarela limpia y sin protección, pero Sofía informó con foto un vidrio trizado y la pasarela cerrada con cinta.",
         "observacion_ids": [
           "obs-video-r2-C09",
           "obs-whatsapp-ev-wsp-p11"
         ]
       },
       {
-        "texto": "En las puertas del hall, el video las muestra pintadas, pero Marcela dice que solo llevan la primera mano.",
+        "texto": "El video muestra la puerta del hall pintada, pero Marcela aclara que solo lleva la primera mano.",
         "observacion_ids": [
           "obs-video-r2-C11",
           "obs-whatsapp-ev-wsp-p03"
         ]
+      },
+      {
+        "texto": "El video y Luis coinciden en que la escalera quedó sin el revestimiento antiguo.",
+        "observacion_ids": [
+          "obs-video-r2-C03",
+          "obs-whatsapp-ev-wsp-p01"
+        ]
       }
     ],
     "conclusiones": [
-      "La escalera y la canalización de la oficina 7 se pueden dar por terminadas.",
-      "La pasarela tiene un vidrio trizado y vuelve a quedar protegida.",
-      "Los focos del hall quedan por confirmar y las puertas del hall siguen con la segunda mano pendiente."
+      "La escalera está lista para la madera nueva.",
+      "La pasarela tiene un vidrio trizado y está cerrada hasta que lo revisen.",
+      "La pintura de puertas sigue con una mano pendiente y los focos y el aseo del dormitorio 2 necesitan mejor respaldo."
     ]
   }
 }
