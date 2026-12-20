@@ -36,7 +36,6 @@
   const commitmentOf = (s, card) => byId(s.commitments, card.commitment_id);
   const first = (name) => String(name || "").split(" ")[0];
   const short = (name) => String(name || "").replace(/\s*\(.*\)\s*/, "").trim();
-  const initials = (name) => String(name || "?").split(" ").map((w) => w[0]).slice(0, 2).join("");
   function dependentsOf(s, card) {
     const below = cardsOf(s).filter((c) => c.blocked_by === card.id).map((c) => ({ card: c, badge: "depende" }));
     const refs = new Set(card.reasons.filter((r) => r.type === "acceso_bloqueado").flatMap((r) => r.refs || []));
@@ -103,25 +102,31 @@
       const msg = byId(s.messages, ev.ref);
       const author = actorOf(s, msg?.from_id);
       const quote = (ev.text.match(/"(.+)"/) || [])[1] || msg?.text || ev.text;
-      return `<div class="ev-msg">
-        <span class="ev-ava">${esc(initials(author?.name))}</span>
-        <div class="ev-bubble">
-          <div class="ev-who"><b>${esc(author?.name || "Mensaje de terreno")}</b>${msg ? `<span>hoy ${esc(hour(msg.at))}</span>` : ""}</div>
-          <p>“${esc(quote)}”</p>
-          ${msg?.photo ? `<img src="/media/fotos/${encodeURIComponent(msg.photo)}" alt="">` : ""}
-          <span class="ev-src">${I("chat", 14)} WhatsApp de la obra</span>
-        </div>
+      return `<div class="ev-panel">
+        <div class="ev-src">${I("chat", 18)} WhatsApp · ${esc(author?.name || "Terreno")}${msg ? ` · ${esc(hour(msg.at))}` : ""}</div>
+        <blockquote>“${esc(quote)}”</blockquote>
+        ${msg?.photo ? `<img src="/media/fotos/${encodeURIComponent(msg.photo)}" alt="Foto adjunta al mensaje">` : ""}
       </div>`;
     }
     if (ev.kind === "tarja") {
       const crew = crewOf(s, card);
       if (crew.length) {
-        return `<div class="ev-tarja">
-          <ul>${crew.map((w) => `<li class="${w.code === "P" ? "ok" : "no"}">
-            <b>${esc(w.name)}</b><em>${esc(TARJA[w.code] || w.code)}</em></li>`).join("")}</ul>
-          <span class="ev-src">${I("table", 14)} Tarja de mañana</span>
+        return `<div class="ev-panel">
+          <div class="ev-src">${I("table", 18)} Tarja de mañana</div>
+          <ul class="ev-crew">${crew.map((w) => {
+            const present = w.code === "P";
+            const known = Object.hasOwn(TARJA, w.code);
+            return `<li>${esc(w.name)}<b class="${present ? "ok" : "no"}">
+              ${known ? I(present ? "check" : "x", 18) : ""}${esc(known ? TARJA[w.code] : w.code)}</b></li>`;
+          }).join("")}</ul>
         </div>`;
       }
+    }
+    if (ev.kind === "programa") {
+      return `<div class="ev-panel">
+        <div class="ev-src">${I("calendar", 18)} Programa de obra</div>
+        <p>${esc(ev.text)}</p>
+      </div>`;
     }
     if (ev.kind === "restriccion") {
       const c = byId(s.constraints, ev.ref);
@@ -134,7 +139,7 @@
       }
     }
     const { head, rest } = dotParts(ev.text);
-    return `<div class="ev-block ${ev.kind === "programa" ? "amber" : "red"}">
+    return `<div class="ev-block red">
       <span class="ev-icon">${I(KIND[ev.kind] || "doc", 26)}</span>
       <div><b>${esc(head)}</b>${rest ? `<span>${esc(rest)}</span>` : ""}</div>
     </div>`;
@@ -155,9 +160,10 @@
         <span><b>${CLOSED[card.state]}</b>${note ? `<em>${esc(note)}</em>` : ""}</span></div>`;
     }
     return `<div class="proposal">
+      <div class="ev-src">${I("send", 17)} Mensaje propuesto</div>
       <p>${esc(a.text)}</p>
       <button class="go" data-act="send" ${ui.busy === card.id ? "disabled" : ""}>
-        ${I("send", 20)}<b>Enviar ${esc(a.label)}</b>
+        ${I("chat", 20)}<b>Enviar ${esc(a.label)}</b>
       </button>
     </div>`;
   }
