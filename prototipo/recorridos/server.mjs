@@ -8,6 +8,7 @@ import { pipeline as streamPipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
 import { emptyFuentes, FuenteInvalida, loadEjemplo, withEjemplo, withUpload, withVideo } from "./lib/fuentes.mjs";
+import { acceptedRecord } from "./lib/aceptar.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -43,7 +44,7 @@ const SIMULATED_REPLIES = {
 
 let state = freshState();
 function freshState() {
-  return { run: null, running: false, log: [], recorridos: [r1], front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null };
+  return { run: null, running: false, log: [], recorridos: [r1], front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, decisiones: null };
 }
 
 const clients = new Set();
@@ -115,6 +116,7 @@ const routes = [
       manana: state.manana ?? undefined,
       seguimiento: state.seguimiento,
       aceptado: state.aceptado,
+      decisiones: state.decisiones ?? undefined,
       en_proceso: state.running,
       modulos: sources,
     })],
@@ -196,9 +198,10 @@ const routes = [
 
   ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
     if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });
-    const aceptado = { accepted_at: new Date().toISOString(), accepted_by: "A01", walkthrough_id: state.run.id, plan_update: state.plan_update, changes: state.changes };
+    const aceptado = acceptedRecord({ state, body: await readBody(req) });
     await fsp.writeFile(path.join(DATA, "estado.json"), JSON.stringify(aceptado, null, 2));
     state.aceptado = { accepted_at: aceptado.accepted_at, accepted_by: aceptado.accepted_by };
+    state.decisiones = aceptado.decisiones;
     send(res, 200, state.aceptado);
   }],
 

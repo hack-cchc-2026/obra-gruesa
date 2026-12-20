@@ -2,7 +2,7 @@
 // and documents, mounted from fuentes.js), Revisiones pendientes (one card per reported change: accept,
 // reject or leave por revisar) and Resumen (the plano by progress, accept the update). Everything on
 // screen comes from /api/estado, /api/fuentes and the SSE stream /api/eventos; the OT's decisions live
-// only in this page.
+// in this page until the OT accepts the update, and then the server keeps them.
 
 /* ---------- Icons (24×24 stroke, same set as the maqueta) ---------- */
 const ICON_PATHS = {
@@ -1230,7 +1230,11 @@ function frontDecisionLines(id) {
 }
 async function acceptPlan() {
   $("#accept-btn").disabled = true;
-  const r = await fetch("/api/plan/aceptar", { method: "POST" });
+  const r = await fetch("/api/plan/aceptar", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ decisiones: S.decisions, plan_aceptado: programPlan() }),
+  });
   const body = await r.json();
   if (!r.ok) { $("#accept-btn").disabled = false; return failure(body.mensaje); }
   S.aceptado = body;
@@ -1380,6 +1384,7 @@ async function init() {
   resetRun();
   S.seguimiento = st.seguimiento || [];
   S.aceptado = st.aceptado;
+  S.decisions = { ...(st.decisiones || {}) };
   initWipe();
 
   const drop = $("#drop");
