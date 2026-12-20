@@ -171,3 +171,9 @@ test("access follows front topology and points to the generated blocker card", (
   replacement.blocks_access_to = [];
   assert.ok(reviewTomorrow(input).every((card) => !card.reasons.some(({ type }) => type === "acceso_bloqueado")));
 });
+
+test("the WhatsApp about an unfinished front names the partida that has to finish first", () => {
+  const card = reviewTomorrow(scene()).find((row) => row.item_id === "P07");
+  assert.equal(card.action.to_id, "A05");
+  assert.match(card.action.text, /canalización eléctrica oficina 7/);
+});

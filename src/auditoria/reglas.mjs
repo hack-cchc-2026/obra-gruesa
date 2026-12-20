@@ -154,17 +154,20 @@ function accessIssues(item, links) {
 function whatsapp(item, commitment, primary, actors) {
   const toId = primary?.contact || item.foreman_id || null;
   const name = actors.find((actor) => actor.id === toId)?.name.split(" ")[0];
-  const subject = `${item.name}${commitment?.start_time ? ` a las ${commitment.start_time}` : ""}`;
+  const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+  const subject = `${lower(item.name)}${commitment?.start_time ? ` a las ${commitment.start_time}` : ""}`;
   const question = {
-    frente_no_listo: `¿A qué hora queda listo el trabajo previo a ${subject}?`,
+    frente_no_listo: primary?.subject && primary.subject !== item.name
+      ? `¿A qué hora queda terminado lo de ${lower(primary.subject)}? Mañana parte ${subject}.`
+      : `¿A qué hora queda listo el trabajo previo a ${subject}?`,
     restriccion_pendiente: `¿Puedes confirmar cuándo se libera la restricción para ${subject}?`,
     cuadrilla_incompleta: `¿Con quién completas la cuadrilla de mañana para ${subject}?`,
-    sin_reporte: `¿Puedes mandar una foto de cómo quedó el trabajo de hoy en ${item.name}?`,
+    sin_reporte: `¿Puedes mandar una foto de cómo quedó el trabajo de hoy en ${lower(item.name)}?`,
     acceso_bloqueado: `¿En qué horario queda libre el acceso para ${subject}?`,
   }[primary?.type] || `¿Me confirmas que mañana seguimos con ${subject}?`;
   return {
     kind: "whatsapp", to_id: toId, label: name ? publicText(`WhatsApp a ${name}`) : "WhatsApp",
-    text: publicText(name ? `${name}, ${question}` : question),
+    text: publicText(name ? `${name}, ${question.replace(/^¿(\p{Lu})/u, (_, letter) => `¿${letter.toLowerCase()}`)}` : question),
   };
 }
 
