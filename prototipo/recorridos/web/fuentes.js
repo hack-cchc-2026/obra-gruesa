@@ -43,10 +43,30 @@ export function rechazoEjemplo(file) {
 }
 
 // The walkthrough video's observations come from the pipeline, not from /api/fuentes: no count to show.
-function contarObservaciones(f, evidencias) {
+function contarObservaciones(f, mensajes, evidencias) {
   if (Number.isFinite(f.n_observaciones)) return f.n_observaciones;
   if (f.tipo === "video") return null;
-  return evidencias.filter((e) => e.fuente_id === f.id).length;
+  const ids = new Set([f.id, ...mensajes.map((m) => m.id)]);
+  return evidencias.filter((e) => ids.has(e.fuente_id)).length;
+}
+
+/**
+ * subidas(fuentes) → [{ fuente, mensajes }]: one entry per uploaded file. A WhatsApp upload lists its
+ * chat (formato null) and its messages (formato texto, foto or audio); lib/agentes/whatsapp.mjs ends
+ * each message id of an upload with "-<chat id>", and the example chat keeps the example message ids.
+ */
+export function subidas(fuentes) {
+  const chats = fuentes.filter((f) => f.tipo === "whatsapp" && f.formato == null);
+  const mensajes = new Map(chats.map((c) => [c.id, []]));
+  const sueltas = [];
+  for (const f of fuentes) {
+    if (chats.includes(f)) continue;
+    if (f.tipo !== "whatsapp") { sueltas.push(f); continue; }
+    const chat = chats.find((c) => f.id.endsWith(`-${c.id}`)) ?? chats.find((c) => !c.archivo && !f.archivo);
+    if (chat) mensajes.get(chat.id).push(f);
+    else sueltas.push(f);
+  }
+  return [...chats.map((c) => ({ fuente: c, mensajes: mensajes.get(c.id) })), ...sueltas.map((f) => ({ fuente: f, mensajes: [] }))];
 }
 
 /**
@@ -60,7 +80,7 @@ export function agruparPorAgente(data, creados = [], pendientes = []) {
   return tipos.map((tipo) => {
     const ficha = creados.find((f) => f.tipo === tipo) ?? null;
     const archivos = [
-      ...data.fuentes.filter((f) => f.tipo === tipo).map((f) => ({ id: f.id, nombre: f.archivo || f.titulo || "Archivo sin nombre", recibido_at: f.recibido_at, observaciones: contarObservaciones(f, data.evidencias), estado: "listo", fuente: f })),
+      ...subidas(data.fuentes).filter(({ fuente: f }) => f.tipo === tipo).map(({ fuente: f, mensajes }) => ({ id: f.id, nombre: f.archivo || f.titulo || "Archivo sin nombre", recibido_at: f.recibido_at, observaciones: contarObservaciones(f, mensajes, data.evidencias), estado: "listo", fuente: f, mensajes })),
       ...pendientes.filter((p) => p.tipo === tipo).map((p) => ({ ...p, observaciones: null })),
       ...(ficha?.ejemplo ? [{ id: `prueba-${tipo}`, nombre: ficha.ejemplo.archivo, recibido_at: ficha.creado_at, observaciones: ficha.ejemplo.observaciones.length, estado: "listo", prueba: ficha }] : []),
     ].sort((a, b) => b.recibido_at.localeCompare(a.recibido_at));
@@ -212,13 +232,15 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     return `<li class="fz-ev ${MALO.has(e.dice) ? "bad" : ""}"><b>${esc(it?.name ?? "Partida sin nombre")}</b><span>${DICE[e.dice] ?? e.dice}${pct}</span></li>`;
   }
 
-  function detalleFuente(f) {
-    const evs = data.evidencias.filter((e) => e.fuente_id === f.id);
+  function detalleFuente(f, mensajes = []) {
+    const ids = new Set([f.id, ...mensajes.map((m) => m.id)]);
+    const evs = data.evidencias.filter((e) => ids.has(e.fuente_id));
     const who = persona(f.autor_id);
     const plan = f.tipo === "planificacion" && data.planificacion?.fuente_id === f.id ? data.planificacion : null;
     return `${f.media && f.formato !== "audio" ? `<img class="fz-thumb" src="${esc(f.media)}" alt="">` : ""}
       <p><b>${esc(f.titulo)}</b>${who ? ` · ${esc(who.name)}` : ""}</p>
       ${f.resumen ? `<p>${esc(f.resumen)}</p>` : ""}
+      ${mensajes.length ? `<p>${mensajes.length} ${mensajes.length === 1 ? "mensaje" : "mensajes"} del chat.</p>` : ""}
       ${plan ? `<ol class="fz-plan">${plan.items.map((p) => `<li><b>${esc(item(p.item_id)?.name ?? "Partida sin nombre")}</b><span>${esc(p.meta)}</span></li>`).join("")}</ol>` : ""}
       ${evs.length ? `<ul class="fz-evs" aria-label="Lo que dice sobre el avance">${evs.map(evidenceHtml).join("")}</ul>` : ""}`;
   }
@@ -245,7 +267,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
 
   function boxHtml(a) {
     const sim = a.fuente ? a.fuente.simulado : a.prueba ? a.prueba.ejemplo.simulado : false;
-    const detalle = a.fuente ? detalleFuente(a.fuente)
+    const detalle = a.fuente ? detalleFuente(a.fuente, a.mensajes)
       : a.prueba ? `<p>Ejemplo con el que el creador probó el agente.</p><ul class="fz-obss">${a.prueba.ejemplo.observaciones.map(obsHtml).join("")}</ul>`
       : `<p>${esc(a.mensaje || "El agente está leyendo el archivo.")}</p>`;
     return `<li class="fz-box ${a.estado}">

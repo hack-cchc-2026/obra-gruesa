@@ -10,6 +10,7 @@ import { DICE, validarObservacion } from "./observacion.mjs";
 import { bitacora, contar } from "./simulado.mjs";
 
 export const DIR_FICHAS = fileURLToPath(new URL("../../data/agentes/", import.meta.url));
+const DIR_EJEMPLOS = fileURLToPath(new URL("../../data/fixtures/agentes/", import.meta.url));
 export const EXTENSIONES = [".pdf", ".jpg", ".jpeg", ".png", ".csv", ".txt"];
 const TEXTO = new Set([".csv", ".txt"]);
 const IMAGEN = new Set([".jpg", ".jpeg", ".png"]);
@@ -62,6 +63,16 @@ function contextoObra(obra) {
 }
 
 const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+
+let simulados;
+/** True when the file is one of the simulated demo examples of data/fixtures/agentes/. */
+export async function esEjemploSimulado(contenido) {
+  simulados ??= fs.readdir(DIR_EJEMPLOS).then(
+    (files) => Promise.all(files.filter((f) => !f.startsWith(".")).map(async (f) => sha(await fs.readFile(path.join(DIR_EJEMPLOS, f))))),
+    (e) => { if (e.code === "ENOENT") return []; throw e; },
+  ).then((hashes) => new Set(hashes));
+  return (await simulados).has(sha(contenido));
+}
 const etiquetaDe = (nombre) => {
   const sin = nombre.replace(/^Agente\s+/i, "");
   return sin.charAt(0).toUpperCase() + sin.slice(1);
@@ -105,7 +116,7 @@ export function agenteDesdeFicha(ficha) {
       titulo: `${etiqueta} · ${archivo}`,
       recibido_at: ctx.now().toISOString(),
       archivo,
-      simulado: entrada.simulado === true,
+      simulado: entrada.simulado ?? (await esEjemploSimulado(contenido)),
     };
     paso(`Recibí ${archivo}.`);
 

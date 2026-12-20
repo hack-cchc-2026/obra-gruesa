@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { ask as askModel, LlmUnavailable } from "../lib/llm.mjs";
 import { FuenteInvalida } from "../lib/fuentes.mjs";
 import { CreadorInvalido, crearAgente, revisarEjemplo } from "../lib/agentes/creador.mjs";
-import { agenteDesdeFicha, DIR_FICHAS, guardarFicha, leerFichas } from "../lib/agentes/generico.mjs";
+import { agenteDesdeFicha, DIR_FICHAS, esEjemploSimulado, guardarFicha, leerFichas } from "../lib/agentes/generico.mjs";
 
 const DATA = fileURLToPath(new URL("../data/", import.meta.url));
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -39,7 +39,6 @@ export function crearRutas({
 } = {}) {
   const borradores = new Map();
   const ejemplos = fs.existsSync(ejemplosDir) ? fs.readdirSync(ejemplosDir).filter((f) => !f.startsWith(".")) : [];
-  const simulados = new Set(ejemplos.map((f) => sha(fs.readFileSync(path.join(ejemplosDir, f)))));
 
   async function crear(req, res, url, params, { send }) {
     const nombreTipo = url.searchParams.get("nombre_tipo");
@@ -48,7 +47,7 @@ export function crearRutas({
       revisarEjemplo({ nombreTipo, archivo });
       const contenido = await readRaw(req);
       if (!contenido.length) throw new CreadorInvalido("El ejemplo llegó vacío.");
-      const simulado = simulados.has(sha(contenido));
+      const simulado = await esEjemploSimulado(contenido);
       const dir = path.join(subidasDir, `${Date.now().toString(36)}-${sha(contenido).slice(0, 8)}`);
       await fsp.mkdir(dir, { recursive: true });
       const ruta = path.join(dir, archivo || "ejemplo");

@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { detectTipo, emptyFuentes, FuenteInvalida, TIPOS, withUpload } from "../fuentes.mjs";
 import { desdeEvidencia } from "./observacion.mjs";
+import { agentesCreados } from "./generico.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NOT_AGENTS = new Set(["observacion.mjs", "registro.mjs", "creador.mjs", "generico.mjs"]);
@@ -58,10 +59,11 @@ export function agenteDeFabrica(tipo, ejemplo) {
 }
 
 /**
- * cargarRegistro({ ejemplo, dir }) → { agentes(), porTipo(tipo), porArchivo(nombre), registrar(mod) }
- * Each entry is the module itself: { agente, procesar }.
+ * cargarRegistro({ ejemplo, dir, fichasDir }) → { agentes(), porTipo(tipo), porArchivo(nombre), registrar(mod) }
+ * Each entry is the module itself: { agente, procesar }. The active fichas of the agent creator
+ * (data/agentes/, or fichasDir) come last.
  */
-export async function cargarRegistro({ ejemplo, dir = HERE }) {
+export async function cargarRegistro({ ejemplo, dir = HERE, fichasDir }) {
   const byTipo = new Map();
   const registrar = (mod) => {
     const problems = validarAgente(mod);
@@ -77,6 +79,7 @@ export async function cargarRegistro({ ejemplo, dir = HERE }) {
     if (validarAgente(mod).length) throw new Error(`lib/agentes/${file}: ${validarAgente(mod).join("; ")}`);
     registrar(mod);
   }
+  for (const mod of await agentesCreados({ dir: fichasDir })) registrar(mod);
   return {
     agentes: () => [...byTipo.values()],
     porTipo: (tipo) => byTipo.get(tipo) ?? null,

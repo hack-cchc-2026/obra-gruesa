@@ -70,3 +70,24 @@ test("the committed demo ficha is active and its example observations are valid"
   assert.ok(demo.ejemplo.observaciones.length > 0);
   for (const o of demo.ejemplo.observaciones) assert.deepEqual(validarObservacion(o), [], o.id);
 });
+
+test("after a restart, a fresh registry loads the active fichas of data/agentes as agents", async () => {
+  const { cargarRegistro } = await import("./registro.mjs");
+  const ejemplo = JSON.parse(await fs.readFile(new URL("../../data/fixtures/fuentes/ejemplo.json", import.meta.url), "utf8"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "fichas-registro-"));
+  await guardarFicha({ ...ficha, tipo: "factura", nombre: "Agente factura", estado: "activo" }, dir);
+  await guardarFicha({ ...ficha, tipo: "boleta", nombre: "Agente boleta" }, dir);
+  const registro = await cargarRegistro({ ejemplo, fichasDir: dir });
+  assert.equal(registro.porTipo("factura")?.agente.nombre, "Agente factura");
+  assert.equal(registro.porTipo("boleta"), null, "a draft is not an agent");
+  const real = await cargarRegistro({ ejemplo });
+  assert.equal(real.porTipo("guia_despacho")?.agente.creado, true, "the committed demo ficha loads by default");
+});
+
+test("the demo example uploaded without a label is still marked simulated", async () => {
+  const contenido = await fs.readFile(new URL("../../data/fixtures/agentes/guia-despacho-simulada.txt", import.meta.url));
+  let fuente;
+  const { procesar } = agenteDesdeFicha({ ...ficha, acepta: [".txt"] });
+  ({ fuente } = await procesar({ nombre: "guia.txt", contenido }, { obra, ask: async () => ({ resumen: "", observaciones: [] }), now, paso() {} }));
+  assert.equal(fuente.simulado, true);
+});

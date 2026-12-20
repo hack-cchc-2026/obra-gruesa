@@ -51,3 +51,34 @@ test("a created agent gets its own group with its test example, and uploads in f
   assert.deepEqual(guia.archivos.map((a) => [a.nombre, a.estado, a.observaciones]), [["guia-2.pdf", "procesando", null], ["g1.pdf", "listo", 2], ["guia.txt", "listo", 3]]);
   assert.equal(groups.find((g) => g.tipo === "").archivos[0].estado, "error");
 });
+
+test("a WhatsApp chat is one box per upload, with the observations of all its messages", async () => {
+  const { procesar } = await import("../lib/agentes/whatsapp.mjs");
+  const { fuentesDe, evidenciasDe } = await import("../lib/orquestador.mjs");
+  const { emptyFuentes, withEjemplo } = await import("../lib/fuentes.mjs");
+  const { readFile } = await import("node:fs/promises");
+  const obra = JSON.parse(await readFile(new URL("../data/obra.json", import.meta.url), "utf8"));
+  let data = emptyFuentes();
+  const subidas = [];
+  for (const [entrada, h] of [[{ nombre: "ejemplo", ejemplo: true }, 9], [{ nombre: "chat-obra.txt" }, 20], [{ nombre: "chat-obra.txt" }, 21]]) {
+    const r = await procesar(entrada, { obra, now: () => new Date(at(h)), paso() {} });
+    const leidas = fuentesDe(r);
+    subidas.push(r);
+    data = withEjemplo(data, { fuentes: leidas, evidencias: evidenciasDe(r.observaciones, leidas) });
+  }
+  const others = [1, 2, 3, 4].map((h) => fuente(`oc${h}`, "orden_compra", h));
+  data = withEjemplo(data, { fuentes: others });
+  const wsp = agruparPorAgente(data).find((g) => g.tipo === "whatsapp");
+  assert.equal(wsp.total, 3, "one box per upload, not per message");
+  const [segundo, primero, ejemploChat] = wsp.archivos;
+  assert.notEqual(segundo.id, primero.id);
+  assert.equal(segundo.nombre, "chat-obra.txt");
+  assert.equal(primero.nombre, "chat-obra.txt");
+  for (const [box, r] of [[segundo, subidas[2]], [primero, subidas[1]], [ejemploChat, subidas[0]]]) {
+    assert.equal(box.id, r.fuente.id);
+    const esperadas = evidenciasDe(r.observaciones, fuentesDe(r)).length;
+    assert.ok(esperadas > 0);
+    assert.equal(box.observaciones, esperadas);
+    assert.deepEqual(box.mensajes.map((m) => m.id).sort(), r.mensajes.map((m) => m.id).sort());
+  }
+});

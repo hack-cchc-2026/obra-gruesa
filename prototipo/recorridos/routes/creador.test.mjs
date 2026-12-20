@@ -76,3 +76,48 @@ test("activating a type with no draft answers 404", async () => {
   const { call } = await setup();
   assert.equal((await call("POST", "/api/agentes/factura/activar")).status, 404);
 });
+
+async function startServer(t, dir) {
+  const { spawn } = await import("node:child_process");
+  const { createInterface } = await import("node:readline");
+  const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: "0" };
+  delete env.HOST;
+  const child = spawn(process.execPath, [path.join(dir, "server.mjs")], { env, stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => child.kill());
+  for await (const line of createInterface({ input: child.stdout })) {
+    const m = line.match(/^Recorridos en (\S+)/);
+    if (m) return { base: m[1], stop: () => new Promise((r) => { child.once("exit", r); child.kill(); }) };
+  }
+  throw new Error("The server exited before it started listening");
+}
+
+test("through the real server: create, activate, upload to the new agent, and it is still there after a restart", { timeout: 30000 }, async (t) => {
+  // A copy of the prototype keeps the ficha the server writes out of the developer's data/agentes.
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recorridos-creador-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  await fs.copyFile(new URL("../server.mjs", import.meta.url), path.join(dir, "server.mjs"));
+  await fs.mkdir(path.join(dir, "data"));
+  for (const entry of ["lib", "routes", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
+    await fs.cp(new URL(`../${entry}`, import.meta.url), path.join(dir, entry), { recursive: true });
+  }
+  const ejemplo = await fs.readFile(path.join(EJEMPLOS, "guia-despacho-simulada.txt"));
+  let { base, stop } = await startServer(t, dir);
+  const tipos = async () => (await (await fetch(`${base}/api/agentes`)).json()).agentes.map((a) => a.tipo);
+  assert.ok(!(await tipos()).includes("guia_despacho"));
+
+  const crear = await fetch(`${base}/api/agentes/crear?nombre_tipo=${encodeURIComponent("Guía de despacho")}&archivo=guia-despacho-simulada.txt`, { method: "POST", body: ejemplo });
+  assert.equal(crear.status, 200);
+  assert.equal((await crear.json()).prueba.observaciones.length, 3);
+  assert.equal((await fetch(`${base}/api/agentes/guia_despacho/activar`, { method: "POST" })).status, 200);
+  assert.ok((await tipos()).includes("guia_despacho"), "registered without a restart");
+
+  const subida = await fetch(`${base}/api/fuentes?tipo=guia_despacho&nombre=guia-despacho-simulada.txt`, { method: "POST", body: ejemplo });
+  assert.equal(subida.status, 200);
+  const guia = (await subida.json()).fuentes.find((f) => f.tipo === "guia_despacho");
+  assert.equal(guia.n_observaciones, 3);
+  assert.equal(guia.simulado, true);
+
+  await stop();
+  ({ base, stop } = await startServer(t, dir));
+  assert.ok((await tipos()).includes("guia_despacho"), "loaded from data/agentes after a restart");
+});
