@@ -60,6 +60,16 @@ test("a checkout behind on a rule file gets the files, how far behind and the fi
   assert.match(text, /git show origin\/main:<ruta>/);
 });
 
+test("the hook updates origin/main and preserves the reviewer's FETCH_HEAD", async () => {
+  const { work, pushMain } = setup();
+  git(work, "fetch", "-q", "origin", "main");
+  const fetchHead = join(work, ".git", "FETCH_HEAD");
+  const before = readFileSync(fetchHead, "utf8");
+  pushMain({ "AGENTS.md": "v2\n" }, "regla nueva");
+  assert.equal((await staleRules(work))?.fetched, true);
+  assert.equal(readFileSync(fetchHead, "utf8"), before);
+});
+
 test("a session that starts in a subdirectory still sees the rule files of the whole repo", async () => {
   const { work, pushMain } = setup();
   pushMain({ "src/app.mjs": "v2\n", "docs/rules/git.md": "v2\n" }, "regla nueva");
@@ -172,6 +182,26 @@ test("a fetch past the timeout is killed with its ssh: no process outlives the h
   const pid = Number(readFileSync(pidFile, "utf8"));
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.throws(() => process.kill(pid, 0), /ESRCH/, "the ssh child is gone");
+});
+
+test("the hook kills ssh even when it ignores SIGTERM and git exits first", async () => {
+  const { root, work } = setup();
+  const fakeSsh = join(root, "ssh-simulado.sh");
+  const pidFile = join(root, "ssh.pid");
+  writeFileSync(fakeSsh, `#!/bin/sh
+trap '' TERM
+echo $$ > "${pidFile}"
+exec sleep 30
+`, { mode: 0o755 });
+  git(work, "remote", "set-url", "origin", "ssh://git@example.invalid/x.git");
+  execFileSync(process.execPath, [SCRIPT], {
+    cwd: work,
+    env: { ...ENV, CLAUDE_PROJECT_DIR: work, GIT_SSH_COMMAND: fakeSsh, GIT_SSH_VARIANT: "ssh" },
+    timeout: 10000,
+  });
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.throws(() => process.kill(pid, 0), /ESRCH/, "ssh survived the hook");
 });
 
 test("a shallow clone that already has origin/main keeps its merge base", async () => {

@@ -51,7 +51,7 @@ function fetchMain(cwd, timeout) {
     return Promise.resolve(false);
   }
   return new Promise((resolve) => {
-    const args = ["fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"];
+    const args = ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", "+refs/heads/main:refs/remotes/origin/main"];
     const child = spawn("git", args, { cwd, env, detached: true, stdio: "ignore" });
     // SIGTERM first lets git remove its .lock files; SIGKILL a moment later ends whatever is left.
     const killGroup = (signal) => {
@@ -63,7 +63,7 @@ function fetchMain(cwd, timeout) {
     };
     const timer = setTimeout(() => {
       killGroup("SIGTERM");
-      setTimeout(() => killGroup("SIGKILL"), 500).unref();
+      setTimeout(() => killGroup("SIGKILL"), 500);
       resolve(false);
     }, timeout);
     child.on("error", () => {
