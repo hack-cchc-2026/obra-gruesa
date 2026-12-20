@@ -21,6 +21,23 @@ const registro = await cargarRegistro({ ejemplo });
 const noModel = async () => { throw new LlmUnavailable("sin modelo en la prueba"); };
 const silent = { orquestador: () => {} };
 
+test("waiting for deliveries includes queued sources in the day without a recorrido", async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  const orq = createOrquestador({ obra, ask: () => promise, eventos: silent, emit: () => {} });
+  const whatsapp = await registro.porTipo("whatsapp").procesar({ nombre: "ejemplo", ejemplo: true }, { paso: () => {} });
+  const plan = await registro.porTipo("planificacion").procesar({ nombre: "ejemplo", ejemplo: true }, { paso: () => {} });
+  const first = orq.onEntrega({ agente: "whatsapp", ...whatsapp });
+  const second = orq.onEntrega({ agente: "planificacion", ...plan });
+  assert.equal(orq.vigentes().pendientes, 2);
+  const saved = orq.esperarEntregas().then(() => orq.sinRecorrido());
+  resolve({});
+  const day = await saved;
+  assert.deepEqual(day.planificacion, plan.planificacion);
+  assert.ok(day.fuentes.some((f) => f.tipo === "planificacion"));
+  assert.ok(day.revisiones.length);
+  await Promise.all([first, second]);
+});
+
 // The deliveries of the demo: every example source, then the walkthrough.
 async function demo(ask) {
   const orq = createOrquestador({ obra, ask, eventos: silent, emit: () => {}, contexto: () => ({ planItems: run.plan_update.items }) });
