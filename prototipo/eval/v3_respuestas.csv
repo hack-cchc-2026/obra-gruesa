@@ -1,0 +1,21 @@
+respuesta_id,texto,intencion_esperada,personas,hora,fecha
+S01,"Sí jefe, mañana vamos los 3 a las 8",confirma,3,08:00,
+S02,"voy con 1, llego a las 11",confirma_parcial,1,11:00,
+S03,"mañana no podemos, se nos enfermó el maestro",no_viene,,,
+S04,ok,confirma,,,
+S05,"dale, a primera hora",confirma,,temprano,
+S06,el protocolo lo firmo mañana a las 10,compromete_liberacion,,10:00,mañana
+S07,"ya está firmado, te mando la foto",libera_restriccion,,,
+S08,las cajas llegan el miércoles,compromete_liberacion,,,miércoles
+S09,"no alcanzo, lo dejamos pal jueves",reprograma,,,jueves
+S10,somos 2 no más,confirma_parcial,2,,
+S11,¿a qué hora abren la obra?,pregunta,,,
+S12,👍,confirma,,,
+S13,voy pero sin el ayudante,confirma_parcial,planificadas menos 1,,
+S14,"estoy en otra obra hasta las 12, después paso",confirma_parcial,,12:00 o después,
+S15,"no me han pagado, no voy",no_viene,,,
+S16,"la madera está mojada, no se puede instalar",problema,,,
+S17,"mañana llueve, no pintamos afuera",reprograma,,,
+S18,"Buena, vamos con todo 💪",confirma,,,
+S19,¿quién autorizó cambiar el tabique??,pregunta,,,
+S20,llego tipo 9 y media con los cabros,confirma,,09:30,

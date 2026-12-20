@@ -1,0 +1,14 @@
+partida_id,nombre,frente_id,especialidad,responsable_id,inicio,fin,personas,estado
+P01,Retiro revestimiento escalera,F03,Carpintería,A03,2026-12-14,2026-12-18,3,terminada
+P02,Revestimiento escalera con madera nueva,F03,Carpintería,A03,2026-12-22,2026-12-24,3,por iniciar
+P03,Pintura puertas hall 2º piso,F05,Pintura,A04,2026-12-21,2026-12-22,2,en curso
+P04,Focos empotrados hall 2º piso,F05,Electricidad,A05,2026-12-21,2026-12-22,1,en curso
+P05,Aseo final dormitorio 2,F07,Aseo,A09,2026-12-22,2026-12-22,2,por iniciar
+P06,Canalización eléctrica oficina 7,F09,Electricidad,A05,2026-12-17,2026-12-21,1,en curso
+P07,Tabiquería oficina 7 (cierre de segunda cara),F09,Tabiquería,A06,2026-12-22,2026-12-23,2,por iniciar
+P08,Piso flotante dormitorio 3,F08,Pisos,A10,2026-12-28,2026-12-30,2,por iniciar
+P09,Guardapolvos dormitorio 1,F06,Carpintería,A03,2026-12-29,2026-12-30,1,por iniciar
+P10,Pintura oficina 7,F09,Pintura,A04,2026-12-28,2026-12-30,2,por iniciar
+P11,Retiro protección y limpieza pasarela,F04,Aseo,A09,2026-12-23,2026-12-23,1,por iniciar
+P12,Aseo final escalera y hall,F03,Aseo,A09,2027-01-04,2027-01-05,2,por iniciar
+P13,Recepción final con el mandante,F01,Oficina técnica,A01,2027-01-07,2027-01-08,0,por iniciar
