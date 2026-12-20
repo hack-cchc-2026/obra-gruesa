@@ -50,3 +50,57 @@ global_models(None, None, None, 1)
   assert.equal(run.status, 1);
   assert.equal(run.stderr.trim(), "El modo --global requiere pycolmap 4.2.1. Consulta README.md.");
 });
+
+test("full resolution disables all pipeline downscaling for a video or frame folder", (t) => {
+  const run = spawnSync("python3", ["-B", "-c", `
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
+from reconstruir import reconstruct
+
+for full, video in [(True, True), (True, False), (False, True)]:
+    with TemporaryDirectory() as directory:
+        work = Path(directory)
+        frames = work / "source"
+        frames.mkdir()
+        for i in range(3):
+            (frames / f"{i}.jpg").touch()
+        calls = {}
+
+        def fake_run(*args, cwd=None):
+            calls[args[:2] if args[0] == "colmap" else args[0]] = args
+            if args[0] == "ffmpeg":
+                for i in range(3):
+                    (args[-1].parent / f"{i}.jpg").touch()
+            if args[:2] == ("colmap", "model_converter"):
+                (args[args.index("--output_path") + 1] / "images.txt").write_text(
+                    "".join(f"1 1 1 1 1 1 1 1 1 {i}.jpg\\n\\n" for i in range(3)))
+            if args[0] == "blender":
+                (work / "modelo.glb").touch()
+
+        def fake_mapper(images, db, sparse, inputs, threads):
+            model = sparse / "0"
+            model.mkdir()
+            (model / "images.bin").touch()
+
+        args = SimpleNamespace(input=work / "video.mp4" if video else frames, fps=3, global_mapper=False,
+                               threads="1", full=full, anchor=None, max_faces=100, align=None, output=work / "out.glb")
+        with patch("reconstruir.run", fake_run), patch("reconstruir.incremental_models", fake_mapper):
+            reconstruct(args, work)
+        if video:
+            ffmpeg = calls["ffmpeg"]
+            assert ("scale=" in ffmpeg[ffmpeg.index("-vf") + 1]) != full
+        else:
+            assert "ffmpeg" not in calls
+        undistort = calls["colmap", "image_undistorter"]
+        assert undistort[undistort.index("--max_image_size") + 1] == ("-1" if full else "1280")
+        densify = calls["DensifyPointCloud"]
+        assert densify[densify.index("--resolution-level") + 1] == ("0" if full else "2")
+        if full:
+            assert int(densify[densify.index("--max-resolution") + 1]) > 3840
+`], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" });
+  if (run.error?.code === "ENOENT") return t.skip("python3 no está instalado");
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, run.stderr);
+});

@@ -63,8 +63,10 @@ def reconstruct(args, work):
         video = images
         images = work / "frames"
         images.mkdir()
-        run("ffmpeg", "-nostdin", "-v", "error", "-i", video, "-vf",
-            f"fps={args.fps},scale=1280:1280:force_original_aspect_ratio=decrease", images / "%06d.jpg")
+        filters = f"fps={args.fps}"
+        if not args.full:
+            filters += ",scale=1280:1280:force_original_aspect_ratio=decrease"
+        run("ffmpeg", "-nostdin", "-v", "error", "-i", video, "-vf", filters, images / "%06d.jpg")
     inputs = sum(p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"} for p in images.iterdir())
     if inputs < 3:
         raise SystemExit("Se necesitan al menos tres cuadros de la misma cámara, con traslape.")
@@ -93,10 +95,10 @@ def reconstruct(args, work):
 
     dense = work / "dense"
     run("colmap", "image_undistorter", "--image_path", images,
-        "--input_path", model, "--output_path", dense, "--max_image_size", "1280")
+        "--input_path", model, "--output_path", dense, "--max_image_size", "-1" if args.full else "1280")
     run("InterfaceCOLMAP", "-i", dense, "-o", "scene.mvs", cwd=dense)
     threads = ("--max-threads", args.threads)
-    quality = ("--resolution-level", "0") if args.full else (
+    quality = ("--resolution-level", "0", "--max-resolution", str(2**31 - 1)) if args.full else (
         "--resolution-level", "2", "--min-resolution", "320", "--number-views", "4",
         "--iters", "2", "--geometric-iters", "0")
     run("DensifyPointCloud", "scene.mvs", "-o", "dense.mvs", *quality,
