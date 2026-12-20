@@ -8,7 +8,7 @@ export const DATA_FILE = join(HERE, "..", ".data", "state.json");
 
 export const TABLES = [
   "fronts", "actors", "workers", "constraints", "program_items", "program_reference",
-  "site_updates", "messages", "findings", "calls", "adicionales",
+  "site_updates", "messages", "findings", "calls", "adicionales", "llamadas", "avisos",
 ];
 
 let counter = 0;

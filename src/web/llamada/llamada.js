@@ -1,4 +1,5 @@
-// The jurado's phone: waits for the torre de control to call, rings, and runs the call.
+// The jurado's phone: waits for the torre de control to call, rings, and runs the call. What
+// the torre says and the actions it may take come in the llamada row (src/llamada/servicio.mjs).
 // Real voice: ElevenLabs over WebRTC with a token minted by the server. Without it: the same
 // screens with the browser's voice and two buttons, labeled "Llamada simulada".
 (async function () {
@@ -74,17 +75,18 @@
     return json;
   }
   const post = (path, body) => api("POST", path, body);
-  const line = (who, text) => post("/api/llamada/linea", { call_id: ui.mine, who, text }).catch(() => {});
+  const line = (who, text) => post(`/api/llamadas/${ui.mine}/linea`, { who, text }).catch(() => {});
+  const tool = (id, name, args) => post(`/api/llamadas/${id}/herramientas/${name}`, args || {});
 
   // --- call flow -----------------------------------------------------------------------------
-  const current = () => (live.state.calls || []).at(-1) || null;
+  const current = () => (live.state.llamadas || []).at(-1) || null;
 
   async function answer() {
     const call = current();
     stopRing();
     ui.mine = call.id;
     try {
-      await post("/api/llamada/contestar", { call_id: call.id });
+      await post(`/api/llamadas/${call.id}/contestar`);
     } catch (err) {
       ui.mine = null;
       ui.note = err.message;
@@ -97,7 +99,7 @@
     try {
       await realCall(call);
     } catch (err) {
-      await post("/api/llamada/ensayo", { call_id: call.id, motivo: `No se abrió la llamada real: ${err.message}` }).catch(() => {});
+      await post(`/api/llamadas/${call.id}/ensayo`, { motivo: `No se abrió la llamada real: ${err.message}` }).catch(() => {});
       rehearse({ ...call, simulado: true });
     }
   }
@@ -105,28 +107,27 @@
   async function realCall(call) {
     const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
     mic.getTracks().forEach((t) => t.stop());
-    const token = await api("GET", `/api/llamada/token?call_id=${encodeURIComponent(call.id)}`);
+    const token = await api("GET", `/api/llamadas/${call.id}/token`);
     if (token.simulado) return rehearse({ ...call, simulado: true });
     const { Conversation } = await import(SDK_URL);
     ui.conv = await Conversation.startSession({
       conversationToken: token.conversationToken,
       connectionType: "webrtc",
       dynamicVariables: token.variables,
-      clientTools: {
-        registrar_adicional: async ({ nota } = {}) => {
-          const r = await post("/api/llamada/registrar", { call_id: call.id, nota: nota || "" });
-          return `Registrado como adicional con el respaldo N° ${r.adicional.respaldo}`;
-        },
-        descartar_adicional: async ({ motivo } = {}) => {
-          await post("/api/llamada/descartar", { call_id: call.id, motivo: motivo || "No dio motivo" });
-          return "No se registró el adicional";
-        },
-      },
+      // One client tool per allowed action; the server dispatcher validates and runs it. A
+      // refused tool returns its reason so the agent can say it.
+      clientTools: Object.fromEntries(call.acciones.map((name) => [name, async (args = {}) => {
+        try {
+          return (await tool(call.id, name, args)).result;
+        } catch (err) {
+          return `No se pudo: ${err.message}`;
+        }
+      }])),
       onMessage: ({ message, role, source }) => {
         if (message) line(role === "agent" || source === "ai" ? "agente" : "persona", message);
       },
       onModeChange: ({ mode }) => { ui.mode = mode; render(); },
-      onDisconnect: () => { ui.conv = null; post("/api/llamada/colgar", { call_id: call.id }).catch(() => {}); },
+      onDisconnect: () => { ui.conv = null; post(`/api/llamadas/${call.id}/colgar`).catch(() => {}); },
       onError: (message) => console.error("ElevenLabs:", message),
     });
   }
@@ -142,19 +143,19 @@
 
   async function choose(yes) {
     const call = current();
-    if (ui.busy || !call) return;
+    const button = call?.botones?.[yes ? "si" : "no"];
+    if (ui.busy || !button) return;
     ui.busy = true;
     render();
     try {
-      await line("persona", yes ? "Sí, regístralo." : "No, todavía no.");
-      if (yes) await post("/api/llamada/registrar", { call_id: call.id, nota: "Sí, regístralo" });
-      else await post("/api/llamada/descartar", { call_id: call.id, motivo: "Pidió esperar antes de registrarlo" });
-      const reply = yes ? call.lines.registrado : call.lines.descartado;
+      await line("persona", button.dice);
+      const { result } = await tool(call.id, button.tool, { ...button.args, ...(button.nota ? { nota: button.nota } : {}) });
+      const reply = yes ? `Listo. ${result}. Gracias, que estés bien.` : `Entendido. ${result}. Gracias, que estés bien.`;
       ui.mode = "speaking";
       render();
       await line("agente", reply);
       await speak(reply);
-      await post("/api/llamada/colgar", { call_id: call.id });
+      await post(`/api/llamadas/${call.id}/colgar`);
     } catch (err) {
       ui.note = err.message;
     }
@@ -166,14 +167,14 @@
     const call = current();
     speechSynthesis?.cancel();
     if (ui.conv) await ui.conv.endSession().catch(() => {});
-    if (call) await post("/api/llamada/colgar", { call_id: call.id }).catch(() => {});
+    if (call) await post(`/api/llamadas/${call.id}/colgar`).catch(() => {});
   }
 
   async function reject() {
     const call = current();
     stopRing();
     ui.rejected = call.id;
-    await post("/api/llamada/colgar", { call_id: call.id }).catch(() => {});
+    await post(`/api/llamadas/${call.id}/colgar`).catch(() => {});
   }
 
   function arm() {
@@ -194,15 +195,15 @@
       <h1>Torre de control</h1>
       <p>${esc(obra())}${sub ? ` · ${sub}` : ""}</p>
     </div>`;
-  const facts = (a) => `<p class="facts"><b>${esc(a.hh)} HH</b> · ${esc(a.personas)} personas × ${esc(String(a.horas).replace(".", ","))} h<br>${esc(a.partida)}</p>`;
+  const evIcon = (k) => (k === "audio" ? "mic" : k === "tarja" ? "table" : k === "restriccion" ? "lock" : k === "programa" ? "calendar" : "chat");
 
   function screenArm() {
     return `
       <section class="screen calm">
         ${caller("")}
         <div class="card">
-          <h2>Este teléfono es el del administrador de contrato</h2>
-          <p>La torre de control te va a llamar en unos minutos para preguntarte por un trabajo fuera de programa.</p>
+          <h2>Este es tu teléfono en la obra</h2>
+          <p>La torre de control te va a llamar en unos minutos para contarte algo que pasó y pedirte una decisión.</p>
         </div>
         <button class="big go" id="arm">${Icon("phone", 26)} Activar este teléfono</button>
         <p class="consent">Al contestar, el micrófono se usa solo durante la llamada. Si la llamada es real, la voz la procesa ElevenLabs.</p>
@@ -255,8 +256,8 @@
         </div>
         ${call.simulado ? `
           <div class="choices">
-            <button class="big go" id="yes" ${ui.busy ? "disabled" : ""}>${Icon("check", 26)} Regístralo</button>
-            <button class="big ghost" id="no" ${ui.busy ? "disabled" : ""}>No, todavía</button>
+            ${call.botones.si ? `<button class="big go" id="yes" ${ui.busy ? "disabled" : ""}>${Icon("check", 26)} ${esc(call.botones.si.label)}</button>` : ""}
+            ${call.botones.no ? `<button class="big ghost" id="no" ${ui.busy ? "disabled" : ""}>${esc(call.botones.no.label)}</button>` : ""}
           </div>` : ""}
         ${ui.note ? `<p class="note">${esc(ui.note)}</p>` : ""}
         <button class="round no hang" id="hang" aria-label="Colgar">${Icon("phone", 30)}</button>
@@ -264,26 +265,27 @@
   }
 
   function screenDone(call) {
-    const a = (live.state.adicionales || []).find((x) => x.id === call.outcome?.adicional_id);
-    if (a?.estado === "registrado") {
+    const o = call.outcome;
+    if (!o) {
       return `
-        <section class="screen done">
+        <section class="screen done no">
           ${simTag(call)}
-          <div class="seal">${Icon("check", 64)}</div>
-          <h1>Adicional registrado</h1>
-          <p class="respaldo">Respaldo N° ${esc(a.respaldo)}</p>
-          ${facts(a)}
-          <ul class="ev">${a.evidencia.map((e) => `<li>${Icon(e.kind === "audio" ? "mic" : e.kind === "tarja" ? "table" : "chat", 20)}<span>${esc(e.text)}</span></li>`).join("")}</ul>
-          <p class="warn">Todavía no se cobra nada: el cobro lo decides tú con el mandante.</p>
+          <div class="seal gray">${Icon("x", 56)}</div>
+          <h1>La llamada terminó</h1>
+          <p class="hint">No quedó ninguna decisión registrada.</p>
         </section>`;
     }
+    const ok = o.estado === "confirmado";
     return `
-      <section class="screen done no">
+      <section class="screen done ${ok ? "" : "no"}">
         ${simTag(call)}
-        <div class="seal gray">${Icon("x", 56)}</div>
-        <h1>No se registró</h1>
-        ${a ? `<p class="respaldo">${esc(a.motivo_descarte)}</p>${facts(a)}` : "<p>La llamada terminó sin respuesta.</p>"}
-        <p class="hint">La evidencia queda guardada en la torre de control.</p>
+        <div class="seal ${ok ? "" : "gray"}">${Icon(ok ? "check" : "x", ok ? 64 : 56)}</div>
+        <h1>${esc(o.titulo)}</h1>
+        ${o.destacado ? `<p class="respaldo">${esc(o.destacado)}</p>` : ""}
+        ${o.detalle ? `<p class="facts">${esc(o.detalle)}</p>` : ""}
+        ${ok && o.evidencia?.length ? `<ul class="ev">${o.evidencia.map((e) => `<li>${Icon(evIcon(e.kind), 20)}<span>${esc(e.text)}</span></li>`).join("")}</ul>` : ""}
+        ${o.aviso ? `<p class="warn">${esc(o.aviso)}</p>` : ""}
+        ${ok ? "" : '<p class="hint">La evidencia queda guardada en la torre de control.</p>'}
       </section>`;
   }
 
@@ -318,7 +320,7 @@
     if (t) t.textContent = timer();
   }, 1000);
   live.onChange((state, ev) => {
-    if (ev && ev.type !== "reset" && !["calls", "adicionales", "meta"].includes(ev.table)) return;
+    if (ev && ev.type !== "reset" && !["llamadas", "meta"].includes(ev.table)) return;
     if (ev?.type === "reset") { ui.mine = null; sessionStorage.removeItem("llamada-mine"); }
     render();
   });

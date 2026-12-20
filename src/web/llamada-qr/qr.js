@@ -1,13 +1,16 @@
-// Big screen of the llamada del adicional: the QR to the jurado's phone, the facts the torre
-// will say, the live subtitles of the call and its result. The operator rings from here.
+// Big screen of the llamadas: the QR to the jurado's phone and whichever llamada is live, with its
+// facts, the photo on screen, the subtitles and the decision. The operator can start an example.
 (async function () {
   const esc = Live.esc;
   const live = await Live.connect();
-  const info = await (await fetch("/api/llamada/adicional")).json();
+  const info = await (await fetch("/api/llamadas/estado")).json();
   const params = new URLSearchParams(location.search);
   const phoneUrl = params.get("url") || `${location.origin}/llamada`;
   const local = /^(localhost|127\.|\[::1\])/.test(new URL(phoneUrl).hostname);
-  const ui = { ensayo: params.has("ensayo") || !info.real, error: "" };
+  const ui = {
+    ensayo: params.has("ensayo") || !info.real, error: "",
+    ejemplo: params.get("ejemplo") || info.ejemplos[0]?.id,
+  };
 
   document.getElementById("logo").innerHTML = Icon("tower", 22);
   document.getElementById("obra").textContent = `Torre de control · ${live.state.meta?.obra?.name || "Obra sin nombre"}`;
@@ -22,25 +25,30 @@
     return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="Código QR a ${esc(text)}"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#1c1b19"/></svg>`;
   }
 
-  const current = () => (live.state.calls || []).at(-1) || null;
-  const evIcon = (k) => Icon(k === "audio" ? "mic" : k === "tarja" ? "table" : "chat", 22);
+  const current = () => (live.state.llamadas || []).at(-1) || null;
+  const who = (call) => `${call.to_nombre}${call.to_rol ? `, ${call.to_rol}` : ""}`;
+  const evIcon = (k) => Icon(k === "audio" ? "mic" : k === "tarja" ? "table" : k === "restriccion" ? "lock" : k === "programa" ? "calendar" : "chat", 22);
+  const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const qrHtml = qrSvg(phoneUrl);
 
   function side() {
-    const a = info.adicional;
+    const call = current();
+    const f = call?.hechos;
     return `
       <div class="qr-card">
         <h2>Escanea y espera la llamada</h2>
-        <div class="qr">${qrSvg(phoneUrl)}</div>
+        <div class="qr">${qrHtml}</div>
         <p class="url">${esc(phoneUrl.replace(/^https?:\/\//, ""))}</p>
         ${local ? '<p class="warn">Un celular no llega a esta dirección. Abre esta pantalla con la URL del túnel o agrega ?url=…</p>' : ""}
       </div>
-      ${a ? `
+      ${f ? `
       <div class="facts">
-        <span class="chip">Posible adicional · hoy</span>
-        <h3>${esc(a.vars.partida)}</h3>
-        <p class="hh"><b>${esc(a.vars.hh)} HH</b><span>${esc(a.vars.personas)} personas × ${esc(a.vars.horas)} h</span></p>
-        <ul>${a.evidence.map((e) => `<li>${evIcon(e.kind)}<span>${esc(e.label)}</span></li>`).join("")}</ul>
-      </div>` : '<div class="facts"><h3>Hoy no hay un posible adicional</h3></div>'}`;
+        <span class="chip">${esc(f.chip)}</span>
+        <h3>${esc(f.title)}</h3>
+        ${f.big ? `<p class="hh"><b>${esc(f.big)}</b><span>${esc(f.small)}</span></p>` : ""}
+        ${call.foto_visible ? `<img class="foto" src="/media/fotos/${encodeURIComponent(call.foto_visible)}" alt="Foto de la evidencia">` : ""}
+        <ul>${f.evidence.map((e) => `<li>${evIcon(e.kind)}<span>${esc(e.label)}</span></li>`).join("")}</ul>
+      </div>` : '<div class="facts"><h3>Cuando la torre llame, aquí van los hechos que dice</h3></div>'}`;
   }
 
   function subtitles(call, max) {
@@ -48,13 +56,19 @@
     if (!lines.length) return '<p class="line wait">Conectando…</p>';
     return lines.map((l, i) => `
       <p class="line ${l.who} ${i === lines.length - 1 ? "last" : ""}">
-        <span class="who">${l.who === "agente" ? "Torre de control" : "Administrador de contrato"}</span>
+        <span class="who">${l.who === "agente" ? "Torre de control" : esc(who(call))}</span>
         ${esc(l.text)}
       </p>`).join("");
   }
 
   function controls(label) {
     return `
+      <div class="pick" role="radiogroup" aria-label="Ejemplo de llamada">
+        ${info.ejemplos.map((e) => `
+          <button class="opt ${e.id === ui.ejemplo ? "on" : ""}" data-ej="${e.id}" role="radio" aria-checked="${e.id === ui.ejemplo}">
+            <b>${esc(e.nombre)}</b><span>Ejemplo de la escena</span>
+          </button>`).join("")}
+      </div>
       <div class="controls">
         <button class="ring-btn" id="ring">${Icon("phone", 28)} ${label}</button>
         <label class="toggle"><input type="checkbox" id="ensayo" ${ui.ensayo ? "checked" : ""} ${info.real ? "" : "disabled"}>
@@ -68,9 +82,9 @@
     if (!call) {
       return `
         <div class="hero">
-          <p class="kicker">Siguiente</p>
-          <h1>La torre de control va a llamar al administrador de contrato</h1>
-          <p class="lead">Le cuenta el trabajo fuera de programa de hoy y le pregunta si lo registra como adicional.</p>
+          <p class="kicker">Sin llamadas en curso</p>
+          <h1>La torre de control llama cuando algo necesita una decisión</h1>
+          <p class="lead">Cuenta lo que quedó registrado en la obra, propone una acción y no hace nada sin un sí.</p>
           ${controls("Hacer sonar el teléfono")}
         </div>`;
     }
@@ -78,27 +92,25 @@
       return `
         <div class="hero center">
           <div class="bell">${Icon("phone", 96)}</div>
-          <h1>Sonando en el teléfono del jurado…</h1>
-          <p class="lead">Torre de control · ${esc(live.state.meta?.obra?.name || "")}</p>
+          <h1>Llamando a ${esc(call.to_nombre)}…</h1>
+          <p class="lead">${esc(cap(call.to_rol))} · por ${esc(call.motivo)}</p>
         </div>`;
     }
     if (call.status === "en_curso") {
       return `
-        <div class="live-head"><span class="rec"></span> En llamada con el administrador de contrato</div>
+        <div class="live-head"><span class="rec"></span> En llamada con ${esc(who(call))}</div>
         <div class="subs">${subtitles(call, 4)}</div>`;
     }
-    const a = (live.state.adicionales || []).find((x) => x.id === call.outcome?.adicional_id);
-    const ok = a?.estado === "registrado";
+    const o = call.outcome;
+    const ok = o?.estado === "confirmado";
     return `
       <div class="result ${ok ? "ok" : "no"}">
         <span class="seal">${Icon(ok ? "check" : "x", 56)}</span>
         <div>
-          <h1>${ok ? "Adicional registrado" : a ? "No se registró el adicional" : "La llamada terminó sin respuesta"}</h1>
-          ${ok ? `<p class="respaldo">Respaldo N° ${esc(a.respaldo)}</p>` : ""}
-          <p>${a ? (ok
-            ? `${esc(a.hh)} HH · ${esc(a.partida)} · aprobó: ${esc(a.aprobado_por)}`
-            : `Motivo: ${esc(a.motivo_descarte)}`) : ""}</p>
-          ${ok ? '<p class="note">Todavía no se cobra nada: el cobro lo decide el administrador con el mandante.</p>' : ""}
+          <h1>${esc(o?.titulo || "La llamada terminó sin decisión")}</h1>
+          ${o?.destacado ? `<p class="respaldo">${esc(o.destacado)}</p>` : ""}
+          ${o?.detalle ? `<p>${esc(o.detalle)}</p>` : ""}
+          ${o?.aviso ? `<p class="note">${esc(o.aviso)}</p>` : ""}
         </div>
       </div>
       ${call.transcript.length ? `<div class="subs past">${subtitles(call, 2)}</div>` : ""}
@@ -114,25 +126,26 @@
     const mode = document.getElementById("mode");
     mode.className = `mode ${simulated() ? "sim" : "real"}`;
     mode.textContent = simulated() ? "Llamada simulada" : "Llamada real · voz de ElevenLabs";
+    document.getElementById("side").innerHTML = side();
     document.getElementById("stage").innerHTML = stage();
     document.getElementById("ring")?.addEventListener("click", ring);
     document.getElementById("ensayo")?.addEventListener("change", (e) => { ui.ensayo = e.target.checked; render(); });
+    document.querySelectorAll("[data-ej]").forEach((b) => b.addEventListener("click", () => { ui.ejemplo = b.dataset.ej; render(); }));
   }
 
   async function ring() {
     ui.error = "";
-    const res = await fetch("/api/llamada/sonar", {
+    const res = await fetch(`/api/llamadas/ejemplos/${ui.ejemplo}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ensayo: ui.ensayo }),
     });
     if (!res.ok) { ui.error = (await res.json()).error || "No se pudo hacer sonar el teléfono"; render(); }
   }
 
-  document.getElementById("side").innerHTML = side();
   document.addEventListener("keydown", (e) => {
     if (e.key === "s" && !["sonando", "en_curso"].includes(current()?.status)) ring();
   });
   live.onChange((state, ev) => {
-    if (ev && ev.type !== "reset" && !["calls", "adicionales"].includes(ev.table)) return;
+    if (ev && ev.type !== "reset" && !["llamadas"].includes(ev.table)) return;
     render();
   });
 })();

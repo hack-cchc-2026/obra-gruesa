@@ -4,6 +4,7 @@ import { dirname, join, extname, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createStore } from "../store/store.mjs";
 import { buildSeed, PHOTO_DIR } from "../store/seed.mjs";
+import { bindStore } from "../llamada/servicio.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..");
@@ -33,6 +34,7 @@ const PAGES = [
 
 export async function start({ port = PORT, host = HOST, store = createStore() } = {}) {
   if (!store.meta().now) store.replace(buildSeed());
+  bindStore(store);
   const routes = await loadRoutes();
 
   const server = createServer(async (req, res) => {

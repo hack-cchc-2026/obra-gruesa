@@ -2,36 +2,104 @@
   "name": "Torre de control",
   "language": "es",
   "llm": "gemini-2.5-flash",
-  "tts": { "model_id": "eleven_v4_turbo", "voice_id": null },
+  "tts": {
+    "model_id": "eleven_v4_turbo",
+    "voice_id": null
+  },
   "max_duration_seconds": 75,
-  "first_message": "Hola, administrador, te habla la torre de control de la obra. Hoy {{personas}} personas trabajaron la tarde en algo que no está en el programa: {{hh}} horas hombre. Tengo {{evidencia}}. ¿Lo registro como adicional y te mando el respaldo?",
-  "prompt": "Eres la torre de control de {{obra}}, una obra de construcción en Chile. Hablas en español de Chile, con tono profesional y cercano, en frases cortas de una o dos oraciones.\n\nEstás llamando al administrador de contrato por un trabajo fuera de programa que se detectó hoy. Los únicos hechos que conoces son estos:\n- Partida: {{partida}}, en el frente {{frente}}.\n- Qué pasó: {{motivo}}\n- Cuadrilla: {{personas}} personas, {{horas}} horas cada una, {{hh}} horas hombre en total.\n- Evidencia: {{evidencia}}.\n- Si lo aprueba, el respaldo queda con el número {{respaldo}}.\n\nReglas:\n- Di solo esos hechos. Si te preguntan algo que no está ahí, di que no lo sabes y que se lo confirmas por escrito.\n- Nunca digas montos en pesos ni estimes costos. Nunca digas que ya cobraste, facturaste o enviaste algo al mandante.\n- Tu pregunta es: \"¿Lo registro como adicional y te mando el respaldo?\".\n- Si dice que sí, llama a la herramienta registrar_adicional y después confirma en una frase que quedó registrado con el respaldo {{respaldo}} y que el cobro lo decide él.\n- Si dice que no, o duda, llama a descartar_adicional con su razón en pocas palabras. Si duda, ofrece primero mandarle la evidencia para que la revise.\n- Despídete con cortesía y termina la llamada con end_call. La llamada completa dura menos de 40 segundos.",
+  "prompt": "Eres la torre de control de {{obra}}, una obra de construcción en Chile. Hablas en español de Chile, con tono profesional y cercano, en frases cortas de una o dos oraciones.\n\nLlamas a {{destinatario}} por {{motivo}}. Al saludar ya dijiste: \"{{apertura}}\"\n\nHechos (los únicos que conoces):\n{{hechos}}\n\nAcciones permitidas (las únicas que puedes ofrecer, con sus argumentos exactos):\n{{acciones}}\n\nReglas:\n- Informa solo los hechos de arriba. Si te preguntan algo que no está ahí, di que no lo sabes y que se lo confirmas por escrito.\n- Ofrece solo las acciones permitidas. Nunca digas montos en pesos ni estimes costos.\n- Pide una decisión: \"{{pregunta}}\".\n- Nada se ejecuta sin confirmación. Llama a la herramienta solo después de un sí claro, y di lo que respondió la herramienta. Nunca digas que algo se hizo antes de esa respuesta.\n- Si dice que no o duda, llama a descartar con su razón en pocas palabras. Si pide la evidencia, usa pedir_evidencia.\n- Si una herramienta responde con error, dilo en una frase y ofrece dejarlo por escrito.\n- Despídete con cortesía y termina con end_call. La llamada dura menos de 40 segundos.",
   "tools": [
     {
-      "name": "registrar_adicional",
-      "description": "Registra el trabajo fuera de programa como adicional con su respaldo. Úsala solo cuando el administrador de contrato dice que sí.",
+      "name": "confirmar_accion",
+      "description": "Ejecuta la acción propuesta de una carta (por ejemplo, mandar el WhatsApp). Solo después de un sí claro.",
       "parameters": {
         "type": "object",
         "properties": {
-          "nota": { "type": "string", "description": "Lo que dijo el administrador al aprobar, en pocas palabras. Puede ir vacío." }
+          "finding_id": {
+            "type": "string",
+            "description": "El id de la carta, tal como aparece en las acciones permitidas."
+          },
+          "option": {
+            "type": "string",
+            "description": "Otro texto para el mensaje, solo si la persona lo dictó. Si no, vacío."
+          }
         },
-        "required": []
+        "required": [
+          "finding_id"
+        ]
       }
     },
     {
-      "name": "descartar_adicional",
-      "description": "No registra el adicional. Úsala cuando el administrador de contrato dice que no o que todavía no.",
+      "name": "descartar",
+      "description": "No hace la acción propuesta y deja anotada la razón. Úsala cuando la persona dice que no o que todavía no.",
       "parameters": {
         "type": "object",
         "properties": {
-          "motivo": { "type": "string", "description": "La razón que dio el administrador, en pocas palabras." }
+          "finding_id": {
+            "type": "string",
+            "description": "El id de la carta, si la llamada es por una carta. Si no, vacío."
+          },
+          "nota": {
+            "type": "string",
+            "description": "La razón que dio la persona, en pocas palabras."
+          }
         },
-        "required": ["motivo"]
+        "required": [
+          "nota"
+        ]
+      }
+    },
+    {
+      "name": "registrar_adicional",
+      "description": "Registra el trabajo fuera de programa como adicional con su respaldo. Solo después de un sí claro.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "description": "El id del mensaje del adicional, tal como aparece en las acciones permitidas."
+          },
+          "nota": {
+            "type": "string",
+            "description": "Lo que dijo la persona al aprobar. Puede ir vacío."
+          }
+        },
+        "required": [
+          "message_id"
+        ]
+      }
+    },
+    {
+      "name": "acusar_recibo",
+      "description": "Deja constancia de que la persona recibió el aviso.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "aviso_id": {
+            "type": "string",
+            "description": "El id del aviso, tal como aparece en las acciones permitidas."
+          }
+        },
+        "required": [
+          "aviso_id"
+        ]
+      }
+    },
+    {
+      "name": "pedir_evidencia",
+      "description": "Trae el texto de una evidencia y muestra su foto en la pantalla, si tiene. Úsala cuando la persona pide ver o escuchar la evidencia.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "La referencia de la evidencia (por ejemplo M11). Vacío para la principal."
+          }
+        },
+        "required": []
       }
     }
   ],
-  "ensayo": {
-    "registrado": "Listo, quedó registrado como adicional con el respaldo {{respaldo}}. Te mando el audio, el mensaje y la tarja. El cobro lo decides tú. Gracias, que estés bien.",
-    "descartado": "Entendido, no lo registro. Dejo la evidencia guardada por si la quieres revisar. Gracias, que estés bien."
-  }
+  "first_message": "{{apertura}}",
+  "llamar_desde_carta": "jefe_de_obra"
 }

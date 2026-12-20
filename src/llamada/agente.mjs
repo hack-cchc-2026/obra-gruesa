@@ -1,6 +1,6 @@
-// The "llamada del adicional": what the agent says (from the lectura of today's messages) and the
-// ElevenLabs Agents API calls. The API key stays on the server; the browser only gets a
-// conversation token. Endpoints and fields: src/llamada/README.md.
+// ElevenLabs side of the llamadas: the agent config, the API calls (agent upsert, WebRTC token,
+// outbound phone call) and the reading of a posible adicional from the state. The API key stays
+// on the server; the browser only gets a conversation token. Endpoints: src/llamada/README.md.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,25 +12,25 @@ export const IDS_FILE = join(HERE, "..", ".data", "elevenlabs.json");
 const TIMEOUT_MS = 8000;
 const TZ = "America/Santiago";
 
-export const render = (template, vars) =>
-  template.replace(/\{\{(\w+)\}\}/g, (all, k) => (k in vars ? String(vars[k]) : all));
-
 const chileDate = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
 const decimal = (n) => String(n).replace(".", ",");
-const firstName = (actor) => actor?.name?.split(" ")[0] || "el capataz";
+export const firstName = (actor) => actor?.name?.split(" ")[0] || "el capataz";
+export const lowerFirst = (t) => (t ? t[0].toLowerCase() + t.slice(1) : t);
+export const sentence = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
 
 /**
- * Finds today's posible adicional in the lectura of the scene messages and builds the dynamic
- * variables of the call. Returns null when today has no adicional with its HH.
+ * Reads a posible adicional from the lectura of today's messages: the one of `message_id`, or the
+ * first of the day. Returns null when there is none with its HH.
  */
-export async function findAdicional(state) {
+export async function findAdicional(state, { message_id = null } = {}) {
   const today = state.meta.date;
   const todays = state.messages.filter((m) => m.chat_id === "grupo" && chileDate(m.at) === today);
   const readings = [];
   for (const message of todays) {
     for (const u of await readMessage({ message, state })) readings.push({ message, u });
   }
-  const hit = readings.find(({ u }) => u.role === "adicional" && u.extra?.hh != null);
+  const hit = readings.find(({ message: m, u }) =>
+    u.role === "adicional" && u.extra?.hh != null && (!message_id || m.id === message_id));
   if (!hit) return null;
   const { message, u } = hit;
   const author = state.actors.find((a) => a.id === message.from_id) || null;
@@ -56,21 +56,16 @@ export async function findAdicional(state) {
     message_id: message.id, item_id: u.item_id, front_id: u.front_id, author_id: message.from_id,
     people: u.extra.people, hours: u.extra.hours, hh: u.extra.hh, motivo: u.what_happened, evidence,
     respaldo,
-    vars: {
-      obra: state.meta.obra?.name || "la obra",
-      partida: item?.name || "partida sin nombre",
-      frente: front?.name || "frente sin nombre",
-      personas: u.extra.people,
-      horas: decimal(u.extra.hours),
-      hh: decimal(u.extra.hh),
-      motivo: u.what_happened,
-      evidencia: spoken.length > 1 ? `${spoken.slice(0, -1).join(", ")} y ${spoken.at(-1)}` : spoken[0],
-      respaldo: `N° ${respaldo}`,
+    facts: {
+      chip: "Posible adicional · hoy", title: item?.name || "partida sin nombre",
+      big: `${decimal(u.extra.hh)} HH`, small: `${u.extra.people} personas × ${decimal(u.extra.hours)} h`,
     },
+    partida: item?.name || "partida sin nombre",
+    frente: front?.name || "frente sin nombre",
+    evidencia_dicha: spoken.length > 1 ? `${spoken.slice(0, -1).join(", ")} y ${spoken.at(-1)}` : spoken[0],
   };
 }
 
-export const firstMessage = (vars) => render(CONFIG.first_message, vars);
 
 // --- ElevenLabs -------------------------------------------------------------------------------
 
@@ -83,6 +78,11 @@ function savedIds() {
 /** Whether the real call can run. Never returns the key itself. */
 export function realCallReady() {
   return Boolean(process.env.ELEVENLABS_API_KEY && agentId());
+}
+
+/** The phone transport needs a number imported in ElevenLabs (Twilio or SIP trunk). */
+export function phoneReady() {
+  return Boolean(realCallReady() && process.env.ELEVENLABS_PHONE_NUMBER_ID);
 }
 
 export const agentId = () => process.env.ELEVENLABS_AGENT_ID || savedIds().agent_id || null;
@@ -113,10 +113,21 @@ export async function conversationToken() {
   return token;
 }
 
+/** Dials a real phone number (POST /v1/convai/twilio/outbound-call). */
+export async function outboundCall({ to_number, dynamic_variables }) {
+  return api("POST", "/v1/convai/twilio/outbound-call", {
+    agent_id: agentId(),
+    agent_phone_number_id: process.env.ELEVENLABS_PHONE_NUMBER_ID,
+    to_number,
+    conversation_initiation_client_data: { dynamic_variables },
+  });
+}
+
 function agentBody(toolIds) {
   const placeholders = {
-    obra: "Obra Clorinda", partida: "Pintura puertas hall 2º piso", frente: "Hall 2º piso", personas: 2,
-    horas: "4,5", hh: "9", motivo: "trabajo fuera de programa", evidencia: "el audio y la tarja", respaldo: "N° 07",
+    obra: "Obra Clorinda", destinatario: "Andrés Soto, jefe de obra", motivo: "una prueba",
+    apertura: "Hola, te habla la torre de control.", hechos: "- Sin hechos: es una prueba.",
+    acciones: "- descartar(nota): no hacer nada.", pregunta: "¿Lo dejo así?",
   };
   return {
     name: CONFIG.name,
