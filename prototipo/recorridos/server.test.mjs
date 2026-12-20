@@ -200,6 +200,30 @@ test("a different WhatsApp blocker needs its own follow-up and reply", { timeout
   assert.deepEqual((await (await post("/api/seguir", changed)).json()).mensaje, second);
 });
 
+test("the first snapshot with a planning upload includes its orchestrator delivery", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  const stopAfterPlanning = `
+    import fs from "node:fs";
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      rename(from, to);
+      if (to === process.env.RECORRIDOS_STATE_FILE && JSON.parse(fs.readFileSync(to)).fuentes.planificacion) process.exit(0);
+    };
+  `;
+  let exit;
+  const base = await startServer(t, {
+    stateFile, nodeArgs: ["--import", "data:text/javascript," + encodeURIComponent(stopAfterPlanning)],
+    onChild: (child) => { exit = once(child, "exit"); },
+  });
+  await assert.rejects(fetch(base + "/api/fuentes?tipo=planificacion&nombre=planificacion.csv", {
+    method: "POST", body: "partida,meta\nP07,Cerrar tabique",
+  }));
+  assert.deepEqual(await exit, [0, null]);
+  const { fuentes, reviews } = JSON.parse(await readFile(stateFile, "utf8"));
+  assert.deepEqual(reviews.planificacion, fuentes.planificacion);
+  assert.ok(reviews.observaciones.some((o) => o.fuente_id === fuentes.planificacion.fuente_id));
+});
+
 test("the fuentes routes load, add, stream and clear the sources", { timeout: 15000 }, async (t) => {
   const base = await startServer(t);
   const json = async (path, init) => {

@@ -81,18 +81,20 @@ function updateLiveTomorrow(force = false) {
 
 const clients = new Set();
 let fuentes = emptyFuentes();
+let committedReviews = orquestador.snapshot();
 try {
   const saved = await readJson(STATE_FILE);
   if (saved.state) {
     state = { ...freshState(), ...saved.state, running: false };
     fuentes = saved.fuentes;
     orquestador.restore(saved.reviews);
+    committedReviews = orquestador.snapshot();
   }
 } catch (error) {
   if (error.code !== "ENOENT") throw error;
 }
 
-function saveDay(next = state, nextFuentes = fuentes, reviews = orquestador.snapshot()) {
+function saveDay(next = state, nextFuentes = fuentes, reviews = committedReviews) {
   const temporary = `${STATE_FILE}.tmp`;
   const incomplete = next.run && !next.plan_update;
   const committed = {
@@ -103,6 +105,7 @@ function saveDay(next = state, nextFuentes = fuentes, reviews = orquestador.snap
   fs.writeFileSync(temporary, JSON.stringify(committed));
   fs.renameSync(temporary, STATE_FILE);
   state = next;
+  committedReviews = committed.reviews;
 }
 
 function clearSavedDay() {
@@ -122,7 +125,6 @@ function emit(event, data) {
   state.log.push({ event, data });
   if (event === "lectura.listo") state.front_states = data.front_states;
   if (event === "comparacion.listo") state.changes = data.changes;
-  if (event === "revisiones.actualizadas") saveDay();
   publish(event, data);
 }
 
@@ -158,7 +160,7 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
         const tomorrow = updateLiveTomorrow() ? { ...data, manana: state.manana } : data;
         state.running = false;
         state.log.push({ event: "plan.propuesto", data: proposed }, { event, data: tomorrow }, { event: "revisiones.actualizadas", data: reviews });
-        try { saveDay(); } catch (e) { console.error("[pipeline]", e); }
+        try { saveDay(state, fuentes, orquestador.snapshot()); } catch (e) { console.error("[pipeline]", e); }
         publish("plan.propuesto", proposed);
         publish(event, tomorrow);
         publish("revisiones.actualizadas", reviews);
@@ -199,7 +201,7 @@ function planificacionDe(tipo, result) {
   return { fuente_id: fuente?.id ?? null, fecha: obra.today, items: result.observaciones.filter((o) => o.item_id).map((o) => ({ item_id: o.item_id, meta: o.texto || null })) };
 }
 
-/** Runs one agent and hands what it read to the orchestrator. Example inputs are added as a batch. */
+/** Runs one agent and saves its inputs with the resulting orchestrator delivery. */
 async function runAgent(agent, entrada) {
   const { tipo } = agent.agente;
   estado.estado(tipo, "trabajando");
@@ -217,24 +219,16 @@ async function runAgent(agent, entrada) {
   estado.estado(tipo, "listo", leidas[0]?.id);
   const source = { fuentes: leidas, evidencias: evidenciasDe(observaciones, leidas), planificacion };
   const entrega = { agente: tipo, fuentes: leidas, observaciones, planificacion };
-  if (tipo === "whatsapp" && !entrada.ejemplo) {
-    await orquestador.onEntrega(entrega, (reviews) => {
-      const next = withEjemplo(fuentes, source);
-      const manana = updateLiveTomorrow();
-      const events = [{ event: "revisiones.actualizadas", data: reviews }];
-      if (manana) events.push({ event: "manana.listo", data: { manana } });
-      saveDay({ ...state, log: [...state.log, ...events] }, next);
-      setFuentes(next);
-      for (const { event, data } of events) publish(event, data);
-    });
-  } else {
-    orquestador.onEntrega(entrega).catch((e) => console.error("[orquestador]", e));
-    if (!entrada.ejemplo) {
-      setFuentes(withEjemplo(fuentes, source));
-      saveDay();
-    }
-  }
-  return source;
+  await orquestador.onEntrega(entrega, (reviews) => {
+    const next = withEjemplo(fuentes, source);
+    const manana = tipo === "whatsapp" && !entrada.ejemplo && updateLiveTomorrow();
+    const events = [{ event: "revisiones.actualizadas", data: reviews }];
+    if (manana) events.push({ event: "manana.listo", data: { manana } });
+    saveDay({ ...state, log: [...state.log, ...events] }, next, orquestador.snapshot());
+    if (!entrada.ejemplo) setFuentes(next);
+    else fuentes = next;
+    for (const { event, data } of events) publish(event, data);
+  });
 }
 
 function framesDirFor(id) {
@@ -423,10 +417,8 @@ const routes = [
 
   ["POST", /^\/api\/fuentes\/ejemplo$/, async (req, res) => {
     const tipos = TIPOS.filter((tipo) => ejemploFuentes.fuentes.some((f) => f.tipo === tipo));
-    const inputs = [];
-    for (const tipo of tipos) inputs.push(await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true }));
-    setFuentes(inputs.reduce(withEjemplo, fuentes));
-    saveDay();
+    for (const tipo of tipos) await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true });
+    setFuentes(fuentes);
     send(res, 200, fuentes);
   }],
 
@@ -445,11 +437,8 @@ const routes = [
       const agent = input.tipo ? registro.porTipo(input.tipo) : registro.porTipo(detectTipo(nombre)) ?? registro.porArchivo(nombre);
       if (!agent) throw new FuenteInvalida(`No reconozco el tipo de "${nombre}". Elige el tipo de fuente.`);
       if (agent.agente.tipo === "video") throw new FuenteInvalida("El video se sube como recorrido, no como fuente.");
-      const source = await runAgent(agent, { ...input, nombre });
-      if (input.ejemplo) {
-        setFuentes(withEjemplo(fuentes, source));
-        saveDay();
-      }
+      await runAgent(agent, { ...input, nombre });
+      if (input.ejemplo) setFuentes(fuentes);
     } catch (e) {
       if (e instanceof FuenteInvalida) return send(res, 400, { mensaje: e.message });
       throw e;
@@ -465,7 +454,7 @@ const routes = [
       const manana = updateLiveTomorrow(true);
       if (manana) emit("manana.listo", { manana });
     }
-    saveDay();
+    saveDay(state, fuentes, orquestador.snapshot());
     send(res, 200, fuentes);
   }],
 
@@ -538,6 +527,7 @@ const routes = [
     clearSavedDay();
     state = freshState();
     orquestador.reiniciar();
+    committedReviews = orquestador.snapshot();
     estado.reiniciar();
     for (const c of clients) c.write(`event: reinicio\ndata: {}\n\n`);
     setFuentes(emptyFuentes());
