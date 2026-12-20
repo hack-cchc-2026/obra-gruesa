@@ -5,6 +5,52 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+function planPlacement() {
+  const listeners = new Map();
+  const context = createContext({
+    URLSearchParams, location: { search: "" },
+    DOMPoint: class {
+      constructor(x, y) { Object.assign(this, { x, y }); }
+      matrixTransform() { return this; }
+    },
+    document: {
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        focus() {},
+        addEventListener: (type, listener) => listeners.set(`${selector} ${type}`, listener),
+        getScreenCTM: () => ({ inverse() {} }),
+      }),
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    setPlanMode = (mode) => { plan.nav = mode; };
+    setPlanPlacing = (placing) => { plan.placing = placing; };
+    showPlanLevel = () => {};
+    showPlanView = (view) => { plan.view = view; };
+    selectPlanFront = (id) => { plan.selected = id; };
+    plan.placing = true;
+    let entry;
+    plan.scene = { placeAt: (x, z) => { entry = [x, z]; } };
+    initPlan();
+  `, context);
+  return { listeners, read: (expression) => runInContext(expression, context) };
+}
+
+test("Ubicar accepts taps and drops in an unlabeled 2D room without changing the selected frente", async () => {
+  for (const action of [".plan-wrap click", "#plano-leer drop"]) {
+    const { listeners, read } = planPlacement();
+    listeners.get(action)({
+      target: { closest: (selector) => selector === "#plano-leer svg" },
+      dataTransfer: { getData: () => "recorrido" }, preventDefault() {},
+      clientX: 3.5, clientY: 3.25,
+    });
+    await Promise.resolve();
+    assert.equal(read('JSON.stringify([plan.view, plan.nav, plan.selected, entry])'), '["3d","walk","F01",[3.5,3.25]]');
+  }
+});
+
 test("the plan keeps mixed readings and only links permitted walkthrough evidence", () => {
   const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
   const readings = JSON.parse(readFileSync(new URL("../data/lectura/front_states.r2.json", import.meta.url), "utf8"));

@@ -345,15 +345,20 @@ function setPlanMode(mode) {
   if (mode === "walk") $("#plan-scene canvas")?.focus({ preventScroll: true });
 }
 async function placeFromPlan(target, event) {
-  const room = planRooms().find((r) => r.id === target?.dataset.planFront);
+  const rooms = planRooms();
+  let room, point;
+  if (event) {
+    const matrix = $("#plano-leer svg")?.getScreenCTM();
+    if (!matrix) return;
+    point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    room = rooms.find((r) => !r.void && point.x >= r.x && point.x <= r.x + r.w && point.y >= r.y && point.y <= r.y + r.h);
+  } else {
+    room = rooms.find((r) => r.id === target.dataset.planFront);
+    if (room) point = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
+  }
   if (!room) return;
-  const svg = target.ownerSVGElement;
-  const matrix = svg.getScreenCTM();
-  const point = event && matrix
-    ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-    : { x: room.x + room.w / 2, y: room.y + room.h / 2 };
   setPlanPlacing(false);
-  selectPlanFront(room.id);
+  if (room.id) selectPlanFront(room.id);
   plan.showModel = false;
   setPlanMode("walk");
   await showPlanView("3d");
@@ -412,6 +417,10 @@ async function refreshPlanModel() {
 function initPlan() {
   $("#plan-levels").innerHTML = [0, 2, 1].map((i) => `<button type="button" data-plan-level="${i}">${FLOORS[i].name}</button>`).join("");
   $(".plan-wrap").addEventListener("click", (event) => {
+    if (plan.placing && plan.view === "2d" && event.target.closest("#plano-leer svg")) {
+      placeFromPlan(null, event);
+      return;
+    }
     const target = event.target.closest("[data-plan-view],[data-plan-period],[data-plan-pegman],[data-plan-route],[data-plan-level],[data-plan-front],[data-plan-nav],[data-plan-source],[data-plan-evidence],[data-plan-close],[data-move]");
     if (!target) return;
     if (target.dataset.planView) showPlanView(target.dataset.planView);
@@ -424,10 +433,7 @@ function initPlan() {
     }
     else if (target.matches("[data-plan-pegman]")) setPlanPlacing(!plan.placing);
     else if (target.dataset.planRoute) plan.scene?.followRoute(Number(target.dataset.planRoute));
-    else if (target.dataset.planFront) {
-      if (plan.placing && plan.view === "2d") placeFromPlan(target, event);
-      else selectPlanFront(target.dataset.planFront);
-    }
+    else if (target.dataset.planFront) selectPlanFront(target.dataset.planFront);
     else if (target.dataset.planEvidence !== undefined) showPlanEvidence(target);
     else if (target.dataset.planSource !== undefined) {
       plan.showModel = !plan.showModel;
@@ -463,7 +469,7 @@ function initPlan() {
     zone.addEventListener("drop", (event) => {
       if (!plan.placing || event.dataTransfer.getData("text/plain") !== "recorrido") return;
       event.preventDefault();
-      if (plan.view === "2d") placeFromPlan(event.target.closest("[data-plan-front]"), event);
+      if (plan.view === "2d") placeFromPlan(null, event);
       else plan.scene?.goToDestination(event);
     });
   }
