@@ -91,7 +91,7 @@ All rows have `id` (string). Tables are arrays in `state.<table>`.
   decision: { by, at, verdict: "aprobado"|"rechazado"|"editado", note } | null, created_at }`.
 - `calls`: superseded by `llamadas`; kept empty for older pieces.
 - `llamadas`: `{ id, to_id, to_nombre, to_rol, motivo, contexto: { finding_id?, adicional_message_id?,
-  aviso_id?, foto? }, acciones[], transporte: "webrtc"|"telefono", simulado, status: "sonando"|
+  aviso_id?, foto? }, acciones[], transporte: "webrtc"|"telefono", simulado, status: "en_espera"|"sonando"|
   "en_curso"|"terminada", opening, variables, hechos, botones, foto, foto_visible, transcript: [{ who:
   "agente"|"persona", text, at }], decisiones: [{ tool, args, result, at }], outcome: { estado:
   "confirmado"|"descartado", titulo, destacado, detalle, ... } | null, started_at, ended_at }`.
@@ -121,7 +121,7 @@ over SSE at `GET /api/events` (`event: change`). Clients keep a local copy of th
 | `POST /api/llamadas` | `{ to_actor_id, motivo, contexto, acciones_permitidas, transporte?, ensayo? }` or `{ finding_id }` | Starts a llamada (`llamar()`); returns `{ llamada_id, transporte, simulado }` |
 | `POST /api/llamadas/ejemplos/:id` | `{ ensayo? }` | The two scene examples: `incidencia`, `adicional` |
 | `POST /api/llamadas/:id/herramientas/:tool` | tool args | Dispatcher: runs one allowed action of the llamada |
-| `POST /api/llamadas/:id/contestar`, `/linea`, `/ensayo`, `/colgar`; `GET /api/llamadas/:id/token` | | Phone page flow (see `src/llamada/README.md`) |
+| `POST /api/llamadas/:id/contestar`, `/linea`, `/ensayo`, `/colgar`; `GET /api/llamadas/:id/token` | | WebRTC only. Answer returns a private `session`. Send it as `X-Call-Session` for the answered call, including tools. Remote and real calls require HTTP Basic access (see `src/llamada/README.md`) |
 | `POST /api/voice/webhook` | ElevenLabs post-call payload | Real call result |
 | `POST /api/scene/reset` | | Reloads the seed (the scene at 18:15 before the audit) |
 | `POST /api/scene/step` | `{ step }` | Plays the scene up to a step (see `src/escena/`) |

@@ -35,9 +35,15 @@ export function createAvisosService({
     watchCancels.clear();
   }
 
+  function needsDeadline(aviso) {
+    return aviso && aviso.estado !== "acusado" &&
+      aviso.escalamiento_motivo !== "aviso_sin_acuse" &&
+      !aviso.historial?.some(event => event.motivo === "aviso_sin_acuse") &&
+      aviso.to_actor_ids.some(id => !aviso.acuses?.[id]);
+  }
+
   function scheduleDeadline(aviso) {
-    if (aviso.estado !== "pendiente") return null;
-    if (aviso.to_actor_ids.every((id) => Boolean(aviso.acuses?.[id]))) return null;
+    if (!needsDeadline(aviso)) return null;
     const deadlineMs = Date.parse(aviso.deadline_at);
     if (!Number.isFinite(deadlineMs)) return null;
     const prev = deadlineCancels.get(aviso.id);
@@ -113,7 +119,7 @@ export function createAvisosService({
     if (!mod || typeof mod.llamar !== "function") {
       return { llamada_id: null, simulado: true };
     }
-    const res = await mod.llamar(payload);
+    const res = await mod.llamar(payload, store);
     const llamadaId = res?.id ?? res?.llamada_id ?? null;
     return { llamada_id: llamadaId, simulado: res?.simulado === true };
   }
@@ -201,8 +207,7 @@ export function createAvisosService({
 
     const deadlineMs = Date.parse(aviso.deadline_at);
     if (
-      aviso.estado === "pendiente" &&
-      !aviso.to_actor_ids.every((id) => Boolean(aviso.acuses?.[id])) &&
+      needsDeadline(aviso) &&
       Number.isFinite(deadlineMs) &&
       clock.nowMs() >= deadlineMs
     ) {
@@ -249,8 +254,7 @@ export function createAvisosService({
     const run = (async () => {
       deadlineCancels.delete(avisoId);
       const aviso = store.get("avisos", avisoId);
-      if (!aviso || aviso.estado !== "pendiente") return null;
-      if (aviso.to_actor_ids.every((id) => Boolean(aviso.acuses[id]))) return null;
+      if (!needsDeadline(aviso)) return null;
 
       const at = clock.nowIso();
       const jefeId = jefeDeObraId();
@@ -262,7 +266,7 @@ export function createAvisosService({
       });
 
       const latest = store.get("avisos", avisoId);
-      if (!latest || latest.estado !== "pendiente") return null;
+      if (!needsDeadline(latest)) return null;
 
       const missing = latest.to_actor_ids.filter((id) => !latest.acuses[id]).map(actorName).join(", ");
       const patch = {
@@ -377,7 +381,7 @@ export function createAvisosService({
       const { llamada_id, simulado } = await invokeLlamada({
         to_actor_id: jefeId,
         motivo: "restriccion_no_liberada",
-        contexto: { aviso, constraint },
+        contexto: { aviso, constraint, vigilancia_id: current.id },
         acciones_permitidas: ["mover_partida", "reenviar"],
       });
 

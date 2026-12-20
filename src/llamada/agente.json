@@ -111,6 +111,22 @@
       }
     },
     {
+      "name": "reenviar",
+      "description": "Reenvía el aviso a la persona por WhatsApp cuando lo pide.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "aviso_id": {
+            "type": "string",
+            "description": "El id del aviso, tal como aparece en las acciones permitidas."
+          }
+        },
+        "required": [
+          "aviso_id"
+        ]
+      }
+    },
+    {
       "name": "pedir_evidencia",
       "description": "Trae el texto de una evidencia y muestra su foto en la pantalla, si tiene. Úsala cuando la persona pide ver o escuchar la evidencia.",
       "parameters": {

@@ -85,6 +85,11 @@ export function phoneReady() {
   return Boolean(realCallReady() && process.env.ELEVENLABS_PHONE_NUMBER_ID);
 }
 
+export function phoneDestination(actor) {
+  const number = process.env[`LLAMADA_NUMBER_${actor.id}`];
+  return /^\+[1-9]\d{7,14}$/.test(number) ? number : null;
+}
+
 export const agentId = () => process.env.ELEVENLABS_AGENT_ID || savedIds().agent_id || null;
 
 export class ElevenLabsError extends Error {}
