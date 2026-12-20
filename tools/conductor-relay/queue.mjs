@@ -41,7 +41,8 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
     GROUP BY t HAVING count(*) >= 10 OR count(*) FILTER (WHERE sender = $sender) >= 3 LIMIT 1`);
   const insert = db.prepare("INSERT INTO requests VALUES (?, ?, ?, ?)");
   db.prepare("DELETE FROM reports WHERE id < ? AND id NOT IN (SELECT id FROM requests WHERE payload IS NOT NULL)").run(since);
-  db.prepare("DELETE FROM requests WHERE payload IS NULL AND id < ?").run(since);
+  // The oldest retry can still share a window with acknowledged messages outside the inbox.
+  db.prepare("DELETE FROM requests WHERE payload IS NULL AND id < ?").run(snowflakeAt(now - HORIZON_MS - 60_000));
   for (const [id, until] of retryAfter) if (until <= now) retryAfter.delete(id);
   let dropped = 0;
   const candidates = [{ id: AGENT_CHAT_ID }, ...threads].flatMap(channel =>

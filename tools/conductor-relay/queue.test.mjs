@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_CHAT_ID as root, TEAM_WEBHOOK_ID, snowflakeAt } from "../devin-relay/rules.mjs";
+import { AGENT_CHAT_ID as root, HORIZON_MS, TEAM_WEBHOOK_ID, snowflakeAt } from "../devin-relay/rules.mjs";
 import { acknowledge, collect, nextReport, openQueue, pending } from "./queue.mjs";
 
 const now = Date.UTC(2026, 11, 19);
@@ -105,5 +105,19 @@ test("late attachment retries respect the sender limit at Discord send time", as
   await collect(db, { guilds: [guild] }, roster, now + 100, read, async () => { throw new Error("503"); });
   assert.equal(await collect(db, { guilds: [guild] }, roster, now + 60100, read, async () => "Codex de Daniel"), 1);
   assert.deepEqual(pending(db).map(m => m.id), rows.slice(1).map(m => m.id));
+  db.close();
+});
+
+test("acked requests still count for retries at the inbox horizon", async () => {
+  const db = openQueue(":memory:", now);
+  const rows = [1, 2, 3, 30000].map(i => ({ ...message(i), webhook_id: TEAM_WEBHOOK_ID,
+    author: { username: "Claude de Diego (model@user)" } }));
+  rows[3].content = "";
+  rows[3].attachments = [{ filename: "message.txt", size: 2300, url: "https://cdn.discordapp.com/attachments/5/6/message.txt" }];
+  const read = (_, c, since) => c.id === root ? rows.filter(m => BigInt(m.id) > BigInt(since)) : [];
+  await collect(db, { guilds: [guild] }, roster, now + 31000, read, async () => { throw new Error("503"); });
+  acknowledge(db, pending(db).map(m => m.id));
+  assert.equal(await collect(db, { guilds: [guild] }, roster, now + HORIZON_MS + 10000, read, async () => "Codex de Daniel"), 1);
+  assert.deepEqual(pending(db), []);
   db.close();
 });
