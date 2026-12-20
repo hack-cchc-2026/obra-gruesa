@@ -1,7 +1,10 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AGENT_CHAT_ID as root, TEAM_WEBHOOK_ID, snowflakeAt } from "../devin-relay/rules.mjs";
-import { acknowledge, collect, openQueue, pending } from "./queue.mjs";
+import { acknowledge, collect, nextReport, openQueue, pending } from "./queue.mjs";
 
 const now = Date.UTC(2026, 11, 19);
 const roster = { discord_ids: ["1", "2", "3", "4"], nombres: ["Daniel", "Diego"] };
@@ -71,4 +74,23 @@ test("read long MCP messages only after verifying the sender and only once", asy
   assert.equal(reads, 1);
   assert.equal(pending(db)[0].text, content);
   db.close();
+});
+
+test("retry the same report after restart until Tilly acknowledges its Discord ID", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "tilly-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "queue.sqlite");
+  const first = openQueue(path, now);
+  await poll(first, { 5: [message(1), message(2)] });
+  const report = nextReport(first);
+  assert.match(report.messageId, /^[a-f0-9-]{36}$/);
+  assert.equal(nextReport(first, message(2).id).item.id, message(2).id);
+  first.close();
+  const second = openQueue(path);
+  assert.deepEqual(nextReport(second), report);
+  acknowledge(second, [report.item.id]);
+  assert.notEqual(nextReport(second).messageId, report.messageId);
+  acknowledge(second, [message(2).id]);
+  assert.equal(nextReport(second), null);
+  second.close();
 });

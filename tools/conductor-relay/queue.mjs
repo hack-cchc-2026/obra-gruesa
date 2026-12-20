@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { agentChatThreads, newMessages, scrub } from "../discord-mcp/inbox.mjs";
 import { mentionedAgents } from "../discord-mcp/agent-inbox.mjs";
@@ -7,6 +8,7 @@ export function openQueue(path, start = Date.now()) {
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS installation (singleton INTEGER PRIMARY KEY, started INTEGER);
+    CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, messageId TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS requests (
       id TEXT PRIMARY KEY, sender TEXT, received INTEGER, payload TEXT
     )`);
@@ -33,6 +35,7 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
   const counts = db.prepare(`SELECT count(*) AS total, count(*) FILTER (WHERE sender = ?) AS personal
     FROM requests WHERE received > ? AND received <= ?`);
   const insert = db.prepare("INSERT INTO requests VALUES (?, ?, ?, ?)");
+  db.prepare("DELETE FROM reports WHERE id < ? AND id NOT IN (SELECT id FROM requests WHERE payload IS NOT NULL)").run(since);
   db.prepare("DELETE FROM requests WHERE payload IS NULL AND id < ?").run(since);
   for (const [id, until] of retryAfter) if (until <= now) retryAfter.delete(id);
   let dropped = 0;
@@ -77,6 +80,16 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
 export function pending(db) {
   return db.prepare("SELECT id, payload FROM requests WHERE payload IS NOT NULL ORDER BY id LIMIT 10")
     .all().map(row => ({ id: row.id, ...JSON.parse(row.payload) }));
+}
+
+// Conductor deduplicates retries by messageId. Keep the same UUID across reader restarts.
+export function nextReport(db, id) {
+  const row = db.prepare("SELECT id, payload FROM requests WHERE payload IS NOT NULL AND (? IS NULL OR id = ?) ORDER BY id LIMIT 1").get(id ?? null, id ?? null);
+  if (!row) return null;
+  const item = { id: row.id, ...JSON.parse(row.payload) };
+  db.prepare("INSERT OR IGNORE INTO reports VALUES (?, ?)").run(item.id, randomUUID());
+  const { messageId } = db.prepare("SELECT messageId FROM reports WHERE id = ?").get(item.id);
+  return { messageId, item };
 }
 
 export function acknowledge(db, ids) {
