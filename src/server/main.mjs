@@ -22,8 +22,9 @@ const TYPES = {
 
 // Pages: a path prefix and the folder in src/web/ that serves it.
 const PAGES = [
+  { prefix: "/manana", dir: "manana" },
   { prefix: "/panel", dir: "panel" },
-  { prefix: "/wsp", dir: "chat" },
+  { prefix: "/wsp", dir: "wsp" },
   { prefix: "/llamada", dir: "llamada" },
   { prefix: "/reporte", dir: "reporte" },
 ];
@@ -35,7 +36,7 @@ export async function start({ port = PORT, store = createStore() } = {}) {
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     try {
-      if (url.pathname === "/") return redirect(res, "/panel");
+      if (url.pathname === "/") return redirect(res, "/manana");
       if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) {
         const match = matchRoute(routes, req.method, url.pathname);
         if (!match) return sendJson(res, 404, { error: "not found" });
@@ -63,7 +64,7 @@ export async function start({ port = PORT, store = createStore() } = {}) {
   });
 
   await new Promise((resolve) => server.listen(port, resolve));
-  console.log(`Torre de control en http://localhost:${port}/panel`);
+  console.log(`Torre de control en http://localhost:${server.address().port}/manana`);
   return { server, store };
 }
 
