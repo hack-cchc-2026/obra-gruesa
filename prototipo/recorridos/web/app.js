@@ -218,7 +218,7 @@ function renderRail() {
     { s: S.extracted ? "done" : S.run ? "live" : "", t: S.extracted ? `${n} cuadros` : S.run ? `${n} de ${S.total || "…"}` : "esperando video" },
     { s: read, t: S.front_states ? `${S.obs.length} lecturas` : S.batches ? `${S.readIdx} de ${n} leídos` : "" },
     { s: S.changes ? "done" : "", t: S.changes ? `${S.changes.filter((c) => c.verdict !== "no_visto").length} cambios` : "" },
-    { s: S.plan_update ? (S.aceptado ? "done" : "live") : "", t: S.plan_update ? (S.aceptado ? "aceptado" : `${S.plan_update.items.length + S.plan_update.unplanned.length} sellos`) : "" },
+    { s: S.plan_update ? (S.aceptado ? "done" : "live") : "", t: S.plan_update ? (S.aceptado ? "aceptado" : `${S.plan_update.items.filter((i) => i.mark).length + S.plan_update.unplanned.length} sellos`) : "" },
     { s: S.manana ? "done" : "", t: S.manana ? `${S.manana.filter((m) => ["en_riesgo", "confirmar"].includes(m.status)).length} riesgos` : "" },
     { s: S.seguimiento.length ? (S.seguimiento.every((m) => m.reply) ? "done" : "live") : "", t: S.seguimiento.length ? `${S.seguimiento.length} ${S.seguimiento.length === 1 ? "enviado" : "enviados"}` : "" },
   ];
@@ -474,7 +474,7 @@ function impactHtml(c) {
   if (pi) {
     const m = MARK[pi.mark];
     const due = { debia_terminar: "debía terminar hoy", en_ventana: "está en su ventana", futura: `estaba programada para el ${dayLabel(item(pi.id).start)}` }[pi.window];
-    return `<div class="impact"><span class="im ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span><div><small>En el programa</small><p>${esc(item(pi.id).name)} ${due}: <b>${m.word}</b></p></div></div>`;
+    return `<div class="impact">${m ? `<span class="im ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span>` : ""}<div><small>En el programa</small><p>${esc(item(pi.id).name)} ${due}: <b>${m?.word ?? "(sin sello)"}</b></p></div></div>`;
   }
   const lib = pu.constraints.find((x) => x.evidence_change_id === c.id);
   if (lib) return `<div class="impact"><span class="im" style="--sc:var(--green)">${icon("check", 22)}</span><div><small>En el programa</small><p>Libera una restricción de <b>${esc(item(constraint(lib.id).item_id).name.toLowerCase())}</b></p></div></div>`;
@@ -505,14 +505,15 @@ function renderGantt(animate) {
   const el = $("#gantt");
   const { n, items } = ganttRows();
   const W = el.clientWidth, H = el.clientHeight;
-  const dw = (W - LW) / n;
+  const labelWidth = Math.min(LW, Math.floor(W / 2));
+  const dw = (W - labelWidth) / n;
   const rows = items.length + (S.plan_update?.unplanned.length || 0);
   const rh = Math.min(48, Math.floor((H - 54) / Math.max(rows, 1)));
   const today = S.obra.today, tomorrow = S.obra.tomorrow;
   const ti = diffDays(G_START, today);
-  const xOf = (iso) => LW + diffDays(G_START, iso) * dw;
-  const todayX = LW + (ti + 0.5) * dw;
-  el.style.setProperty("--lw", `${LW}px`);
+  const xOf = (iso) => labelWidth + diffDays(G_START, iso) * dw;
+  const todayX = labelWidth + (ti + 0.5) * dw;
+  el.style.setProperty("--lw", `${labelWidth}px`);
 
   let h = `<div class="g-head"><div class="g-corner"><b>Partida</b><span><i class="lg-seen"></i>visto</span><span><i class="lg-rep"></i>informado</span></div>`;
   for (let i = 0; i < n; i++) {
@@ -523,7 +524,7 @@ function renderGantt(animate) {
   h += `</div><div class="g-body">`;
   for (let i = 0; i < n; i++) {
     const iso = addDays(G_START, i), we = [0, 6].includes(parseDay(iso).getUTCDay());
-    h += `<div class="g-col ${we ? "we" : ""} ${iso === today ? "today" : ""}" style="left:${LW + i * dw}px;width:${dw}px"></div>`;
+    h += `<div class="g-col ${we ? "we" : ""} ${iso === today ? "today" : ""}" style="left:${labelWidth + i * dw}px;width:${dw}px"></div>`;
   }
   h += `<div class="g-today" style="left:${todayX}px"></div>`;
 
@@ -533,10 +534,11 @@ function renderGantt(animate) {
     const top = r * rh;
     const dev = pi && ["no_cumplido", "sin_evidencia"].includes(pi.mark);
     const fullX0 = xOf(it.start), fullX1 = xOf(addDays(it.end, 1));
-    const x0 = Math.max(fullX0, LW), x1 = Math.min(fullX1, W);
+    const x0 = Math.max(fullX0, labelWidth), x1 = Math.min(fullX1, W);
     const libs = (S.plan_update?.constraints || []).filter((c) => constraint(c.id)?.item_id === it.id);
-    h += `<div class="g-row ${dev ? "dev" : ""}" style="top:${top}px;height:${rh}px"><div class="g-lab"><b>${esc(it.name)}</b><span>${esc(front(it.front_id).name)} · ${esc(actor(it.responsible_id).name)}</span></div></div>`;
-    h += `<div class="g-bar ${fullX0 < LW ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px">`;
+    const unstamped = pi && !MARK[pi.mark] ? '<i class="g-unstamped">(sin sello)</i>' : "";
+    h += `<div class="g-row ${dev ? "dev" : ""}" style="top:${top}px;height:${rh}px"><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id).name)} · ${esc(actor(it.responsible_id).name)}</span>${unstamped}</div></div>`;
+    h += `<div class="g-bar ${fullX0 < labelWidth ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px">`;
     if (pi && pi.seen_progress !== null) {
       const sx = fullX0 + (pi.seen_progress / 100) * (fullX1 - fullX0) - x0;
       h += `<div class="g-seen" data-w="${Math.max(0, Math.min(sx, x1 - x0 - 4))}" style="--sc:${SEEN_FILL[pi.mark] || "var(--blue)"};width:${animate ? 0 : Math.max(0, Math.min(sx, x1 - x0 - 4))}px"></div>`;
@@ -552,14 +554,16 @@ function renderGantt(animate) {
     let after = x1 + 6;
     if (pi) {
       const m = MARK[pi.mark];
-      const sx = ti >= diffDays(G_START, it.start) && ti <= diffDays(G_START, it.end) ? todayX : clamp(todayX, x0 + 20, x1 - 20);
-      stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
-      after = Math.max(sx + 26, x1 + 8);
-      let tail = `<span class="sw-word" style="color:${m.color}">${m.word}</span>`;
+      if (m) {
+        const sx = ti >= diffDays(G_START, it.start) && ti <= diffDays(G_START, it.end) ? todayX : clamp(todayX, x0 + 20, x1 - 20);
+        stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
+        after = Math.max(sx + 26, x1 + 8);
+      }
+      let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
-      h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
+      if (tail) h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
     }
     if (libs.length) {
       const lx = pi ? after + 260 : x1 + 10;
@@ -735,7 +739,7 @@ function renderDeck(animate = true) {
 function fitTitle(el) {
   if (!el) return;
   for (let size = 38; size >= 28; size -= 2) {
-    el.style.fontSize = `${size}px`;
+    el.style.setProperty("--card-title-size", `${size}px`);
     if (el.scrollHeight <= size * 1.2 + 2) return;
   }
 }
@@ -798,10 +802,13 @@ function renderPhone(anim = true) {
   const next = m.follow[S.phone.idx + 1];
   $("#phone-side").innerHTML = next && msg ? `<button class="tr-btn" id="ph-next">${icon("whatsapp", 18)}Escribir a ${esc(actor(next.to_id).name)}</button>` : `${esc(item(m.item_id).name)} · ${STATUS[m.status].label.toLowerCase()}`;
   const input = $("#ph-input");
-  if (input) input.style.height = `${input.scrollHeight + 2}px`;
-  requestAnimationFrame(() => el.classList.add("in"));
   const chatEl = $("#ph-chat");
-  chatEl.scrollTop = chatEl.scrollHeight;
+  requestAnimationFrame(() => {
+    if (!chatEl.isConnected) return;
+    el.classList.add("in");
+    if (input) input.style.height = `${input.scrollHeight + 2}px`;
+    chatEl.scrollTop = chatEl.scrollHeight;
+  });
 }
 async function sendPhone() {
   const m = S.manana.find((x) => x.id === S.phone.mananaId);
@@ -863,7 +870,7 @@ function renderAccept() {
   const lines = pu.items.map((i) => {
     const m = MARK[i.mark];
     const disc = i.discrepancy === "sobre_informado" ? "informado de más" : i.discrepancy === "sub_informado" ? "informado de menos" : "";
-    return `<div class="acc"><i class="${i.mark}" style="--sc:${m.color}">${m.glyph}</i><span>${esc(item(i.id).name)}</span><em>${m.word}${disc ? ` · ${disc}` : ""}</em></div>`;
+    return `<div class="acc">${m ? `<i class="${i.mark}" style="--sc:${m.color}">${m.glyph}</i>` : `<span aria-hidden="true"></span>`}<span>${esc(item(i.id).name)}</span><em>${m?.word ?? "(sin sello)"}${disc ? ` · ${disc}` : ""}</em></div>`;
   });
   for (const c of pu.constraints) lines.push(`<div class="acc"><i style="--sc:var(--green)">${icon("check", 15)}</i><span>${esc(constraint(c.id).description)}</span><em>liberada</em></div>`);
   for (const u of pu.unplanned) lines.push(`<div class="acc"><i style="--sc:var(--hazard)">★</i><span>Piso nuevo en el ${esc(front(u.front_id).name.replace("Hall", "hall"))}</span><em>fuera de programa</em></div>`);
