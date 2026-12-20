@@ -5,6 +5,123 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("an unreadable splat falls back to the walkthrough mesh", async () => {
+  const elements = new Map();
+  const requests = [];
+  const warnings = [];
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, requests,
+    console: { warn: (message) => warnings.push(message) },
+    document: {
+      querySelectorAll: () => [],
+      querySelector(selector) {
+        if (!elements.has(selector)) elements.set(selector, {});
+        return elements.get(selector);
+      },
+    },
+    fetch: (url) => url.endsWith("/modelos") ? Promise.resolve({
+      ok: true,
+      json: async () => ({ files: ["modelo.spz", "modelo.ply", "modelo.glb"] }),
+    }) : new Promise(() => {}),
+  });
+  runInContext(app, context);
+  await runInContext(`
+    S.run = { id: "r2" };
+    plan.view = "3d";
+    plan.scene = {
+      async loadSplat(url) { requests.push(url); throw new Error("Cannot read splat"); },
+      setModel(model, aligned) { if (model) requests.push({ model, aligned }); },
+    };
+    renderPlanNavigation = () => {};
+    loadPlanMesh = async (url) => url;
+    refreshPlanModel();
+  `, context);
+  assert.deepEqual(requests.slice(0, 2), [
+    "/api/recorridos/r2/modelos/modelo.spz",
+    "/api/recorridos/r2/modelos/modelo.ply",
+  ]);
+  assert.equal(requests[2].model, "/api/recorridos/r2/modelos/modelo.glb");
+  assert.equal(requests[2].aligned, false);
+  assert.equal(runInContext("plan.hasModel", context), true);
+  assert.match(elements.get("#plan-source").textContent, /^Reconstrucción parcial/);
+  assert.equal(warnings.length, 2);
+});
+
+test("changing the sector does not reload the mounted splat", async () => {
+  const updates = [];
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, updates,
+    document: { querySelectorAll: () => [], querySelector: () => ({}) },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  await runInContext(`
+    plan.view = "3d";
+    plan.scene = {
+      hasSplat: () => true,
+      setLevel: (floor) => updates.push(floor.name),
+    };
+    planoSvg = () => "";
+    closePlanMedia = renderPlanDetail = () => {};
+    refreshPlanModel = () => updates.push("reload");
+    showPlanLevel(2);
+  `, context);
+  assert.equal(runInContext("plan.level", context), 2);
+  assert.deepEqual(updates, [runInContext("FLOORS[2].name", context)]);
+});
+
+function planPlacement(canStandOnPlan = () => true) {
+  const listeners = new Map();
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, canStandOnPlan,
+    DOMPoint: class {
+      constructor(x, y) { Object.assign(this, { x, y }); }
+      matrixTransform() { return this; }
+    },
+    document: {
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        focus() {},
+        addEventListener: (type, listener) => listeners.set(`${selector} ${type}`, listener),
+        getScreenCTM: () => ({ inverse() {} }),
+      }),
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    setPlanMode = (mode) => { plan.nav = mode; };
+    setPlanPlacing = (placing) => { plan.placing = placing; };
+    showPlanLevel = () => {};
+    loadPlanScene = async () => ({ canStandOnPlan });
+    showPlanView = (view, point) => { plan.view = view; entry = [point.x, point.y]; };
+    selectPlanFront = (id) => { plan.selected = id; };
+    plan.placing = true;
+    let entry;
+    initPlan();
+  `, context);
+  return { listeners, read: (expression) => runInContext(expression, context) };
+}
+
+test("Ubicar accepts taps and drops in an unlabeled 2D room without changing the selected frente", async () => {
+  for (const action of [".plan-wrap click", "#plano-2d drop"]) {
+    const { listeners, read } = planPlacement();
+    listeners.get(action)({
+      target: { closest: (selector) => selector === "#plano-2d svg" },
+      dataTransfer: { getData: () => "recorrido" }, preventDefault() {},
+      clientX: 3.5, clientY: 3.25,
+    });
+    await Promise.resolve();
+    assert.equal(read('JSON.stringify([plan.view, plan.nav, plan.selected, entry])'), '["3d","walk","F01",[3.5,3.25]]');
+  }
+});
+
+test("Ubicar leaves the 2D plan and placement state unchanged if the point cannot be entered", async () => {
+  const { read } = planPlacement(() => false);
+  await read("placeFromPlan(null, { clientX: 13.9, clientY: 7 })");
+  assert.equal(read("JSON.stringify([plan.view, plan.nav, plan.placing, entry])"), '["2d","orbit",true,null]');
+});
+
 test("the plan keeps mixed readings and only links permitted walkthrough evidence", () => {
   const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
   const readings = JSON.parse(readFileSync(new URL("../data/lectura/front_states.r2.json", import.meta.url), "utf8"));

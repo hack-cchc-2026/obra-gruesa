@@ -16,12 +16,16 @@ const WEB = path.join(ROOT, "web");
 const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
 const FUENTES = path.join(DATA, "fixtures", "fuentes");
+const MODELS = path.resolve(process.env.RECONSTRUCTIONS_DIR || path.join(DATA, "modelos"));
+const SPARK = path.join(ROOT, "node_modules/@sparkjsdev/spark/dist/spark.module.js");
+const THREE_PASS = path.join(ROOT, "node_modules/three/examples/jsm/postprocessing/Pass.js");
+const MODEL_NAMES = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb", "modelo.spz", "modelo.ply", "paradas.json"];
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
 const COMMITTED = new Set(["r1", "r2"]);
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".glb": "model/gltf-binary" };
 
 const readJson = async (file) => JSON.parse(await fsp.readFile(file, "utf8"));
 const obra = await readJson(path.join(DATA, "obra.json"));
@@ -79,6 +83,18 @@ function framesDirFor(id) {
   return COMMITTED.has(id) ? path.join(DATA, "recorridos", id, "frames") : path.join(UPLOADS, id, "frames");
 }
 
+const unavailableFile = (error) => ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(error.code);
+
+async function modelExists(file) {
+  try {
+    await fsp.access(file, fs.constants.R_OK);
+    return (await fsp.stat(file)).isFile();
+  } catch (error) {
+    if (!unavailableFile(error)) throw error;
+    return false;
+  }
+}
+
 function send(res, status, body) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
@@ -90,12 +106,22 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
-function serveFile(res, file, cache = "no-cache") {
-  fs.stat(file, (err, st) => {
-    if (err || !st.isFile()) return send(res, 404, { mensaje: "No existe" });
+async function serveFile(res, file, cache = "no-cache") {
+  let handle;
+  try {
+    handle = await fsp.open(file);
+  } catch (error) {
+    if (!unavailableFile(error)) throw error;
+    return send(res, 404, { mensaje: "No existe" });
+  }
+  try {
+    const st = await handle.stat();
+    if (!st.isFile()) return send(res, 404, { mensaje: "No existe" });
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": st.size, "cache-control": cache });
-    fs.createReadStream(file).pipe(res);
-  });
+    await streamPipeline(handle.createReadStream({ autoClose: false }), res);
+  } finally {
+    await handle.close();
+  }
 }
 
 function stamp() {
@@ -106,6 +132,10 @@ function stamp() {
 
 const routes = [
   ["GET", /^\/vendor\/(three\.(?:module|core)\.js)$/, (req, res, url, [file]) =>
+    serveFile(res, path.join(THREE, file))],
+  ["GET", /^\/vendor\/spark\.module\.js$/, (req, res) => serveFile(res, SPARK)],
+  ["GET", /^\/vendor\/addons\/postprocessing\/Pass\.js$/, (req, res) => serveFile(res, THREE_PASS)],
+  ["GET", /^\/vendor\/(addons\/(?:loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils))\.js)$/, (req, res, url, [file]) =>
     serveFile(res, path.join(THREE, file))],
 
   ["GET", /^\/api\/estado$/, (req, res) =>
@@ -196,6 +226,14 @@ const routes = [
 
   ["GET", /^\/api\/fuentes\/media\/([a-z0-9-]+\.svg)$/, (req, res, url, [file]) => serveFile(res, path.join(FUENTES, "media", file))],
 
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos$/, async (req, res, url, [id]) => {
+    const files = await Promise.all(MODEL_NAMES.map(async (name) =>
+      await modelExists(path.join(MODELS, id, name)) ? name : null));
+    send(res, 200, { files: files.filter(Boolean) });
+  }],
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos\/([^/]+)$/, (req, res, url, [id, model]) =>
+    MODEL_NAMES.includes(model) ? serveFile(res, path.join(MODELS, id, model)) : send(res, 404, { mensaje: "No existe" })],
+
   ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
     if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });
     const aceptado = acceptedRecord({ state, body: await readBody(req) });
@@ -243,7 +281,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== "GET") return send(res, 405, { mensaje: "Método no permitido" });
     const file = path.join(WEB, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));
     if (!file.startsWith(WEB + path.sep)) return send(res, 403, { mensaje: "Fuera de web/" });
-    serveFile(res, file);
+    await serveFile(res, file);
   } catch (e) {
     console.error(`[server] ${req.method} ${url.pathname}:`, e);
     if (!res.headersSent) send(res, 500, { mensaje: e.message });

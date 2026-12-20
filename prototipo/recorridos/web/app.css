@@ -153,9 +153,14 @@ button { font: inherit; color: inherit; }
   color: #fff; border-color: var(--room-tone); background: rgba(20, 21, 24, 0.92); max-width: min(150px, 36%);
 }
 .plan-tag-short { display: none; }
-.plan-nav, .plan-move, .plan-hint { position: absolute; margin: 0; }
+.plan-nav, .plan-move, .plan-hint, .plan-source, .plan-route { position: absolute; margin: 0; }
 .plan-nav { top: 7px; left: 7px; }
-.plan-move { bottom: 30px; right: 7px; }
+.plan-source { top: 7px; right: 7px; }
+.plan-move { bottom: 30px; right: 7px; max-width: calc(100% - 14px); justify-content: flex-end; flex-wrap: wrap; }
+.plan-route { top: 55px; left: 7px; }
+[data-plan-pegman] svg { vertical-align: middle; color: var(--hazard); }
+[data-plan-pegman][aria-pressed="true"] svg { color: currentColor; }
+.plan-wrap.is-placing :is(.plano, #plan-scene canvas) { cursor: crosshair; }
 .plan-hint { bottom: 0; width: 100%; padding: 5px 8px; background: rgba(11, 12, 14, 0.9); color: var(--ink-2); font-size: 12px; pointer-events: none; }
 .plan-meta { font-size: 12px; color: var(--ink-3); }
 .plan-detail, .plan-media { padding: 10px 12px; border: 1px solid var(--line-2); background: var(--bg-2); border-radius: 10px; }
