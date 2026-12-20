@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Recorridos · Obra Clorinda</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -12,57 +13,63 @@
       <span class="logo" data-icon="tower" data-size="20"></span>
       <div><b>Del recorrido al programa</b><span id="obra-name">Obra Clorinda</span></div>
     </div>
-    <nav class="rail" id="rail" aria-label="Tiempos de la demo"></nav>
+    <nav class="tabbar" id="tabbar" role="tablist" aria-label="Vistas del día"></nav>
     <div class="labels">
       <span class="sim">Programa simulado para la demo</span>
       <span class="sim">Fechas de la demo · hoy <b id="today-label">lun 21 dic</b></span>
     </div>
   </header>
 
-  <main class="flow" id="flow">
-    <!-- 1 · Subir -->
-    <section class="beat" id="b1" data-beat="1">
-      <header class="beat-head">
-        <span class="beat-n">1</span>
-        <div><h1>Subir el recorrido de hoy</h1><p>Videos reales de la obra Clorinda · ffmpeg corta un cuadro cada 2 s</p></div>
-        <button class="next" data-goto="2">Leer <span data-icon="arrowDown"></span></button>
+  <main class="views">
+    <section class="view" id="v-programa" role="tabpanel" aria-labelledby="tabb-programa">
+      <header class="view-head">
+        <div><h1>Programa de la obra</h1><p>Lookahead del vie 18 al mié 30 · barra planificada y, encima, lo que vio el recorrido</p></div>
+        <span class="test-mode" id="mode-aplicar" hidden>Salida de prueba hecha a mano</span>
+        <div class="plan-status" id="plan-status" hidden></div>
       </header>
-      <div class="b1-grid">
+      <div class="kpis" id="kpis"></div>
+      <div class="prog-grid">
+        <div class="gantt-scroll"><div class="gantt" id="gantt"></div></div>
+        <aside class="side" id="side"></aside>
+      </div>
+      <div class="stamp-pop" id="stamp-pop" hidden></div>
+    </section>
+
+    <section class="view" id="v-fuentes" role="tabpanel" aria-labelledby="tabb-fuentes" hidden>
+      <section id="tab-fuentes" class="fuentes-root"></section>
+      <div class="fuentes-video" id="fuentes-video" hidden>
+        <header class="view-head"><div><h1>Fuentes de información</h1><p>Por ahora solo el video del recorrido de hoy</p></div></header>
         <div class="drop" id="drop">
-          <div class="drop-idle">
-            <span class="drop-ico" data-icon="video" data-size="40"></span>
-            <b>Arrastra aquí el video de hoy</b>
-            <span>MP4 del celular, tal como llega por WhatsApp</span>
-            <label class="btn primary">Elegir video<input type="file" id="file" accept="video/*" hidden></label>
-            <div class="or"><span>o, sin red</span></div>
-            <button class="btn ghost" id="ejemplo">Usar recorrido de ejemplo</button>
-          </div>
-          <div class="drop-busy">
-            <div class="preview"><img id="preview-img" alt=""><span class="preview-t" id="preview-t"></span><span class="scan"></span></div>
-            <div class="busy-file" id="busy-file"></div>
-            <div class="bar"><i id="busy-bar"></i></div>
-            <div class="busy-msg" id="busy-msg"></div>
-          </div>
-        </div>
-        <div class="strips">
-          <div class="strip-head"><b>Recorrido anterior</b><span id="prev-meta"></span></div>
-          <div class="film" id="film-prev"></div>
-          <div class="strip-head today"><b>Recorrido de hoy</b><span id="today-meta">esperando el video</span></div>
-          <div class="film" id="film-today"><div class="film-empty">Los cuadros caen aquí mientras ffmpeg los corta</div></div>
+          <span class="drop-ico" data-icon="video" data-size="40"></span>
+          <b>Arrastra aquí el video de hoy</b>
+          <span>MP4 del celular, tal como llega por WhatsApp</span>
+          <label class="btn primary">Elegir video<input type="file" id="file" accept="video/*" hidden></label>
+          <div class="or"><span>o, sin red</span></div>
+          <button class="btn ghost" id="ejemplo">Usar recorrido de ejemplo</button>
+          <small class="prev-meta" id="prev-meta"></small>
         </div>
       </div>
     </section>
 
-    <!-- 2 · Leer -->
-    <section class="beat" id="b2" data-beat="2">
-      <header class="beat-head">
-        <span class="beat-n">2</span>
-        <div><h1>Leer cada cuadro</h1><p>El modelo recibe lotes de 8 cuadros con los frentes, partidas y restricciones de la obra</p></div>
+    <section class="view" id="v-revisiones" role="tabpanel" aria-labelledby="tabb-revisiones" hidden>
+      <header class="view-head">
+        <div><h1>Revisiones pendientes</h1><p id="av-sub">Acepta, rechaza o deja por revisar lo que informan las fuentes de hoy</p></div>
         <span class="test-mode" id="mode-leer" hidden>Lectura de prueba: salida esperada hecha a mano</span>
         <span class="test-mode" id="mode-cache" hidden>lectura desde caché</span>
-        <button class="next" data-goto="3">Comparar <span data-icon="arrowDown"></span></button>
+        <span class="test-mode" id="mode-comparar" hidden>Salida de prueba hecha a mano</span>
+        <div class="pips" id="pips"></div>
       </header>
-      <div class="b2-grid">
+
+      <div class="av-empty" id="av-empty">
+        <div class="cta">
+          <span class="cta-ico" data-icon="doc" data-size="34"></span>
+          <h3>Todavía no hay fuentes de hoy</h3>
+          <p>Agrega el video del recorrido o los mensajes de la obra en Fuentes. Cada avance que informen aparece aquí para revisarlo.</p>
+          <button class="btn primary" data-tab="fuentes">Ir a Fuentes<span data-icon="arrowRight" data-size="20"></span></button>
+        </div>
+      </div>
+
+      <div class="av-reading" id="av-reading" hidden>
         <div class="scanner" id="scanner">
           <img id="scan-img" alt="">
           <div class="scan-marks" id="scan-marks"></div>
@@ -71,14 +78,51 @@
           <div class="scan-hud bottom"><span id="scan-t"></span><span id="scan-batch"></span></div>
         </div>
         <div class="read-mid">
+          <div class="load" id="load">
+            <div class="busy-file" id="busy-file"></div>
+            <div class="bar"><i id="busy-bar"></i></div>
+            <div class="busy-msg" id="busy-msg"></div>
+          </div>
           <div class="panel-h"><b>Cuadros de hoy</b><span id="read-count"></span></div>
           <div class="mosaic" id="mosaic"></div>
           <div class="panel-h"><b>Lo que el modelo vio</b><span id="obs-count"></span></div>
           <div class="feed" id="feed"></div>
         </div>
+      </div>
+
+      <div class="av-review" id="av-review" hidden>
+        <article class="rv-card" id="rv-card">
+          <div class="rv-shot">
+            <div class="wipe" id="wipe">
+              <div class="wipe-layer after" id="wipe-after"></div>
+              <div class="wipe-layer before" id="wipe-before"></div>
+              <div class="wipe-handle" id="wipe-handle"><span data-icon="arrows" data-size="22"></span></div>
+              <span class="wipe-tag l" id="wipe-tag-l">Antes</span>
+              <span class="wipe-tag r" id="wipe-tag-r">Hoy</span>
+            </div>
+          </div>
+          <div class="rv-head" id="rv-head"></div>
+          <div class="rv-body" id="rv-body"></div>
+          <div class="rv-actions">
+            <button class="rv-btn no" id="rv-no" data-decision="rechazado"><span data-icon="x" data-size="30"></span><span>Rechazar</span></button>
+            <button class="rv-btn rev" id="rv-rev" data-decision="por_revisar"><span data-icon="clock" data-size="30"></span><span>Por revisar</span></button>
+            <button class="rv-btn yes" id="rv-yes" data-decision="aceptado"><span data-icon="check" data-size="30"></span><span>Aceptar</span></button>
+          </div>
+        </article>
+        <div class="rv-hint">Teclado: → acepta · ← rechaza · ↓ por revisar · arrastra la cortina para ver antes y después</div>
+      </div>
+
+      <div class="av-done" id="av-done" hidden></div>
+    </section>
+
+    <section class="view" id="v-resumen" role="tabpanel" aria-labelledby="tabb-resumen" hidden>
+      <header class="view-head">
+        <div><h1>Resumen del día</h1><p>Cada frente pintado por su avance, con lo que aceptaste hoy. Toca un frente para ver sus cambios</p></div>
+      </header>
+      <div class="sum-grid">
         <section class="plan-wrap" aria-labelledby="plan-title">
           <div class="plan-top">
-            <div><span class="plan-kicker">Recorrido de hoy</span><h2 id="plan-title">Frentes de la obra</h2></div>
+            <div><span class="plan-kicker">Frentes de la obra</span><h2 id="plan-title">Plano del día</h2></div>
             <div class="plan-switch" role="group" aria-label="Vista del plano">
               <button type="button" data-plan-view="2d" aria-pressed="true">Plano 2D</button>
               <button type="button" data-plan-view="3d" aria-pressed="false">Vista 3D</button>
@@ -91,7 +135,7 @@
             <button type="button" data-plan-period="r2" aria-pressed="true">Después</button>
           </div>
           <div class="plan-view">
-            <div class="plano" id="plano-leer"></div>
+            <div class="plano" id="plano-2d"></div>
             <div id="plan-3d" hidden>
               <div id="plan-scene"></div>
               <div class="plan-switch plan-nav" role="group" aria-label="Navegación 3D">
@@ -114,87 +158,24 @@
               <p id="plan-hint" class="plan-hint">Arrastra para girar · Rueda para acercar</p>
             </div>
           </div>
+          <div class="plano-legend" id="sum-legend"></div>
           <div class="plan-meta"><span id="plan-source" role="status">Esquema no a escala</span><span id="plan-sum"></span></div>
           <div class="plan-detail" id="plan-detail"></div>
           <div class="plan-media" id="plan-media" hidden></div>
         </section>
-      </div>
-    </section>
-
-    <!-- 3 · Comparar -->
-    <section class="beat" id="b3" data-beat="3">
-      <header class="beat-head">
-        <span class="beat-n">3</span>
-        <div><h1>Comparar con el recorrido anterior</h1><p id="cmp-sub">Vie 18 contra hoy, frente por frente</p></div>
-        <span class="test-mode" id="mode-comparar" hidden>Salida de prueba hecha a mano</span>
-        <div class="tally" id="cmp-tally"></div>
-        <button class="next" data-goto="4">Programa <span data-icon="arrowDown"></span></button>
-      </header>
-      <div class="b3-grid">
-        <div class="wipe" id="wipe">
-          <div class="wipe-layer after" id="wipe-after"></div>
-          <div class="wipe-layer before" id="wipe-before"></div>
-          <div class="wipe-handle" id="wipe-handle"><span data-icon="arrows" data-size="22"></span></div>
-          <span class="wipe-tag l" id="wipe-tag-l">Vie 18</span>
-          <span class="wipe-tag r" id="wipe-tag-r">Hoy</span>
-        </div>
-        <div class="cmp-detail" id="cmp-detail"></div>
-        <div class="cmp-list" id="cmp-list"></div>
-      </div>
-    </section>
-
-    <!-- 4 · Programa -->
-    <section class="beat" id="b4" data-beat="4">
-      <header class="beat-head">
-        <span class="beat-n">4</span>
-        <div><h1>Lo visto, sobre el programa</h1><p>Lookahead del vie 18 al mié 30 · barra planificada y, encima, lo que se vio</p></div>
-        <span class="test-mode" id="mode-aplicar" hidden>Salida de prueba hecha a mano</span>
-        <div class="plan-status" id="plan-status"></div>
-        <button class="next" data-goto="5">Mañana <span data-icon="arrowDown"></span></button>
-      </header>
-      <div class="kpis" id="kpis"></div>
-      <div class="gantt" id="gantt"></div>
-      <div class="stamp-pop" id="stamp-pop" hidden></div>
-    </section>
-
-    <!-- 5 · Mañana -->
-    <section class="beat" id="b5" data-beat="5">
-      <header class="beat-head">
-        <span class="beat-n">5</span>
-        <div><h1>Mañana, <span id="tomorrow-label">mar 22</span></h1><p>Compromisos de mañana, uno por uno, con sus razones y la evidencia del recorrido</p></div>
-        <span class="test-mode" id="mode-manana" hidden>Salida de prueba hecha a mano</span>
-        <div class="counters" id="counters"></div>
-        <button class="next" data-goto="6">Seguir <span data-icon="arrowDown"></span></button>
-      </header>
-      <div class="tabs" id="tabs"></div>
-      <div class="deck-wrap">
-        <button class="arrow" id="deck-prev" aria-label="Anterior"><span data-icon="back" data-size="26"></span></button>
-        <div class="deck" id="deck"></div>
-        <button class="arrow" id="deck-next" aria-label="Siguiente"><span data-icon="arrowRight" data-size="26"></span></button>
-      </div>
-      <div class="deck-hint">Flechas del teclado para pasar de una a otra · nada se envía sin tu toque</div>
-    </section>
-
-    <!-- 6 · Seguir -->
-    <section class="beat" id="b6" data-beat="6">
-      <header class="beat-head">
-        <span class="beat-n">6</span>
-        <div><h1>Seguir y aceptar</h1><p>El agente escribe, la OT envía. Nada se guarda en el programa antes de que la OT acepte</p></div>
-      </header>
-      <div class="b6-grid">
-        <div class="track">
-          <div class="panel-h"><b>Seguimiento de mañana</b><span id="track-count"></span></div>
-          <div class="track-list" id="track-list"></div>
-        </div>
-        <div class="accept" id="accept"></div>
-        <div class="phone-zone">
-          <div class="phone" id="phone"></div>
-          <div class="phone-side" id="phone-side"></div>
-        </div>
+        <div class="sum-side" id="sum-side"></div>
       </div>
     </section>
   </main>
 
+  <div class="sheet" id="sheet" hidden>
+    <div class="sheet-back" data-close></div>
+    <div class="sheet-body">
+      <button class="sheet-close" data-close aria-label="Cerrar WhatsApp"><span data-icon="x" data-size="22"></span></button>
+      <div class="phone" id="phone"></div>
+      <div class="phone-side" id="phone-side"></div>
+    </div>
+  </div>
   <div class="toast" id="toast" hidden></div>
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}</script>
   <script src="app.js" type="module"></script>

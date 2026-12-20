@@ -192,7 +192,7 @@ quien grabó, y así se reporta.
 
 ## API y eventos
 
-- `GET /api/estado`: `{ obra, recorridos: [meta], plan_update?, manana?, seguimiento }`.
+- `GET /api/estado`: `{ obra, recorridos: [meta], plan_update?, manana?, seguimiento, aceptado, decisiones? }`.
 - `POST /api/recorridos?nombre=<archivo>`: el cuerpo es el video crudo. Devuelve `{ id }` y lanza el
   pipeline.
 - `POST /api/recorridos/ejemplo`: corre el pipeline sobre r2, desde los cuadros ya extraídos.
@@ -206,7 +206,10 @@ quien grabó, y así se reporta.
   - `plan.propuesto {plan_update}`;
   - `manana.listo {manana}`;
   - `error {mensaje}`.
-- `POST /api/plan/aceptar`: guarda en `data/estado.json`, que está en `.gitignore`.
+- `POST /api/plan/aceptar {decisiones, plan_aceptado}`: guarda en `data/estado.json`, que está en
+  `.gitignore`, el plan del agente, las decisiones de la OT por carta y el plan con esas decisiones
+  aplicadas (`lib/aceptar.mjs`). Desde ahí `/api/estado` devuelve `decisiones`, y al recargar la
+  página la Gantt queda como la aceptó la OT.
 - `POST /api/seguir {manana_id, to_id}` → `{ mensaje }`; `POST /api/seguir/:id/respuesta` simula
   la respuesta en la demo.
 - `DEMO_PACE_MS` (por defecto 350): el ritmo de los eventos cuando todo sale de la caché, para que
