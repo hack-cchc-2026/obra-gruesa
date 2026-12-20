@@ -29,9 +29,14 @@ test("splat frame extraction rejects soft and unapproved video intervals", (t) =
   assert.ok(frames.every((stamp) => stamp < 800));
 
   const rotated = path.join(work, "rotated.mp4"), upright = path.join(work, "upright");
-  const rotate = spawnSync("ffmpeg", [
-    "-v", "error", "-i", video, "-c", "copy", "-metadata:s:v:0", "rotate=90", rotated,
+  let rotate = spawnSync("ffmpeg", [
+    "-v", "error", "-display_rotation:v:0", "90", "-i", video, "-c", "copy", rotated,
   ], { encoding: "utf8" });
+  if (rotate.stderr?.includes("Unrecognized option 'display_rotation")) {
+    rotate = spawnSync("ffmpeg", [
+      "-v", "error", "-i", video, "-c", "copy", "-metadata:s:v:0", "rotate=90", rotated,
+    ], { encoding: "utf8" });
+  }
   assert.equal(rotate.status, 0, rotate.stderr);
   const extractRotated = spawnSync(python, [
     "-B", fileURLToPath(new URL("./extraer-splats.py", import.meta.url)),
