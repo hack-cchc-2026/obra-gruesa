@@ -45,9 +45,13 @@ export async function runAudit(store) {
   const input = auditInput(state);
   const { cards, simulado } = await reviewTomorrow(input);
   const tomorrow = input.tomorrow;
-  const fresh = cards.map((c) => ({
-    ...c, date: tomorrow, simulado, state: c.state || "pendiente", history: c.history || [],
-  }));
+  // A card the oficina técnica already handled keeps its state and history when the audit runs again.
+  const handled = new Map(state.findings.filter((f) => f.date === tomorrow && f.state !== "pendiente").map((f) => [f.id, f]));
+  const fresh = cards.map((c) => {
+    const old = handled.get(c.id);
+    return { ...c, date: tomorrow, simulado, state: old?.state || c.state || "pendiente", history: old?.history || c.history || [],
+      ...(old?.decision ? { decision: old.decision } : {}) };
+  });
   const ids = new Set(fresh.map((c) => c.id));
   const kept = state.findings.filter((f) => f.date !== tomorrow && !ids.has(f.id));
   store.replace({

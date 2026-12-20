@@ -116,3 +116,15 @@ test("GET /api/findings returns the same cards the audit stored", async () => {
   assert.deepEqual(findings.map((f) => f.id).sort(), (await state()).findings.map((f) => f.id).sort());
   assert.ok(findings.length > 0);
 });
+
+test("running the audit again keeps a sent WhatsApp as sent", async () => {
+  await reset();
+  await post("/api/audit");
+  const card = (await state()).findings.find((c) => c.item_id === "P07");
+  await post(`/api/findings/${card.id}/action`);
+  await post("/api/audit");
+  const again = (await state()).findings.find((c) => c.id === card.id);
+  assert.equal(again.state, "whatsapp_enviado");
+  assert.equal(again.history.length, 1);
+  assert.equal((await post(`/api/findings/${card.id}/action`)).status, 409);
+});
