@@ -8,7 +8,7 @@
 // It fetches origin/main with a short timeout; offline or slow, it compares with the origin/main the
 // repo already has. It prints nothing when the checkout already has every rule change of origin/main,
 // and it always exits 0: a hook must never stop a session from starting.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -40,19 +40,36 @@ function configuredSsh(cwd) {
 
 // Offline, a slow network, a missing origin or a refused credential make the fetch fail; that is
 // expected. The refspec names origin/main so that a single-branch clone gets it too. Detached, the
-// fetch has no terminal to prompt on.
+// fetch has no terminal to prompt on and leads its own process group, so the timeout kills its ssh
+// too. A shallow clone with no origin/main is not fetched: a shallow fetch would cut its history.
 function fetchMain(cwd, timeout) {
+  let env;
   try {
-    const env = fetchEnv(process.env, configuredSsh(cwd));
-    // A shallow clone with no origin/main yet fetches only main's tip: its whole history would not
-    // fit the timeout. With origin/main already there, a plain fetch keeps the history it has.
-    const shallow = git(cwd, ["rev-parse", "--is-shallow-repository"]) === "true";
-    const depth = shallow && !hasOriginMain(cwd) ? ["--depth=1"] : [];
-    git(cwd, ["fetch", "--quiet", "--no-tags", ...depth, "origin", "+refs/heads/main:refs/remotes/origin/main"], { timeout, env, detached: true });
-    return true;
+    if (git(cwd, ["rev-parse", "--is-shallow-repository"]) === "true" && !hasOriginMain(cwd)) return Promise.resolve(false);
+    env = fetchEnv(process.env, configuredSsh(cwd));
   } catch {
-    return false;
+    return Promise.resolve(false);
   }
+  return new Promise((resolve) => {
+    const args = ["fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"];
+    const child = spawn("git", args, { cwd, env, detached: true, stdio: "ignore" });
+    const timer = setTimeout(() => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        // The group already exited.
+      }
+      resolve(false);
+    }, timeout);
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve(false);
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code === 0);
+    });
+  });
 }
 
 function hasMergeBase(cwd) {
@@ -85,11 +102,11 @@ function hasOriginMain(cwd) {
 // working tree, or null when there are none. A branch that edits a rule file itself is ahead, not stale.
 // Without a merge base (a shallow clone) the checkout cannot show it has main's rules, so every rule
 // file that differs from origin/main counts.
-export function staleRules(start, { fetchTimeout = FETCH_TIMEOUT_MS } = {}) {
+export async function staleRules(start, { fetchTimeout = FETCH_TIMEOUT_MS } = {}) {
   // Pathspecs are relative to the directory git runs in, and a session may start in a subdirectory.
   const cwd = topLevel(start);
   if (!cwd) return null;
-  const fetched = fetchMain(cwd, fetchTimeout);
+  const fetched = await fetchMain(cwd, fetchTimeout);
   if (!hasOriginMain(cwd)) return null;
   const changed = (range) => lines(git(cwd, ["diff", "--no-renames", "--name-only", ...range, "--", ...RULE_PATHS]));
   const differ = changed(["origin/main"]);
@@ -128,7 +145,7 @@ function isEntryPoint() {
 
 if (isEntryPoint()) {
   try {
-    const stale = staleRules(process.env.CLAUDE_PROJECT_DIR || process.cwd());
+    const stale = await staleRules(process.env.CLAUDE_PROJECT_DIR || process.cwd());
     if (stale) {
       process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: warning(stale) } }));
     }
