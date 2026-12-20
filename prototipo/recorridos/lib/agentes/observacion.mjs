@@ -4,15 +4,17 @@ export const DICE = ["avance", "terminado", "sin_cambio", "retroceso", "no_inici
 export const EVIDENCIA = ["cuadro", "foto", "audio", "texto", "documento", "fila"];
 
 const ID_FIELDS = ["item_id", "front_id", "constraint_id"];
-const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?(?:Z|[+-](\d{2}):(\d{2}))$/;
 
-// A real calendar date and time with its zone: Date.parse alone accepts 30 February.
+// A real calendar date and time with a real zone: Date.parse alone accepts 30 February and +99:99.
 function isIsoInstant(s) {
   const m = typeof s === "string" && ISO.exec(s);
   if (!m) return false;
-  const [, y, mo, d, h, mi, se] = m.map(Number);
+  const [, y, mo, d, h, mi, se, , oh = 0, om = 0] = m.map((v) => (v === undefined ? undefined : Number(v)));
   const day = new Date(Date.UTC(y, mo - 1, d));
-  return day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d && h < 24 && mi < 60 && se < 60;
+  const realDay = day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d;
+  // Real offsets run from -12:00 to +14:00; 23:59 is the ISO ceiling, so cap at 14 hours.
+  return realDay && h < 24 && mi < 60 && se < 60 && oh <= 14 && om < 60 && !(oh === 14 && om > 0);
 }
 
 /** validarObservacion(o) → list of problems in Spanish; empty when the observation is valid. */

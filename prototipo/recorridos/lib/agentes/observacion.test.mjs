@@ -40,10 +40,10 @@ test("item_id, front_id and constraint_id must be non-empty strings or null", ()
 });
 
 test("recibido_at must be a real ISO date with its zone", () => {
-  for (const mala of ["2026-02-30T10:00:00Z", "2026-12-21T25:00:00Z", "2026-12-21T10:00:00", "2026-12-21", "21/12/2026 10:00", "2026-13-01T10:00:00Z"]) {
+  for (const mala of ["2026-02-30T10:00:00Z", "2026-12-21T25:00:00Z", "2026-12-21T10:00:00", "2026-12-21", "21/12/2026 10:00", "2026-13-01T10:00:00Z", "2026-12-20T12:00:00+99:99", "2026-12-20T12:00:00-03:60", "2026-12-20T12:00:00+24:00"]) {
     assert.ok(validarObservacion({ ...valida(), recibido_at: mala }).some((p) => p.includes("recibido_at")), `${mala} pasó`);
   }
-  for (const buena of ["2026-12-21T10:00:00Z", "2026-12-21T10:00:00.250Z", "2026-12-21T07:00:00-03:00"]) {
+  for (const buena of ["2026-12-21T10:00:00Z", "2026-12-21T10:00:00.250Z", "2026-12-21T07:00:00-03:00", "2026-12-21T23:30:00+14:00", "2026-12-21T05:30:00+05:30"]) {
     assert.deepEqual(validarObservacion({ ...valida(), recibido_at: buena }), [], buena);
   }
 });
