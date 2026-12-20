@@ -13,6 +13,7 @@ on:
 
 permissions:
   actions: read
+  contents: read
   pull-requests: read
 
 jobs:
@@ -23,6 +24,10 @@ jobs:
       && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/discord-mcp
       - name: Post to Discord
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,6 +37,7 @@ jobs:
           RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           RUN_CREATED: ${{ github.event.workflow_run.created_at }}
           WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -40,11 +46,13 @@ jobs:
             echo "::notice::DISCORD_CI_WEBHOOK is not set; skipping."
             exit 0
           fi
-          # A body edit or a re-run on the same commit that repeats the earlier result was already reported.
-          PREV=$( { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?head_sha=$HEAD_SHA&status=completed&per_page=50" \
-            --jq "[.workflow_runs[] | select(.id != $RUN_ID and .created_at < \"$RUN_CREATED\" and (.conclusion == \"cancelled\" or .conclusion == \"skipped\" | not))] | sort_by(.created_at) | last | .conclusion // empty" || true; } )
-          if [ "$PREV" = "$CONCLUSION" ]; then
-            echo "::notice::The previous CI run on this commit had the same result ($CONCLUSION); skipping."
+          # A re-run or a body edit that repeats a failure already reported on this commit stays quiet.
+          if ! SKIP=$(node tools/discord-mcp/ci-notify.mjs); then
+            echo "::warning::Could not read the CI run history; posting without the duplicate check."
+            SKIP=
+          fi
+          if [ -n "$SKIP" ]; then
+            echo "::notice::$SKIP Skipping."
             exit 0
           fi
           BRANCH=$(printf '%s' "$RUN_BRANCH" | tr -d '`')
