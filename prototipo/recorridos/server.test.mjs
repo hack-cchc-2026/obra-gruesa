@@ -156,8 +156,8 @@ test("reviews and Mañana actions survive a server restart and reset clears both
   assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
   let reviews;
   for (let attempt = 0; attempt < 50; attempt++) {
-    reviews = await get("/api/revisiones");
     const current = await get("/api/estado");
+    reviews = await get("/api/revisiones");
     if (!current.en_proceso && reviews.revisiones.length && !reviews.pendientes) break;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
@@ -248,6 +248,20 @@ test("restarting after a partial reading starts without an incomplete recorrido"
   assert.deepEqual(day.recorridos.map((r) => r.id), ["r1"]);
   assert.equal(day.plan_update, undefined);
   assert.equal(day.manana, undefined);
+});
+
+test("a failed background save leaves the server available", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  const base = await startServer(t, { stateFile, pace: "200" });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  t.after(() => events.close());
+  assert.equal((await fetch(base + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  await events.next("lectura.listo");
+  await mkdir(`${stateFile}.tmp`);
+  await events.next("manana.listo");
+  const day = await fetch(base + "/api/estado").then((res) => res.json());
+  assert.equal(day.en_proceso, false);
+  assert.ok(day.plan_update && day.manana.length);
 });
 
 test("reconstructions are optional and belong to one walkthrough", { timeout: 5000 }, async (t) => {

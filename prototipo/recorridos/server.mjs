@@ -122,11 +122,11 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
     videoAgent(event, data, walkthrough, fuente);
   };
   runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit: pipelineEmit, paceMs: PACE_MS, modules, sources })
-    .catch((e) => console.error("[pipeline]", e))
     .finally(() => {
       state.running = false;
       saveDay();
-    });
+    })
+    .catch((e) => console.error("[pipeline]", e));
 }
 
 // The walkthrough pipeline is the video agent: its steps go to the agents' log, and the changes it
@@ -264,7 +264,7 @@ const routes = [
   ["POST", /^\/api\/recorridos\/ejemplo$/, async (req, res) => {
     if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
     const walkthrough = { ...r2 };
-    startRun({ walkthrough, framesDir: framesDirFor("r2") });
+    await startRun({ walkthrough, framesDir: framesDirFor("r2") });
     send(res, 202, { id: walkthrough.id });
   }],
 
@@ -281,7 +281,7 @@ const routes = [
     const cachedWalkthrough = await findCachedWalkthrough(video, [r1, r2]);
     const framesDir = cachedWalkthrough && framesDirFor(cachedWalkthrough.id);
     const walkthrough = { id, label: "Recorrido de hoy", date: obra.today, date_label: "Fecha de la demo: el video no trae fecha de grabación", source: "video", file: nombre, author_id: "A02", frames: [] };
-    startRun({ walkthrough, video, framesDir, outDir: path.join(dir, "frames"), cachedWalkthrough });
+    await startRun({ walkthrough, video, framesDir, outDir: path.join(dir, "frames"), cachedWalkthrough });
     send(res, 202, { id });
   }],
 
