@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check a change by running the torre de control (and the recorridos prototype when the branch has it) the way a person uses it, from a fresh clone, with no screen and only demo data. Use before you post a head SHA for review, after any change under src/ or prototipo/recorridos/, and whenever someone asks to verify, run or try the app.
+description: Check a change by running the torre de control (and the recorridos prototype when the branch has it) the way a person uses it, from a clean snapshot of HEAD, with no screen and only demo data. Use before you post a head SHA for review, after any change under src/ or prototipo/recorridos/, and whenever someone asks to verify, run or try the app.
 ---
 
 # Verify
@@ -8,28 +8,56 @@ description: Check a change by running the torre de control (and the recorridos 
 Tests say the code does what the tests ask. This skill checks that the app does what a person
 needs. Run `bash scripts/check.sh` first; it must pass.
 
-Everything here runs from a fresh clone with Node 22+, without `src/.env`: the server uses the
+Everything here runs from a clean snapshot of HEAD with Node 22+, without `src/.env`: the server uses the
 seeded demo scene and reads model answers from the cache. Never put a real key in the commands or
 the output.
 
-## 1. Start the torre de control
+## 1. Start the demo in isolation
+
+Run the blocks in one dedicated Bash shell from the repository root. Commit the change you
+want to test first. The snapshot excludes local state and untracked files. Each server picks
+a free port. Exiting this shell stops its own jobs, including on a failed check.
 
 ```bash
-cd src
-PORT=4199 node server/main.mjs --reset > /tmp/torre.log 2>&1 &
-echo $! > /tmp/torre.pid
-for i in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:4199/manana && break; sleep 0.5; done
+set -eo pipefail
+mkdir -p .context/tmp
+run_dir=$(mktemp -d "$PWD/.context/tmp/verify.XXXXXXXX")
+git archive HEAD | tar -x -C "$run_dir"
+stop_demo() {
+  local pid
+  for pid in $(jobs -pr); do kill "$pid" 2>/dev/null || true; done
+  wait || true
+}
+trap stop_demo EXIT
+demo_url() {
+  local url i
+  for i in {1..100}; do
+    url=$(grep -Eo 'http://127[.]0[.]0[.]1:[0-9]+' "$1" | head -1 || true)
+    if [ -n "$url" ]; then echo "$url"; return; fi
+    sleep 0.1
+  done
+  echo "Startup failed. Check $1" >&2
+  return 1
+}
+export HOST=127.0.0.1 PORT=0 LLM_MODE=cache
+export RECORRIDO_URL=http://127.0.0.1:1
+if [ -f "$run_dir/prototipo/recorridos/server.mjs" ]; then
+  (cd "$run_dir/prototipo/recorridos" && npm ci --omit=dev)
+  (cd "$run_dir/prototipo/recorridos" && exec node server.mjs) > "$run_dir/recorridos.log" 2>&1 &
+  RECORRIDO_URL=$(demo_url "$run_dir/recorridos.log")
+  curl -fsS -o /dev/null "$RECORRIDO_URL/api/estado"
+fi
+(cd "$run_dir/src" && exec node server/main.mjs --reset) > "$run_dir/torre.log" 2>&1 &
+B=$(demo_url "$run_dir/torre.log")
+curl -fsS -o /dev/null "$B/manana"
+echo "$B"
 ```
-
-`--reset` loads the demo scene, forces `LLM_MODE=cache` and listens only on `127.0.0.1`. Use a
-port other than 4100: another workspace may be using it.
 
 ## 2. Go through the part that changed
 
 Hit each page and API route your change touches, and show the status and the relevant output:
 
 ```bash
-B=http://127.0.0.1:4199
 for p in /manana /avisos /wsp /llamada /llamada/qr; do echo "$p $(curl -s -o /dev/null -w '%{http_code}' $B$p)"; done
 curl -s $B/api/llamadas/estado
 ```
@@ -57,7 +85,7 @@ oficina técnica. With Chrome or Chromium installed:
 
 ```bash
 chrome --headless=new --hide-scrollbars --window-size=390,844 \
-  --screenshot=/tmp/manana-390.png http://127.0.0.1:4199/manana
+  --screenshot="$run_dir/manana-390.png" "$B/manana"
 ```
 
 The binary is `google-chrome` or `chromium` on Linux and
@@ -67,26 +95,16 @@ it before you attach it.
 ## 5. The recorridos prototype, when the branch has it
 
 ```bash
-cd prototipo/recorridos && npm ci --omit=dev
-PORT=4320 node server.mjs > /tmp/recorridos.log 2>&1 &
-echo $! > /tmp/recorridos.pid
-for i in $(seq 1 20); do curl -sf -o /dev/null http://127.0.0.1:4320/api/estado && break; sleep 0.5; done
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4320/
+if [ -f "$run_dir/prototipo/recorridos/server.mjs" ]; then
+  curl -fsS -o /dev/null -w '%{http_code}\n' "$RECORRIDO_URL/"
+  curl -fsS "$B/api/recorrido/manana"
+fi
 ```
-
-With both servers up, `curl -s http://127.0.0.1:4199/api/recorrido/manana` shows the findings the
-torre takes from the recorrido (`RECORRIDO_URL` defaults to port 4320).
 
 ## 6. Stop and report
 
-Stop only the servers you started, by their PID:
-
-```bash
-kill "$(cat /tmp/torre.pid)" "$(cat /tmp/recorridos.pid 2>/dev/null)" 2>/dev/null
-```
-
-Never use `pkill -f` or `killall` with the server command: other worktrees on the same machine run
-the same command for their demo and would stop too.
+Exit the dedicated Bash shell to run the cleanup trap. Keep the logs and screenshots under
+`$run_dir` for review.
 
 Report what you ran, the status codes and outputs, and the screenshots, in the PR and the thread.
 Say "no verificado" for anything you could not run, and why. If a step here no longer works, fix
