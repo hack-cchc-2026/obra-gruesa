@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 const TEMPLATE_PLACEHOLDER = 'RUTAS-QUE-VAS-A-EDITAR';
 const PATH_TOKEN = /^[A-Za-z0-9._/@+-]+$/;
 // The patterns follow .github/pull_request_template.md; `Hilo:` is the HILO pattern of
-// tools/discord-mcp/agent-inbox.mjs (a thread link, not a message link).
+// tools/discord-mcp/agent-inbox.mjs (a thread link, not a message link). Each line starts at column 0
+// with no bold or list marker, because the inbox and the CI notifier read it only in that form.
 const TEMPLATE_LINES = [
   ['Responsable:', /^(?:Responsable|Dueño):[ \t]*(?!.*NOMBRE-DEL-AGENTE)\S/im],
   ['Hilo:', /^Hilo:.*?https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/\d+\/\d+(?![\/\d])/im],
@@ -127,7 +128,7 @@ function main([selfFile, openFile, mergedFile]) {
   console.log(`Archivos de este PR: ${pathsOf(self).join(', ') || '(ninguno)'}`);
   const missing = templateErrors(self.body);
   for (const line of missing) {
-    console.log(`::error title=Plantilla del PR::Falta la línea ${line} en el cuerpo del PR #${self.number}, o tiene el texto de ejemplo de .github/pull_request_template.md.${line === 'Hilo:' ? ' Pon el link al hilo (https://discord.com/channels/<servidor>/<hilo>), no el de un mensaje; "sin hilo" no sirve.' : ''}`);
+    console.log(`::error title=Plantilla del PR::Falta la línea ${line} en el cuerpo del PR #${self.number}, o tiene el texto de ejemplo de .github/pull_request_template.md. Escríbela al inicio de la línea, sin negrita ni viñeta: así la leen el inbox y el aviso de CI.${line === 'Hilo:' ? ' Pon el link al hilo (https://discord.com/channels/<servidor>/<hilo>), no el de un mensaje; "sin hilo" no sirve.' : ''}`);
   }
   const bottom = stackBottom(self, byHead);
   const where = bottom === self ? `La base ${bottom.baseRefName}` : `La pila de este PR termina en ${bottom.baseRefName} (PR #${bottom.number}), que`;

@@ -90,6 +90,10 @@ test('Hilo: takes a thread link from the ptb, canary and discordapp hosts', () =
   assert.deepEqual(withHilo('<https://discordapp.com/channels/1/2>'), []);
 });
 
+test('template lines in bold or as list items are missing: the inbox and the CI notifier would not read them', () => {
+  assert.deepEqual(templateErrors('**Responsable:** Claude\n- Hilo: https://discord.com/channels/1/2\n**Done when:** CI verde'), ['Responsable:', 'Hilo:', 'Done when:']);
+});
+
 test('Hilo: rejects a message link', () => {
   assert.deepEqual(withHilo('https://discord.com/channels/1/2/3'), ['Hilo:']);
 });
