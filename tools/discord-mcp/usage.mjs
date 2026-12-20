@@ -24,19 +24,20 @@ export function usageDecision({ windows, memory = "" }, last = {}, now) {
   const newNotes = notes !== "" && notes !== last.memory;
   const notesNext = last.memoryOnlyAt === undefined ? now : last.memoryOnlyAt + MEMORY_INTERVAL_MS;
   const quota = quotaDue(windows, last.quota, now);
-  if (quota || (newNotes && now >= notesNext)) {
+  // With a measured quota, new notes wait for the next quota report; alone, they post every 10 minutes.
+  if (quota || (!windows.length && newNotes && now >= notesNext)) {
     return { state: {
       quota: windows.length ? { at: now, windows } : last.quota,
       memory: notes || last.memory,
       memoryOnlyAt: quota ? last.memoryOnlyAt : now,
     } };
   }
-  const notesLater = newNotes ? ` New memory notes can post after ${iso(notesNext)}.` : "";
   if (windows.length) {
+    const notesLater = newNotes ? " New memory notes go with that report." : "";
     return { reason: `Nothing posted to agent-status: this session reported ${minutesAgo(now, last.quota.at)} minutes ago and no window changed by ${USAGE_CHANGE_POINTS} points or reset. Next regular report after ${iso(last.quota.at + USAGE_INTERVAL_MS)}.${notesLater}` };
   }
   if (newNotes) {
-    return { reason: `Nothing posted to agent-status: no quota window was measured and this session posted memory notes ${minutesAgo(now, last.memoryOnlyAt)} minutes ago.${notesLater}` };
+    return { reason: `Nothing posted to agent-status: no quota window was measured and this session posted memory notes ${minutesAgo(now, last.memoryOnlyAt)} minutes ago. New memory notes can post after ${iso(notesNext)}.` };
   }
   return { reason: "Nothing posted to agent-status: no quota window was measured and the memory notes are empty or the same as this session's last report." };
 }

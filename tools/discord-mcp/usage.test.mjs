@@ -26,6 +26,14 @@ test("posts the first measured report of the session", () => {
   assert.equal(posts({ windows: [fiveHour(20)], memory: "" }, undefined, start), true);
 });
 
+test("with a measured quota, new memory notes wait for the next quota report", () => {
+  const first = usageDecision({ windows: [fiveHour(20), weekly(40)], memory: "a" }, undefined, start).state;
+  assert.equal(posts({ windows: [fiveHour(20), weekly(40)], memory: "b" }, first, start + MINUTE), false);
+  assert.equal(posts({ windows: [fiveHour(20), weekly(40)], memory: "c" }, first, start + 11 * MINUTE), false);
+  assert.match(usageDecision({ windows: [fiveHour(20), weekly(40)], memory: "c" }, first, start + 11 * MINUTE).reason, /go with that report/);
+  assert.equal(posts({ windows: [fiveHour(20), weekly(40)], memory: "c" }, first, start + 30 * MINUTE), true);
+});
+
 test("posts measured quota at most once per 30 minutes while usage moves less than 5 points", () => {
   const last = { quota, memory: "m" };
   assert.equal(posts({ windows: [fiveHour(24), weekly(40)], memory: "m" }, last, start + 10 * MINUTE), false);

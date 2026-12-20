@@ -13,6 +13,7 @@ on:
 
 permissions:
   actions: read
+  checks: read
   contents: read
   pull-requests: read
 
@@ -38,7 +39,6 @@ jobs:
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          RUN_CREATED: ${{ github.event.workflow_run.created_at }}
           WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -46,7 +46,7 @@ jobs:
             echo "::notice::DISCORD_CI_WEBHOOK is not set; skipping."
             exit 0
           fi
-          # A re-run or a body edit that repeats a failure already reported on this commit stays quiet.
+          # A re-run or a body edit that fails exactly like the result before it on this commit stays quiet.
           if ! SKIP=$(node tools/discord-mcp/ci-notify.mjs); then
             echo "::warning::Could not read the CI run history; posting without the duplicate check."
             SKIP=
