@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="manana.css">
+  <link rel="stylesheet" href="agentes.css">
 </head>
 <body>
   <header class="topbar">
@@ -52,6 +53,24 @@
           <button class="btn ghost" id="ejemplo">Usar recorrido de ejemplo</button>
           <small class="prev-meta" id="prev-meta"></small>
         </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-agentes" role="tabpanel" aria-labelledby="tabb-agentes" hidden>
+      <header class="view-head">
+        <div><h1>Agentes</h1><p>Cada agente lee sus fuentes y el orquestador cruza lo que entregan</p></div>
+        <span class="ag-live" id="ag-live" hidden><i></i>En vivo</span>
+      </header>
+      <section class="ag-grid" id="ag-grid" aria-label="Agentes y su estado"></section>
+      <div class="ag-cols">
+        <section class="ag-panel" aria-labelledby="ag-log-title">
+          <div class="panel-h"><b id="ag-log-title">Registro en vivo</b><span id="ag-log-count"></span></div>
+          <ol class="ag-log" id="ag-log" role="log"></ol>
+        </section>
+        <section class="ag-panel" aria-labelledby="ag-orq-title">
+          <div class="panel-h"><b id="ag-orq-title">Lo que razona el orquestador</b><span id="ag-orq-src"></span></div>
+          <div class="ag-orq" id="ag-orq"></div>
+        </section>
       </div>
     </section>
 

@@ -126,7 +126,8 @@ Los eventos que ya existen siguen igual. Se suman estos:
 
 Las rutas nuevas van en módulos `prototipo/recorridos/routes/*.mjs`. Cada módulo exporta
 `routes = [[metodo, regex, handler(req, res, url, params, ctx)]]`. `server.mjs` los carga solos al
-arrancar (encargo 1), y `ctx` trae `{ send, emit, estado, registro, orquestador }`.
+arrancar (encargo 1), y `ctx` trae `{ send, emit, estado, registro, orquestador, obra, dia }`. `dia()`
+devuelve `{ state, fuentes }`: el estado del día del servidor y las fuentes de hoy.
 
 | Ruta | Encargo | Qué hace |
 |---|---|---|

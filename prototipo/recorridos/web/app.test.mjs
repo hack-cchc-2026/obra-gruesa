@@ -5,6 +5,7 @@ import { createContext, runInContext } from "node:vm";
 
 import * as scheduleModule from "./holguras.js";
 import * as panelModule from "./fuentes-panel.js";
+import * as planDiaModule from "./plan-dia.js";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
@@ -204,8 +205,9 @@ function pageContext(extra = {}) {
   });
   context.scheduleModule = scheduleModule;
   context.panelModule = panelModule;
+  context.planDiaModule = planDiaModule;
   runInContext(app, context);
-  runInContext("schedule = scheduleModule; panel = panelModule", context);
+  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule", context);
   return { context, elements, run: (code) => JSON.parse(runInContext(`JSON.stringify(${code})`, context)) };
 }
 
@@ -670,4 +672,43 @@ test("Programa counts only unmet work as late and leaves missing evidence for re
   assert.match(elements.get("#kpis").innerHTML, /no_cumplido"><b>1<\/b>No cumplido/);
   assert.equal(elements.get("#side").hidden, true);
   assert.equal(elements.get("#side").innerHTML, "");
+});
+
+test("with the orchestrator's revisiones the deck follows its order and its recommendation says where the reasoning came from", async () => {
+  const { context, run } = pageContext({ LIB: await import("../lib/recomendar.mjs") });
+  runInContext(`
+    R = LIB;
+    byId = { items: { P05: { front_id: "F07" } } };
+    S.changes = [{ id: "C01", kind: "partida", item_id: "P01", front_id: "F03", verdict: "avance", to: "terminado" }, { id: "C02", kind: "partida", item_id: "P02", front_id: "F04", verdict: "avance", to: "terminado" }];
+    S.plan_update = { items: [], constraints: [], unplanned: [] };
+  `, context);
+  assert.deepEqual(run("reviewList().map((c) => c.id)"), ["C01", "C02"], "without the orchestrator the local deck stays");
+  assert.equal(run("recommendationOf(reviewList()[0]).razonamiento"), "reglas");
+
+  runInContext(`S.orq = { razonamiento: "cache", pendientes: 0, revisiones: [
+    { id: "C02", change_id: "C02", recomendacion: { opcion: "rechazar", motivo: "Se ve igual", observacion_ids: [] }, comentarios: [{ caso: "sin_avance", texto: "No avanzó" }], razonamiento: "cache" },
+    { id: "fuentes-P05", item_id: "P05", cambio: { de: "en_curso", a: "terminado" }, recomendacion: { opcion: "por_revisar", motivo: "Solo un WhatsApp", observacion_ids: [] }, razonamiento: "modelo" },
+  ] };`, context);
+  assert.deepEqual(run("reviewList().map((c) => [c.id, c.source ?? null, c.front_id])"), [["C02", null, "F04"], ["fuentes-P05", "fuentes", "F07"]]);
+  assert.deepEqual(run("recommendationOf(reviewList()[0])"), { opcion: "rechazar", motivo: "Se ve igual", observacion_ids: [], razonamiento: "cache" });
+  assert.match(run("planningNote(reviewList()[0])"), /<p>No avanzó<\/p>/);
+  assert.match(run("recommendationHtml(recommendationOf(reviewList()[1]))"), /<span class="rv-src modelo" title="[^"]+">Razonó el modelo<\/span>/);
+});
+
+test("the daily report opens with the page's decisions in its address", () => {
+  const { context, run } = pageContext();
+  assert.equal(run("reportUrl()"), "/api/reporte/diario?formato=html&decisiones=");
+  runInContext(`S.decisions = { C01: "aceptado", "fuentes-P05": "por_revisar" };`, context);
+  assert.equal(run("reportUrl()"), "/api/reporte/diario?formato=html&decisiones=C01%3Aaceptado%2Cfuentes-P05%3Apor_revisar");
+});
+
+test("the agents' log ignores the replay before sync and keeps one row per event", () => {
+  const { context, run } = pageContext();
+  const step = '{ at: "2026-12-21T12:00:00Z", tipo: "whatsapp", texto: "Leí 7 mensajes" }';
+  runInContext(`S.agLive = false; HANDLERS["agente.paso"](${step});`, context);
+  assert.equal(run("S.registro.length"), 0, "a replayed step waits for the route's snapshot");
+  runInContext(`S.agLive = true; HANDLERS["agente.paso"](${step}); HANDLERS["agente.paso"](${step});`, context);
+  assert.equal(run("S.registro.length"), 1);
+  runInContext(`HANDLERS["orquestador.paso"]({ at: "2026-12-21T12:00:01Z", texto: "Cruzo", observacion_ids: [] });`, context);
+  assert.deepEqual(run("[S.registro.length, S.orqBusy, tabStatus('agentes').t]"), [2, true, "trabajando"]);
 });
