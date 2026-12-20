@@ -37,9 +37,12 @@ function report(text, obra, itemId) {
   const pct = /\b(100|[1-9]?\d)\s*%/.exec(words);
   const missing = /\b(?:no (?:han |ha |hizo |hicieron )?marc\w*|falta\w* (?:la |el )?(?:marcacion|registro de asistencia)|sin (?:marcacion|marcar))\b/.test(words);
   const blocked = missing || /\b(?:bloquead\w*|atras\w*|demora\w*|no (?:lleg\w*|termin\w*|alcanz\w*|(?:qued\w*|est\w*) list[oa]s?)|sin (?:material|terminar)|(?<!\bno )falt[ao]\w*|pendiente)\b/.test(words);
-  const done = !blocked && (pct?.[1] === "100" || /\b(?:terminad\w*|list[oa]s?|completad\w*|quedo listo)\b/.test(words));
-  const dice = blocked ? "bloqueado" : done ? "terminado" : pct || /\bavanc[ea]\w*\b/.test(words) ? "avance" : "informa";
-  return { item_id: item.id, front_id: item.front_id, dice, avance_pct: done ? 100 : pct ? Number(pct[1]) : null, ...(missing && { faltan_marcaciones: true }) };
+  const incomplete = /\b(?:casi |no (?:(?:esta|estan|quedo|quedaron|se|ha|han|del|todo|totalmente) )*)(?:terminad\w*|list[oa]s?|completad\w*)\b/.test(words);
+  const progress = pct ? Number(pct[1]) : null;
+  const done = !blocked && !incomplete && (progress === 100 || (progress === null && /\b(?:terminad\w*|list[oa]s?|completad\w*)\b/.test(words)));
+  const dice = blocked ? "bloqueado" : done ? "terminado" : incomplete || pct || /\bavanc[ea]\w*\b/.test(words) ? "avance" : "informa";
+  const avance_pct = done ? 100 : progress === 100 ? null : progress;
+  return { item_id: item.id, front_id: item.front_id, dice, avance_pct, ...(missing && { faltan_marcaciones: true }) };
 }
 
 function live(entrada, ctx) {

@@ -74,6 +74,25 @@ test("an uploaded chat reads its own messages and associates explicit reports", 
   for (const observation of observaciones) assert.deepEqual(validarObservacion(observation), []);
 });
 
+test("negated and nearly finished reports never mark work as complete", async () => {
+  const cases = [
+    ["No está terminado", "avance", null],
+    ["No terminamos", "bloqueado", null],
+    ["Sin terminar", "bloqueado", null],
+    ["Está casi listo", "avance", null],
+    ["Casi terminado", "avance", null],
+    ["Casi terminado, al 90%", "avance", 90],
+    ["No llegamos al 100%", "bloqueado", null],
+    ["Está terminado", "terminado", 100],
+    ["Quedó al 100%", "terminado", 100],
+  ];
+  for (const [texto, dice, avance_pct] of cases) {
+    const { observaciones: [observation] } = await procesar({ texto, item_id: "P03" }, ctx().ctx);
+    assert.equal(observation.dice, dice, texto);
+    assert.equal(observation.avance_pct, avance_pct, texto);
+  }
+});
+
 test("an empty chat and an archive are rejected instead of producing example reports", async () => {
   await assert.rejects(procesar({ nombre: "chat.txt", contenido: " " }, ctx().ctx), /chat de texto válido/);
   await assert.rejects(procesar({ nombre: "chat.zip", contenido: "bytes" }, ctx().ctx), /\.txt/);
