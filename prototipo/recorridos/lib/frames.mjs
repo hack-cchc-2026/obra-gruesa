@@ -28,16 +28,17 @@ export async function expectedFrames(videoPath) {
   const out = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", videoPath]);
   const seconds = Number(out.trim());
   if (!Number.isFinite(seconds)) throw new Error("ffprobe no pudo leer la duración del video.");
-  return Math.floor(seconds / FRAME_STEP_S) + 1;
+  return Math.round(seconds / FRAME_STEP_S);
 }
 
 /**
- * Extracts frames into outDir and calls onFrame({t, file}) for each frame as soon as ffmpeg has
+ * Extracts frames into outDir and calls onFrame({t, file}, total) for each frame as soon as ffmpeg has
  * finished writing it (the image2 muxer closes tNNN before it opens tNNN+1).
- * Resolves with every frame in order.
+ * The total is an estimate until ffmpeg closes. The last callback always has the exact count.
  */
 export async function extractFrames(videoPath, outDir, { onFrame = () => {} } = {}) {
   await fs.mkdir(outDir, { recursive: true });
+  const estimate = await expectedFrames(videoPath);
   const frames = [];
   let done = false;
   let failure = null;
@@ -55,13 +56,15 @@ export async function extractFrames(videoPath, outDir, { onFrame = () => {} } = 
   });
 
   const flush = async () => {
+    const closed = done;
     const names = (await fs.readdir(outDir)).filter((n) => FRAME_RE.test(n)).sort();
     // While ffmpeg runs, the newest file may still be open; it is complete once a later one exists.
-    const ready = done ? names : names.slice(0, -1);
+    const total = closed ? names.length : Math.max(estimate, names.length);
+    const ready = closed ? names : names.slice(0, -1);
     for (const file of ready.slice(frames.length)) {
       const frame = { t: frameTime(file), file };
       frames.push(frame);
-      await onFrame(frame);
+      await onFrame(frame, total);
     }
   };
 

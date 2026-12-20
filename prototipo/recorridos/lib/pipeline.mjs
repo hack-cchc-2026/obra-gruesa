@@ -6,7 +6,7 @@ import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { extractFrames, expectedFrames } from "./frames.mjs";
+import { extractFrames } from "./frames.mjs";
 
 const LIB = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(LIB, "..", "data");
@@ -88,9 +88,8 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, cache
   try {
     emit("recorrido.creado", { id: walkthrough.id, label: walkthrough.label, date: walkthrough.date, file: walkthrough.file });
 
-    let total = walkthrough.frames?.length || null;
     let last = Date.now();
-    const onExtracted = async (frame) => {
+    const onExtracted = async (frame, total) => {
       const wait = framePace - (Date.now() - last);
       if (wait > 0) await sleep(wait);
       last = Date.now();
@@ -98,13 +97,12 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, cache
     };
     let frames;
     if (video) {
-      total = await expectedFrames(video);
       frames = await extractFrames(video, outDir, { onFrame: onExtracted });
     } else {
       frames = walkthrough.frames;
       for (const f of frames) {
         await fs.access(path.join(framesDir, f.file));
-        await onExtracted(f);
+        await onExtracted(f, frames.length);
       }
     }
     walkthrough.frames = frames;
