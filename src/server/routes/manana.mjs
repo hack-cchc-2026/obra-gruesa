@@ -1,6 +1,8 @@
 // D1.a: review tomorrow before committing. Runs the rules, keeps the cards in `findings` and
 // sends the WhatsApp the oficina técnica approves into the simulated chat of its responsable.
 import { readFileSync } from "node:fs";
+import { readMessage } from "../../lectura/texto.mjs";
+import { LlmUnavailable } from "../../lectura/llm.mjs";
 
 const RULES_URL = new URL("../../auditoria/reglas.mjs", import.meta.url);
 const EXAMPLE_CARDS = new URL("../../contrato/ejemplos/cartas.json", import.meta.url);
@@ -40,20 +42,52 @@ async function reviewTomorrow(input) {
   return { cards: await rules.reviewTomorrow(input), simulado: false };
 }
 
+const SITE_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
+
+// The reader turns today's group photos into novedades (frente, partida, what they show) from its cache.
+// A photo without a stored reading stays out of the review instead of stopping it.
+async function readTodaysPhotos(state) {
+  const read = [];
+  for (const message of state.messages) {
+    if (message.chat_id !== "grupo" || !message.photo) continue;
+    if (SITE_DAY.format(new Date(message.at)) !== state.meta.date) continue;
+    if (state.site_updates.some((update) => update.message_id === message.id)) continue;
+    try {
+      read.push(...await readMessage({ message, state }));
+    } catch (err) {
+      if (!(err instanceof LlmUnavailable)) throw err;
+      console.warn(`Foto ${message.id} sin lectura: ${err.message}`);
+    }
+  }
+  return read;
+}
+
+// What the header counts and what the review crossed, from the same cards the deck shows.
+const countBy = (cards) => Object.fromEntries(["en_riesgo", "confirmar", "depende", "listo"]
+  .map((status) => [status, cards.filter((card) => card.status === status).length]));
+
 export async function runAudit(store) {
-  const state = store.snapshot();
+  const snapshot = store.snapshot();
+  const state = { ...snapshot, site_updates: [...snapshot.site_updates, ...await readTodaysPhotos(snapshot)] };
   const input = auditInput(state);
   const { cards, simulado } = await reviewTomorrow(input);
   const tomorrow = input.tomorrow;
-  const fresh = cards.map((c) => ({
-    ...c, date: tomorrow, simulado, state: c.state || "pendiente", history: c.history || [],
-  }));
+  // A card the oficina técnica already handled keeps its state and history when the audit runs again.
+  const handled = new Map(state.findings.filter((f) => f.date === tomorrow && f.state !== "pendiente").map((f) => [f.id, f]));
+  const fresh = cards.map((c) => {
+    const old = handled.get(c.id);
+    return { ...c, date: tomorrow, simulado, state: old?.state || c.state || "pendiente", history: old?.history || c.history || [],
+      ...(old?.decision ? { decision: old.decision } : {}) };
+  });
   const ids = new Set(fresh.map((c) => c.id));
   const kept = state.findings.filter((f) => f.date !== tomorrow && !ids.has(f.id));
   store.replace({
     ...state,
     findings: [...kept, ...fresh],
-    meta: { ...state.meta, audit: { tomorrow, simulado, ran_at: state.meta.now } },
+    meta: { ...state.meta, audit: { tomorrow, simulado, ran_at: state.meta.now, counts: countBy(fresh), read: {
+      items: fresh.length, constraints: input.constraints.length, workers: input.workers.length,
+      messages: state.messages.filter((m) => m.chat_id === "grupo" && SITE_DAY.format(new Date(m.at)) === input.today).length,
+    } } },
   });
   return { simulado, cards: fresh };
 }

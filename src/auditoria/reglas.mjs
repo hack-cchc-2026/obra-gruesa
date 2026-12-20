@@ -1,6 +1,9 @@
+import { ASK_BELOW } from "../lectura/fotos.mjs";
+
 const SITE_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
-const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar))\b/;
-const MISSING_SUPPLY = /\b(?<!\bno )falt(?:a|an|aba|aban|o|aron)\s+(?:(?:el|la|los|las|un|uno|una|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?)\b/;
+const HOUR = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar)|(?<!\bno )qued\w* (?:pendiente|a medias)|(?<!\bno )se suspendi\w*)\b/;
+const MISSING_SUPPLY = /\b(?:(?<!\bno )falt(?:a|an|aba|aban|o|aron)|no lleg\w*)\s+(?:(?:el|la|los|las|un|uno|una|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?|hormigon|placas?|planchas?|madera)\b/;
 const CREW_NAMES = { "Carpintería": ["carpintero", "carpinteros"] };
 
 const OPTIONS = {
@@ -49,7 +52,7 @@ function normalizeUpdate(update, items, today) {
   if (matches.length !== 1) return null;
   const [item] = matches;
   return {
-    message_id: update.id, author_id: update.from_id, item_id: item.id, front_id: item.front_id,
+    message_id: update.id, author_id: update.from_id, occurred_at: update.at, item_id: item.id, front_id: item.front_id,
     raw: { text, photo: update.photo },
   };
 }
@@ -83,10 +86,25 @@ function frontIssues(item, items, updates) {
     const proof = evidence(photo ? "foto" : "mensaje", description || updateText(update) || "El frente no quedó listo",
       update.message_id || update.id);
     if (photo) proof.photo = photo;
+    Object.assign(proof, { author_id: update.author_id ?? null, at: update.occurred_at ?? update.at ?? null });
     const refs = update.item_id && update.item_id !== item.id ? [proof.ref, update.item_id] : [proof.ref];
     const source = items.find((row) => row.id === update.item_id);
     return { ...issue("frente_no_listo", proof, refs, update.author_id), subject: source?.name };
   });
+}
+
+// A photo the reader placed on this partida (or on its frente) goes in as evidence; it never adds a reason.
+function photoEvidence(item, updates) {
+  return updates.filter((update) => update.raw?.photo && update.useful_for_decisions !== false &&
+    update.confidence >= ASK_BELOW &&
+    (update.item_id === item.id || (update.item_id == null && update.front_id === item.front_id)))
+    .map((update) => {
+      const seen = String(update.what_happened || "").split(/(?<=\.)\s/)[0];
+      const text = update.raw.text ? `"${update.raw.text}"`
+        : `sin texto; según la lectura, ${seen.charAt(0).toLowerCase()}${seen.slice(1)}`;
+      return { ...evidence("foto", text, update.message_id), photo: update.raw.photo,
+        author_id: update.author_id ?? null, at: update.occurred_at ?? null };
+    });
 }
 
 function constraintIssues(item, constraints, tomorrow) {
@@ -100,22 +118,24 @@ function crewIssues(item, commitment, workers, tomorrow, assignments) {
   if (!commitment) return [];
   const crew = workers.filter((worker) => worker.foreman_id === item.foreman_id);
   const time = commitment.start_time;
-  const assigned = assignments.get(time) ?? new Set();
-  if (time) assignments.set(time, assigned);
   const workerKey = (worker) => worker.id ?? worker;
   const absent = crew.filter((worker) => worker.days?.[tomorrow] !== "P");
   const present = crew.filter((worker) => worker.days?.[tomorrow] === "P");
-  const busy = present.filter((worker) => assigned.has(workerKey(worker)));
-  const available = [...new Set(present.filter((worker) => !assigned.has(workerKey(worker))).map(workerKey))];
-  for (const worker of available.slice(0, commitment.people)) assigned.add(worker);
+  const busy = present.filter((worker) => assignments.has(workerKey(worker)));
+  const available = [...new Set(present.filter((worker) => !assignments.has(workerKey(worker))).map(workerKey))];
+  for (const worker of available.slice(0, commitment.people)) assignments.set(worker, { item, time });
   if (available.length >= commitment.people) return [];
   const details = [
     ...absent.map((worker) => `${worker.name} (${worker.days?.[tomorrow] || "sin registro"})`),
-    ...busy.map((worker) => `${worker.name} (P, en otra partida a las ${time})`),
+    ...busy.map((worker) => {
+      const previous = assignments.get(workerKey(worker));
+      return `${worker.name} (P, en ${previous.item.name}${previous.time ? ` a las ${previous.time}` : ""})`;
+    }),
   ];
   const text = `Tarja de mañana: ${available.length} de ${commitment.people} personas disponibles` +
     (details.length ? `; faltan ${details.join(", ")}` : "");
-  return [{ ...issue("cuadrilla_incompleta", evidence("tarja", text, "tarja"), [...absent, ...busy].map((worker) => worker.id)),
+  const refs = [...absent.map((worker) => worker.id), ...busy.map((worker) => assignments.get(workerKey(worker)).item.id)];
+  return [{ ...issue("cuadrilla_incompleta", evidence("tarja", text, "tarja"), [...new Set(refs)]),
     available: available.length, required: commitment.people }];
 }
 
@@ -154,17 +174,20 @@ function accessIssues(item, links) {
 function whatsapp(item, commitment, primary, actors) {
   const toId = primary?.contact || item.foreman_id || null;
   const name = actors.find((actor) => actor.id === toId)?.name.split(" ")[0];
-  const subject = `${item.name}${commitment?.start_time ? ` a las ${commitment.start_time}` : ""}`;
+  const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1);
+  const subject = `${lower(item.name)}${commitment?.start_time ? ` a las ${commitment.start_time}` : ""}`;
   const question = {
-    frente_no_listo: `¿A qué hora queda listo el trabajo previo a ${subject}?`,
+    frente_no_listo: primary?.subject && primary.subject !== item.name
+      ? `¿A qué hora queda terminado lo de ${lower(primary.subject)}? Mañana parte ${subject}.`
+      : `¿A qué hora queda listo el trabajo previo a ${subject}?`,
     restriccion_pendiente: `¿Puedes confirmar cuándo se libera la restricción para ${subject}?`,
     cuadrilla_incompleta: `¿Con quién completas la cuadrilla de mañana para ${subject}?`,
-    sin_reporte: `¿Puedes mandar una foto de cómo quedó el trabajo de hoy en ${item.name}?`,
+    sin_reporte: `¿Puedes mandar una foto de cómo quedó el trabajo de hoy en ${lower(item.name)}?`,
     acceso_bloqueado: `¿En qué horario queda libre el acceso para ${subject}?`,
   }[primary?.type] || `¿Me confirmas que mañana seguimos con ${subject}?`;
   return {
     kind: "whatsapp", to_id: toId, label: name ? publicText(`WhatsApp a ${name}`) : "WhatsApp",
-    text: publicText(name ? `${name}, ${question}` : question),
+    text: publicText(name ? `${name}, ${question.replace(/^¿(\p{Lu})/u, (_, letter) => `¿${letter.toLowerCase()}`)}` : question),
   };
 }
 
@@ -185,7 +208,21 @@ function cardTitle(item, primary) {
   return short && short.length <= 28 ? short : fallback;
 }
 
-function makeCard(item, commitment, issues, id, actors) {
+// Each piece of evidence says who reported it and when (Chile time), so the oficina técnica can check it.
+function sign(proof, actors, contact = null) {
+  const nameOf = (id) => actors.find((actor) => actor.id === id)?.name;
+  if (proof.kind === "restriccion") {
+    return contact && nameOf(contact) ? { ...proof, owner_id: contact, text: `${proof.text} · ${nameOf(contact)}` } : proof;
+  }
+  if (!proof.author_id || !proof.at) return proof;
+  const who = `${nameOf(proof.author_id) || "Terreno"}, ${HOUR.format(new Date(proof.at))}`;
+  if (proof.kind !== "foto") return { ...proof, text: `${who}: "${proof.text}"` };
+  return { ...proof, text: `Foto de ${who}${proof.text.startsWith("sin texto") ? ", " : ": "}${proof.text}` };
+}
+
+function makeCard(item, commitment, found, id, actors, photos = []) {
+  const issues = found.map((row) => ({ ...row, proof: sign(row.proof, actors, row.contact) }));
+  const extraPhotos = photos.filter((photo) => !issues.some(({ proof }) => proof.kind === "foto" && proof.ref === photo.ref));
   const primary = issues[0];
   const blockedBy = issues.length === 1 ? primary.blockedBy ?? null : null;
   const status = blockedBy ? "depende" : primary ? "en_riesgo" : "listo";
@@ -203,7 +240,7 @@ function makeCard(item, commitment, issues, id, actors) {
     status, blocked_by: blockedBy, severity,
     reasons: issues.map(({ type, proof, refs }) => ({ type, text: proof.text, refs })),
     title: cardTitle(item, primary), face_evidence: primary?.proof || schedule,
-    evidence: [...issues.map(({ proof }) => proof), schedule],
+    evidence: [...issues.map(({ proof }) => proof), ...extraPhotos.map((proof) => sign(proof, actors)), schedule],
     action: whatsapp(item, commitment, primary, actors), options, state: "pendiente", history: [],
   };
 }
@@ -211,12 +248,14 @@ function makeCard(item, commitment, issues, id, actors) {
 export function reviewTomorrow({ items, constraints, workers, updates, commitments, fronts, actors, today, tomorrow }) {
   const planned = new Map(commitments.filter((row) => row.date === tomorrow).map((row) => [row.item_id, row]));
   const eligible = items.filter((item) => activeOn(item, tomorrow) || planned.has(item.id));
-  const todaysUpdates = updates.filter((update) => updateDay(update) === today)
+  const todaysUpdates = updates.filter((update) => updateDay(update) === today &&
+    !(update.raw?.photo && update.confidence < ASK_BELOW))
     .map((update) => normalizeUpdate(update, items, today)).filter(Boolean);
   const byTime = (a, b) => timeOf(planned.get(a)).localeCompare(timeOf(planned.get(b)));
   const links = findAccessBlocks(eligible, fronts, tomorrow, byTime);
+  // Without end times, earlier commitments reserve people for the day. Break ties by item ID.
   const assignments = new Map();
-  const crewByItem = new Map([...eligible].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [
+  const crewByItem = new Map([...eligible].sort((a, b) => byTime(a.id, b.id) || a.id.localeCompare(b.id)).map((item) => [
     item.id, crewIssues(item, planned.get(item.id), workers, tomorrow, assignments),
   ]));
 
@@ -232,6 +271,6 @@ export function reviewTomorrow({ items, constraints, workers, updates, commitmen
     }
     issues.push(...accessIssues(item, links));
     const id = links.find(({ blocker }) => blocker === item)?.id ?? cardId(item);
-    return makeCard(item, commitment, issues, id, actors);
+    return makeCard(item, commitment, issues, id, actors, photoEvidence(item, todaysUpdates));
   }).sort((a, b) => a.severity - b.severity || byTime(a.item_id, b.item_id));
 }

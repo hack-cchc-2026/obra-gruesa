@@ -79,7 +79,7 @@ test("a photo reading classified as a visible blocker does not need a text patte
   update.what_happened = "El acceso a la oficina está ocupado por escombros";
   const office = () => reviewTomorrow(input).find((card) => card.item_id === "P07");
   assert.deepEqual(office().reasons.map(({ type }) => type), ["frente_no_listo", "restriccion_pendiente"]);
-  assert.equal(office().face_evidence.text, update.what_happened);
+  assert.ok(office().face_evidence.text.endsWith(update.what_happened));
   update.useful_for_decisions = false;
   assert.deepEqual(office().reasons.map(({ type }) => type), ["restriccion_pendiente"]);
   update.useful_for_decisions = true;
@@ -110,7 +110,8 @@ test("simultaneous commitments cannot both count the same present worker", () =>
     items, constraints: [], workers, updates: [], commitments, fronts: [], actors: [], today, tomorrow,
   });
   assert.deepEqual(cards.map(({ item_id, status, reasons }) => [item_id, status, reasons.map(({ type }) => type)]), [
-    ["P-two", "en_riesgo", ["cuadrilla_incompleta"]], ["P-one", "listo", []], ["P-later", "listo", []],
+    ["P-two", "en_riesgo", ["cuadrilla_incompleta"]],
+    ["P-later", "en_riesgo", ["cuadrilla_incompleta"]], ["P-one", "listo", []],
   ]);
 });
 
@@ -147,7 +148,7 @@ test("eligibility, due dates and commitment time determine cards outside the see
       work("committed-only", "2026-12-23", "2026-12-23"), work("early")],
     constraints: [pending("early", tomorrow), pending("late", today), pending("no-commitment", "2026-12-23")],
     commitments: [commitment("late", "10:00"), commitment("committed-only", "09:00"), commitment("early", "08:00")],
-    workers: [{ foreman_id: "A03", days: { [tomorrow]: "P" } }],
+    workers: ["T01", "T02", "T03"].map((id) => ({ id, foreman_id: "A03", days: { [tomorrow]: "P" } })),
     updates: [], fronts: [], actors, today, tomorrow,
   });
   assert.deepEqual(cards.map(({ item_id, status, severity }) => [item_id, status, severity]), [
@@ -170,4 +171,85 @@ test("access follows front topology and points to the generated blocker card", (
 
   replacement.blocks_access_to = [];
   assert.ok(reviewTomorrow(input).every((card) => !card.reasons.some(({ type }) => type === "acceso_bloqueado")));
+});
+
+test("the WhatsApp about an unfinished front names the partida that has to finish first", () => {
+  const card = reviewTomorrow(scene()).find((row) => row.item_id === "P07");
+  assert.equal(card.action.to_id, "A05");
+  assert.match(card.action.text, /canalización eléctrica oficina 7/);
+});
+
+test("message and constraint evidence say who reported it and when, in Chile time", () => {
+  const card = reviewTomorrow(scene()).find((row) => row.item_id === "P07");
+  assert.equal(card.face_evidence.author_id, "A05");
+  assert.match(card.face_evidence.text, /^Jorge Muñoz, 16:45: "/);
+  assert.ok(card.evidence.includes(card.face_evidence));
+  assert.equal(card.evidence.find((row) => row.kind === "restriccion").owner_id, "A07");
+});
+
+test("a confident photo of the partida is evidence and never changes the decision; a doubtful one stays out", () => {
+  const input = scene();
+  const before = decisionFields(reviewTomorrow(input));
+  const photo = { author_id: "A03", item_id: "P02", front_id: "F03", role: "avance", useful_for_decisions: true,
+    occurred_at: "2026-12-21T11:40:00Z", what_happened: "Revestimiento en los peldaños. Herramientas encima.", raw: { photo: "foto-03.jpg" } };
+  input.updates.push({ ...photo, message_id: "MZ", confidence: 0.9 }, { ...photo, message_id: "MW", confidence: 0.4 });
+  const cards = reviewTomorrow(input);
+  assert.deepEqual(decisionFields(cards), before);
+  const photos = cards.find((card) => card.item_id === "P02").evidence.filter((row) => row.kind === "foto");
+  const sure = photos.find((row) => row.ref === "MZ");
+  assert.equal(sure.photo, "foto-03.jpg");
+  assert.match(sure.text, /^Foto de Luis Pérez, 08:40, sin texto/);
+  assert.ok(!photos.some((row) => row.ref === "MW"));
+});
+
+test("a missing person is not an unfinished front, a missing material still is", () => {
+  const report = (text) => {
+    const input = scene();
+    input.updates.push({ message_id: "MX", author_id: "A05", item_id: "P04", front_id: "F05", role: "problema",
+      occurred_at: "2026-12-21T20:00:00Z", raw: { text } });
+    return reviewTomorrow(input).find((card) => card.item_id === "P04").reasons.map(({ type }) => type);
+  };
+  for (const text of ["Hoy faltó Pedro", "faltaron 2 maestros", "no llegó el maestro", "Pedro no llegó", "no falta nada", "quedó listo"]) {
+    assert.ok(!report(text).includes("frente_no_listo"), text);
+  }
+  for (const text of ["faltaron 2 cajas", "no llegó el hormigón", "quedó pendiente", "se suspendió el hormigonado", "no quedó listo"]) {
+    assert.ok(report(text).includes("frente_no_listo"), text);
+  }
+});
+
+test("an update marked as not useful for decisions never puts a front at risk", () => {
+  const input = scene();
+  input.updates.push({ message_id: "MY", author_id: "A02", item_id: null, front_id: "F07", useful_for_decisions: false,
+    occurred_at: "2026-12-21T21:10:00Z", raw: { text: "El dormitorio 2 no quedó listo" } });
+  const aseo = reviewTomorrow(input).find((card) => card.item_id === "P05");
+  assert.equal(aseo.status, "depende");
+  assert.deepEqual(aseo.reasons.map(({ type }) => type), ["acceso_bloqueado"]);
+});
+
+test("two commitments of one foreman tomorrow do not count the same crew twice", () => {
+  const input = scene();
+  input.items.push({ id: "P14", name: "Enchufes oficina 7", front_id: "F09", specialty: "Electricidad", foreman_id: "A05",
+    start: input.tomorrow, end: input.tomorrow, crew_size: 1 });
+  input.commitments.push({ id: "K09", item_id: "P14", date: input.tomorrow, people: 1, start_time: "11:00" });
+  const cards = reviewTomorrow(input);
+  const crew = (id) => cards.find((card) => card.item_id === id).reasons.find(({ type }) => type === "cuadrilla_incompleta");
+  assert.equal(crew("P04"), undefined);
+  assert.deepEqual(crew("P14").refs, ["P04"]);
+  assert.match(crew("P14").text, /0 de 1 personas disponibles.*en Focos empotrados hall 2º piso a las 09:00/);
+});
+
+test("a tentative photo neither reports progress nor blocks the front", () => {
+  const input = scene();
+  const before = decisionFields(reviewTomorrow(input));
+  const photo = { message_id: "MX", item_id: "P04", front_id: "F05", source_kind: "seen",
+    occurred_at: "2026-12-21T11:40:00Z", raw: { photo: "foto-03.jpg" }, confidence: 0.55 };
+  input.updates.push(photo);
+  for (const role of ["avance", "problema"]) {
+    photo.role = role;
+    assert.deepEqual(decisionFields(reviewTomorrow(input)), before);
+  }
+  photo.confidence = 0.6;
+  const card = reviewTomorrow(input).find((row) => row.item_id === "P04");
+  assert.equal(card.reasons[0].type, "frente_no_listo");
+  assert.equal(card.evidence.filter((proof) => proof.ref === "MX").length, 1);
 });
