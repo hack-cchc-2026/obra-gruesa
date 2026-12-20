@@ -321,9 +321,10 @@ const routes = [
     send(res, 200, fuentes);
   }],
 
-  ["DELETE", /^\/api\/fuentes$/, (req, res) => {
+  ["DELETE", /^\/api\/fuentes$/, async (req, res) => {
     setFuentes(emptyFuentes());
-    orquestador.quitarFuentes().catch((e) => console.error("[orquestador]", e));
+    await orquestador.quitarFuentes();
+    saveDay();
     send(res, 200, fuentes);
   }],
 

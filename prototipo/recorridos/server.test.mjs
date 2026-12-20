@@ -152,6 +152,7 @@ test("reviews and Mañana actions survive a server restart and reset clears both
   const post = (path, body) => fetch(base + path, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
+  assert.equal((await post("/api/fuentes/ejemplo")).status, 200);
   assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
   let reviews;
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -194,6 +195,13 @@ test("reviews and Mañana actions survive a server restart and reset clears both
   const saved = await get("/api/estado");
   assert.deepEqual(saved.seguimiento, [answered]);
   assert.deepEqual(saved.plan_aceptado, draft.plan_update);
+  assert.ok((await get("/api/fuentes")).fuentes.some((source) => source.tipo === "whatsapp"));
+  const sourceReviews = (await get("/api/revisiones")).revisiones;
+  assert.equal((await fetch(base + "/api/fuentes", { method: "DELETE" })).status, 200);
+  await restart();
+  assert.deepEqual(await get("/api/fuentes"), { fuentes: [], evidencias: [], planificacion: null });
+  assert.notDeepEqual((await get("/api/revisiones")).revisiones, sourceReviews);
+  assert.deepEqual((await get("/api/estado")).plan_aceptado, saved.plan_aceptado);
   assert.equal((await post("/api/reiniciar")).status, 200);
   await restart();
   assert.deepEqual((await get("/api/estado")).seguimiento, []);
