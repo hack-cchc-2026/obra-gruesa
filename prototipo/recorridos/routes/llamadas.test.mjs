@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import { test } from "node:test";
+import { routes } from "./llamadas.mjs";
+
+test("attendance proxy rejects remote HTTP before making any upstream request", async (t) => {
+  const previous = process.env.TORRE_LLAMADAS_URL;
+  process.env.TORRE_LLAMADAS_URL = "http://torre.example";
+  t.after(() => {
+    if (previous === undefined) delete process.env.TORRE_LLAMADAS_URL;
+    else process.env.TORRE_LLAMADAS_URL = previous;
+  });
+  const upstream = t.mock.method(globalThis, "fetch", async () => new Response("{}"));
+  const path = "/api/llamadas/marcajes";
+
+  for (const method of ["GET", "POST"]) {
+    const [, , handler] = routes.find(([verb, pattern]) => method === verb && pattern.test(path));
+    const req = Readable.from(['{"capataz_id":"A06"}']);
+    req.headers = { host: "localhost", "content-type": "application/json" };
+    req.socket = { remoteAddress: "127.0.0.1" };
+    const response = await handler(req, {}, new URL(path, "http://localhost"), [], {
+      send: (_res, status, body) => ({ status, body }),
+    });
+    assert.equal(response.status, 502, method);
+    assert.match(response.body.mensaje, /HTTPS/, method);
+  }
+  assert.equal(upstream.mock.callCount(), 0);
+
+  const [, , list] = routes.find(([verb, pattern]) => verb === "GET" && pattern.test(path));
+  for (const base of ["http://127.0.0.1:4100", "https://torre.example"]) {
+    process.env.TORRE_LLAMADAS_URL = base;
+    const response = await list({}, {}, null, [], { send: (_res, status) => status });
+    assert.equal(response, 200);
+    assert.equal(upstream.mock.calls.at(-1).arguments[0], `${base}${path}`);
+  }
+});

@@ -1,4 +1,14 @@
-const torreUrl = () => (process.env.TORRE_LLAMADAS_URL || "http://127.0.0.1:4100").replace(/\/+$/, "");
+function torreUrl() {
+  const base = process.env.TORRE_LLAMADAS_URL || "http://127.0.0.1:4100";
+  const url = URL.parse(base);
+  if (url?.protocol === "https:" ||
+      (url?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) {
+    return url.href.replace(/\/+$/, "");
+  }
+  return null;
+}
+
+const torreUrlError = "TORRE_LLAMADAS_URL debe usar HTTPS fuera de localhost.";
 let fallback;
 
 async function localDemo() {
@@ -22,9 +32,9 @@ function canDial(req) {
       name === "forwarded" || name.startsWith("x-forwarded-") || name === "cf-connecting-ip");
 }
 
-function requestTorre(path, body) {
+function requestTorre(base, path, body) {
   const password = process.env.LLAMADA_PASSWORD;
-  return fetch(`${torreUrl()}/api/llamadas${path}`, {
+  return fetch(`${base}/api/llamadas${path}`, {
     signal: AbortSignal.timeout(body ? 20_000 : 2_000), redirect: "error",
     headers: {
       ...(password && { authorization: "Basic " + Buffer.from(`torre:${password}`).toString("base64") }),
@@ -56,8 +66,10 @@ function authorizedOrigin(req) {
 const path = /^\/api\/llamadas\/marcajes$/;
 export const routes = [
   ["GET", path, async (req, res, _url, _params, { send }) => {
+    const base = torreUrl();
+    if (!base) return send(res, 502, { mensaje: torreUrlError });
     try {
-      const upstream = await requestTorre("/marcajes");
+      const upstream = await requestTorre(base, "/marcajes");
       if (upstream.ok) return send(res, 200, await upstream.json());
     } catch (err) {
       if (!(err instanceof TypeError) && err.name !== "TimeoutError") throw err;
@@ -86,9 +98,11 @@ export const routes = [
       to_actor_id: body.capataz_id, motivo: "marcaje_pendiente", contexto: { worker_id: body.worker_id },
       ensayo: body.ensayo === true || !canDial(req),
     };
+    const base = torreUrl();
+    if (!base) return send(res, 502, { mensaje: torreUrlError });
     let upstream;
     try {
-      upstream = await requestTorre("", invocation);
+      upstream = await requestTorre(base, "", invocation);
     } catch (err) {
       if (["ECONNREFUSED", "ENOTFOUND"].includes(err.cause?.code)) return localCall(invocation, send, res);
       return send(res, 502, { mensaje: "La torre no confirmó el inicio. Revisa la pantalla de llamadas antes de reintentar." });
@@ -96,7 +110,7 @@ export const routes = [
     if ([401, 403, 404].includes(upstream.status)) return localCall(invocation, send, res);
     const result = await upstream.json();
     if (!upstream.ok) return send(res, upstream.status, { mensaje: result.error });
-    const web = (process.env.TORRE_LLAMADAS_WEB_URL || torreUrl()).replace(/\/+$/, "");
+    const web = (process.env.TORRE_LLAMADAS_WEB_URL || base).replace(/\/+$/, "");
     return send(res, 200, { ...result, pantalla: `${web}/llamada/qr`, telefono: `${web}/llamada` });
   }],
   ["POST", /^\/api\/llamadas\/marcajes\/([\w-]+)\/confirmar$/, async (req, res, _url, [id], { send }) => {

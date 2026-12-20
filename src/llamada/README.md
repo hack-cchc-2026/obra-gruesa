@@ -73,8 +73,8 @@ capataz. Para que suene su celular, configura `LLAMADA_NUMBER_A06` (Pedro) o
 `LLAMADA_TRANSPORTE=telefono`. En modo ensayo nunca se marca un número.
 
 Recorridos usa `TORRE_LLAMADAS_URL` (por defecto `http://127.0.0.1:4100`) para hablar con la
-torre. Define `TORRE_LLAMADAS_WEB_URL` si los enlaces a la pantalla y al teléfono deben usar otra
-dirección pública. Para permitir llamadas reales desde Mañana, abre Recorridos directamente en
+torre. Fuera de localhost, esta URL debe usar HTTPS. Define `TORRE_LLAMADAS_WEB_URL` si los enlaces a
+la pantalla y al teléfono deben usar otra dirección pública. Para permitir llamadas reales desde Mañana, abre Recorridos directamente en
 localhost y exporta la misma `LLAMADA_PASSWORD` en su proceso; el servidor no se la entrega al
 navegador. El acceso remoto a Recorridos solo inicia ensayos. Si la torre no está disponible, el
 recordatorio simulado se puede leer, oír y confirmar en la misma pestaña.
