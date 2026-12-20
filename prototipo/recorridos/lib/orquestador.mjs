@@ -399,11 +399,21 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
       const { queue, pendientes, ...snapshot } = state;
       return snapshot;
     },
+    async esperarEntregas() {
+      while (state.pendientes) await state.queue;
+    },
     sinRecorrido() {
-      return {
+      const inputs = {
         fuentes: state.fuentes.filter((f) => f.tipo !== "video"),
         observaciones: state.observaciones.filter((o) => o.agente !== "video"),
         planificacion: state.planificacion,
+        changes: [],
+      };
+      const revisiones = tarjetas({ observaciones: inputs.observaciones, obra }).map((card) => porReglas(card, inputs));
+      return {
+        ...inputs,
+        revisiones,
+        razonamiento: revisiones.length ? "reglas" : null,
       };
     },
     restore(snapshot) {

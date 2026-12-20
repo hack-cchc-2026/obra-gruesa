@@ -294,6 +294,11 @@ test("starting a replacement recorrido drops the old video and its reviews after
   const events = sseEvents((await fetch(base + "/api/eventos")).body);
   const post = (route) => fetch(base + route, { method: "POST" });
   assert.equal((await post("/api/fuentes/ejemplo")).status, 200);
+  let sourceReviews;
+  do {
+    sourceReviews = await fetch(base + "/api/revisiones").then((res) => res.json());
+  } while (sourceReviews.pendientes);
+  assert.ok(sourceReviews.revisiones.length > 0);
   assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
   await events.next("manana.listo");
   let reviews;
@@ -307,15 +312,20 @@ test("starting a replacement recorrido drops the old video and its reviews after
   await exited;
   const replacement = await startServer(t, { stateFile, pace: "1000", onChild: (process) => { child = process; } });
   assert.equal((await fetch(replacement + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  assert.equal((await fetch(replacement + "/api/estado").then((res) => res.json())).en_proceso, true);
   const interrupted = once(child, "exit");
   child.kill();
   await interrupted;
   const restarted = await startServer(t, { stateFile });
+  const day = await fetch(restarted + "/api/estado").then((res) => res.json());
   const fuentes = await fetch(restarted + "/api/fuentes").then((res) => res.json());
   const { revisiones } = await fetch(restarted + "/api/revisiones").then((res) => res.json());
+  assert.equal(day.en_proceso, false);
+  assert.deepEqual(day.recorridos.map((r) => r.id), ["r1"]);
   assert.ok(fuentes.fuentes.some((f) => f.tipo === "whatsapp"));
   assert.ok(!fuentes.fuentes.some((f) => f.tipo === "video"));
   assert.ok(!revisiones.some((r) => r.change_id));
+  assert.deepEqual(revisiones.map((r) => r.id), sourceReviews.revisiones.map((r) => r.id));
 });
 
 test("reconstructions are optional and belong to one walkthrough", { timeout: 5000 }, async (t) => {
