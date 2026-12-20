@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { start } from "../main.mjs";
 import { createStore } from "../../store/store.mjs";
+import { ringMode } from "../../web/llamada-qr/modo.mjs";
 
 process.env.LLM_MODE = "cache";
 const KEY = "sk_test_esta_llave_no_sale_42";
@@ -35,6 +36,9 @@ let upstream;
 let upstreamStatus = 200;
 let upstreamKey = null;
 let dialedNumber;
+let dialRequest;
+let dialReply;
+const TOKEN = "torre-token-de-prueba-0123456789";
 
 before(async () => {
   ({ server } = await start({ port: 0, store: createStore({ persist: false }) }));
@@ -43,9 +47,15 @@ before(async () => {
     if (req.method === "POST") {
       let body = "";
       for await (const chunk of req) body += chunk;
-      dialedNumber = JSON.parse(body).to_number;
+      dialRequest = { path: req.url, body: JSON.parse(body) };
+      dialedNumber = dialRequest.body.to_number;
       res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ conversation_id: "test-call" }));
+      res.end(JSON.stringify(dialReply));
+      return;
+    }
+    if (req.url.startsWith("/v1/convai/conversations/")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ status: "initiated", transcript: [] }));
       return;
     }
     upstreamKey = req.headers["xi-api-key"];
@@ -55,6 +65,8 @@ before(async () => {
       : { detail: `invalid key ${upstreamKey}` }));
   });
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  // Every ElevenLabs call of this file, including the background follow-up of phone calls, goes to the fake.
+  process.env.ELEVENLABS_API_BASE = `http://127.0.0.1:${upstream.address().port}`;
 });
 after(() => {
   server.closeAllConnections(); server.close();
@@ -63,7 +75,13 @@ after(() => {
 beforeEach(async () => {
   delete process.env.ELEVENLABS_API_KEY;
   delete process.env.ELEVENLABS_AGENT_ID;
-  delete process.env.ELEVENLABS_API_BASE;
+  delete process.env.ELEVENLABS_PHONE_AGENT_ID;
+  delete process.env.ELEVENLABS_PHONE_PROVIDER;
+  delete process.env.LLAMADA_WEBHOOK_TOKEN;
+  delete process.env.LLAMADA_TRANSPORTE;
+  delete process.env.LLAMADA_RINGING_SECS;
+  dialRequest = dialedNumber = undefined;
+  dialReply = { success: true, message: "Llamada despachada", conversation_id: "conv_tel", sip_call_id: "sip_1" };
   session = authorization = null;
   delete process.env.LLAMADA_PASSWORD;
   delete process.env.LLAMADA_NUMBER_A02;
@@ -100,7 +118,6 @@ test("with the key the browser gets a token and never the key, also when ElevenL
   process.env.ELEVENLABS_API_KEY = KEY;
   await authorizePhone();
   process.env.ELEVENLABS_AGENT_ID = "agent_prueba";
-  process.env.ELEVENLABS_API_BASE = `http://127.0.0.1:${upstream.address().port}`;
 
   const rang = await post("/api/llamadas/ejemplos/incidencia");
   assert.equal(rang.json.simulado, false);
@@ -196,8 +213,8 @@ test("only the configured phone destination is dialed via the local provider fix
   process.env.ELEVENLABS_API_KEY = KEY;
   await authorizePhone();
   process.env.ELEVENLABS_AGENT_ID = "agent_prueba";
+  process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
   process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
-  process.env.ELEVENLABS_API_BASE = `http://127.0.0.1:${upstream.address().port}`;
   process.env.LLAMADA_NUMBER_A02 = "+12025550101";
   const body = {
     transporte: "telefono", to_actor_id: "A02", motivo: "posible_adicional",
@@ -209,6 +226,16 @@ test("only the configured phone destination is dialed via the local provider fix
   const res = await post("/api/llamadas", body);
   assert.equal(res.status, 200);
   assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_A02);
+  assert.equal(dialRequest.path, "/v1/convai/sip-trunk/outbound-call");
+  assert.equal(dialRequest.body.async, true);
+  assert.equal(dialRequest.body.agent_id, "agent_telefono");
+  assert.equal(dialRequest.body.agent_phone_number_id, "phone_fixture");
+  assert.equal(dialRequest.body.telephony_call_config.ringing_timeout_secs, 40);
+  assert.equal(dialRequest.body.conversation_initiation_client_data.dynamic_variables.llamada_id, res.json.llamada_id);
+  const dialed = (await state()).llamadas[0];
+  assert.equal(dialed.celular, "0101");
+  assert.equal(dialed.transport_ref.conversation_id, "conv_tel");
+  assert.ok(!(await get("/api/state")).raw.includes(process.env.LLAMADA_NUMBER_A02), "the full number reaches the screens");
   const path = `/api/llamadas/${res.json.llamada_id}`;
   assert.equal((await post(path + "/contestar")).status, 409);
   assert.equal((await get(path + "/token")).status, 409);
@@ -222,4 +249,137 @@ test("a real voice configuration requires explicit access even on the demo machi
   assert.equal((await get("/api/llamadas/estado")).status, 403);
   await authorizePhone();
   assert.equal((await get("/api/llamadas/estado")).json.real, true);
+});
+
+async function phoneSetup() {
+  process.env.ELEVENLABS_API_KEY = KEY;
+  await authorizePhone();
+  process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
+  process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
+  process.env.LLAMADA_NUMBER_A02 = "+56912345678";
+  process.env.LLAMADA_WEBHOOK_TOKEN = TOKEN;
+}
+async function webhook(path, body, token = TOKEN) {
+  const res = await fetch(base + path, {
+    method: "POST", headers: { "content-type": "application/json", ...(token && { "x-torre-token": token }) }, body: JSON.stringify(body || {}),
+  });
+  const raw = await res.text();
+  return { status: res.status, raw, json: JSON.parse(raw) };
+}
+const ADICIONAL_CALL = {
+  transporte: "telefono", to_actor_id: "A02", motivo: "posible_adicional",
+  contexto: { adicional_message_id: "M16" }, acciones_permitidas: ["registrar_adicional", "descartar", "pedir_evidencia"],
+};
+
+test("a failed SIP dial reports ElevenLabs' message without secrets and closes the call", async () => {
+  await phoneSetup();
+  process.env.SIP_TRUNK_PASSWORD = "clave-sip-de-prueba";
+  dialReply = { success: false, message: `SIP 403 Forbidden for user torre password=${process.env.SIP_TRUNK_PASSWORD} key ${KEY}`, conversation_id: null, sip_call_id: null };
+  try {
+    const res = await post("/api/llamadas", ADICIONAL_CALL);
+    assert.equal(res.status, 502);
+    assert.match(res.json.error, /no pudo hacer la llamada: SIP 403 Forbidden/);
+    for (const secret of [KEY, process.env.SIP_TRUNK_PASSWORD]) assert.ok(!res.raw.includes(secret));
+    assert.equal((await state()).llamadas[0].status, "terminada");
+  } finally {
+    delete process.env.SIP_TRUNK_PASSWORD;
+  }
+});
+
+test("the action webhook needs the torre token and runs only allowed tools of a phone call", async () => {
+  await phoneSetup();
+  const { json } = await post("/api/llamadas", ADICIONAL_CALL);
+  const path = "/api/llamadas/telefono/registrar_adicional";
+  const body = { llamada_id: json.llamada_id, message_id: "M16" };
+
+  delete process.env.LLAMADA_WEBHOOK_TOKEN;
+  assert.equal((await webhook(path, body)).status, 404);
+  process.env.LLAMADA_WEBHOOK_TOKEN = TOKEN;
+  assert.equal((await webhook(path, body, null)).status, 401);
+  assert.equal((await webhook(path, body, TOKEN.replace(/.$/, "x"))).status, 401);
+  assert.equal((await state()).adicionales.length, 0);
+
+  assert.equal((await webhook("/api/llamadas/telefono/confirmar_accion", { llamada_id: json.llamada_id, finding_id: "x" })).status, 403);
+  assert.equal((await webhook("/api/llamadas/telefono/borrar_todo", { llamada_id: json.llamada_id })).status, 400);
+  const ok = await webhook(path, body);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json.ok, true);
+  assert.match(ok.json.resultado, /respaldo N° 07/);
+  assert.equal((await webhook(path, body)).status, 409);
+  const call = (await state()).llamadas.find((c) => c.id === json.llamada_id);
+  assert.equal(call.decisiones.length, 1);
+  assert.equal(call.outcome.destacado, "Respaldo N° 07");
+  assert.equal((await state()).adicionales.length, 1);
+
+  const web = await post("/api/llamadas/ejemplos/incidencia", { ensayo: true });
+  assert.equal((await webhook("/api/llamadas/telefono/confirmar_accion", { llamada_id: web.json.llamada_id })).status, 409);
+});
+
+test("a known number calling the torre opens a llamada about its most urgent pending item", async () => {
+  await phoneSetup();
+  const res = await webhook("/api/llamadas/telefono/inicio", {
+    caller_id: "+56 9 1234 5678", agent_id: "agent_telefono", called_number: "+56229999999", call_sid: "sip_in", conversation_id: "conv_in",
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.json.type, "conversation_initiation_client_data");
+  const vars = res.json.dynamic_variables;
+  const keys = ["obra", "destinatario", "motivo", "apertura", "hechos", "acciones", "pregunta", "llamada_id"];
+  for (const k of keys) assert.ok(typeof vars[k] === "string" && vars[k], `missing variable ${k}`);
+  assert.match(vars.apertura, /^Hola, \S+, habla la torre de control de .+ Tienes \d+ pendientes?; el más urgente es /);
+  const call = (await state()).llamadas.find((c) => c.id === vars.llamada_id);
+  assert.equal(call.to_id, "A02");
+  assert.equal(call.direccion, "entrante");
+  assert.equal(call.transporte, "telefono");
+  assert.equal(call.celular, "5678");
+  assert.equal(call.transport_ref.conversation_id, "conv_in");
+  assert.ok(call.acciones.length);
+
+  const { tool, args } = call.botones.si;
+  const decided = await webhook(`/api/llamadas/telefono/${tool}`, { ...args, llamada_id: call.id });
+  assert.equal(decided.status, 200);
+  assert.ok((await state()).llamadas.find((c) => c.id === call.id).outcome);
+});
+
+test("an unknown number or a bad token gets no llamada and no data of the obra", async () => {
+  await phoneSetup();
+  const obra = (await state()).meta.obra.name;
+  const bad = await webhook("/api/llamadas/telefono/inicio", { caller_id: "+56912345678", conversation_id: "c1" }, "otro-token");
+  assert.equal(bad.status, 401);
+  const unknown = await webhook("/api/llamadas/telefono/inicio", { caller_id: "+56987654321", conversation_id: "c2" });
+  assert.equal(unknown.status, 200);
+  assert.match(unknown.json.dynamic_variables.apertura, /No reconozco este número/);
+  assert.ok(!unknown.raw.includes(obra));
+  assert.equal((await state()).llamadas.length, 0);
+});
+
+test("LLAMADA_TRANSPORTE=telefono sends a call without transporte to the configured cell phone", async () => {
+  await phoneSetup();
+  const invocation = { to_actor_id: "A02", motivo: "posible_adicional", contexto: { adicional_message_id: "M16" }, acciones_permitidas: ["registrar_adicional", "descartar"] };
+  assert.equal((await post("/api/llamadas", invocation)).json.transporte, "webrtc");
+  process.env.LLAMADA_TRANSPORTE = "telefono";
+  assert.equal((await post("/api/llamadas", invocation)).json.transporte, "telefono");
+  assert.equal(dialedNumber, "+56912345678");
+  assert.equal((await post("/api/llamadas", { ...invocation, ensayo: true })).json.transporte, "webrtc");
+  delete process.env.LLAMADA_NUMBER_A02;
+  assert.equal((await post("/api/llamadas", invocation)).json.transporte, "webrtc");
+});
+
+test("the big screen rings the cell phone when only the SIP phone is set up", async () => {
+  await phoneSetup();
+  process.env.LLAMADA_TRANSPORTE = "telefono";
+  const info = (await get("/api/llamadas/estado")).json;
+  assert.equal(info.telefono, true);
+  const { ensayo } = ringMode(info);
+  const rang = await post("/api/llamadas/ejemplos/adicional", { ensayo });
+  assert.equal(rang.status, 200);
+  assert.equal(rang.json.transporte, "telefono");
+  assert.equal(rang.json.simulado, false);
+  assert.equal(dialedNumber, "+56912345678");
+});
+
+test("ensayo is decided per channel: web voice only, phone only, neither, or asked for", () => {
+  assert.deepEqual(ringMode({ webrtc_real: true, telefono_por_defecto: false }), { ensayo: false, canToggle: true });
+  assert.deepEqual(ringMode({ webrtc_real: false, telefono_por_defecto: true }), { ensayo: false, canToggle: true });
+  assert.deepEqual(ringMode({ webrtc_real: false, telefono: true, telefono_por_defecto: false }), { ensayo: true, canToggle: false });
+  assert.deepEqual(ringMode({ webrtc_real: true, telefono_por_defecto: true }, { ensayoParam: true }), { ensayo: true, canToggle: true });
 });

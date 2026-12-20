@@ -1,8 +1,10 @@
 // HTTP side of the llamadas (src/llamada/servicio.mjs). Any piece starts one with POST /api/llamadas;
 // the phone page answers, streams the transcript and runs client tools through the dispatcher.
-import { randomUUID, timingSafeEqual } from "node:crypto";
+// ElevenLabs calls /api/llamadas/telefono/* during a phone call, with x-torre-token instead of the
+// password of the screens.
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { CONFIG, ElevenLabsError, conversationToken, phoneDestination, phoneReady, realCallReady } from "../../llamada/agente.mjs";
-import { ACTIVE, CallError, cardActions, dispatch, endWebCall, llamar } from "../../llamada/servicio.mjs";
+import { ACTIVE, CallError, answerIncoming, cardActions, dispatch, endWebCall, llamar, resumePhoneCalls } from "../../llamada/servicio.mjs";
 import { EJEMPLOS } from "../../llamada/ejemplos.mjs";
 
 const WHO = ["agente", "persona"];
@@ -17,7 +19,31 @@ export function init(store) {
     if (call.outcome) endWebCall(store, call);
     else store.update("llamadas", call.id, { status: "sonando" });
   }
+  resumePhoneCalls(store);
 }
+
+const digest = (v) => createHash("sha256").update(String(v)).digest();
+
+/** ElevenLabs sends LLAMADA_WEBHOOK_TOKEN in x-torre-token. Without the variable the webhooks do not exist. */
+function authorizeWebhook(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const token = process.env.LLAMADA_WEBHOOK_TOKEN;
+  if (!token) throw new CallError(404, "not found");
+  const given = req.headers["x-torre-token"];
+  if (typeof given !== "string" || !timingSafeEqual(digest(given), digest(token))) {
+    throw new CallError(401, "Token de la torre inválido");
+  }
+}
+
+const webhook = (fn) => async (req, res, ctx) => {
+  try {
+    authorizeWebhook(req, res);
+    await fn(req, res, ctx);
+  } catch (err) {
+    if (err instanceof CallError) return ctx.send(err.status, { ok: false, error: err.message });
+    throw err;
+  }
+};
 
 function authorize(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -91,11 +117,38 @@ function cardInvocation(store, { finding_id, a, ensayo }) {
 
 export const routes = [
   {
+    // Conversation initiation webhook: someone calls the torre's number.
+    method: "POST", path: "/api/llamadas/telefono/inicio",
+    handler: webhook(async (req, res, ctx) => {
+      const body = ctx.body || {};
+      const { variables } = await answerIncoming({
+        caller_id: body.caller_id, conversation_id: text(body.conversation_id) || null, call_sid: text(body.call_sid) || null,
+      }, ctx.store);
+      ctx.send(200, { type: "conversation_initiation_client_data", dynamic_variables: variables });
+    }),
+  },
+  {
+    // A webhook tool of the phone agent. Body: the tool's arguments plus llamada_id.
+    method: "POST", path: "/api/llamadas/telefono/:tool",
+    handler: webhook(async (req, res, ctx) => {
+      const { llamada_id, ...args } = ctx.body || {};
+      const call = ctx.store.get("llamadas", text(llamada_id));
+      if (!call) throw new CallError(404, "No existe esa llamada");
+      if (call.transporte !== "telefono") throw new CallError(409, "Esa llamada no es telefónica");
+      const { result } = await dispatch(call.id, ctx.params.tool, args, ctx.store);
+      ctx.send(200, { ok: true, resultado: result });
+    }),
+  },
+  {
     method: "GET", path: "/api/llamadas/estado",
-    handler: guarded((req, res, ctx) => ctx.send(200, {
-      real: realCallReady(), telefono: phoneReady() && ctx.store.all("actors").some(phoneDestination),
-      ejemplos: Object.entries(EJEMPLOS).map(([id, e]) => ({ id, nombre: e.nombre })),
-    })),
+    handler: guarded((req, res, ctx) => {
+      const telefono = phoneReady() && ctx.store.all("actors").some(phoneDestination);
+      ctx.send(200, {
+        real: realCallReady(), webrtc_real: realCallReady(), telefono,
+        telefono_por_defecto: telefono && process.env.LLAMADA_TRANSPORTE === "telefono",
+        ejemplos: Object.entries(EJEMPLOS).map(([id, e]) => ({ id, nombre: e.nombre })),
+      });
+    }),
   },
   {
     // Body: an invocation of llamar(), or { finding_id } to call about a card of /manana.
