@@ -13,9 +13,6 @@
 .ag-card header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .ag-card header b { font-size: 16px; line-height: 1.2; }
 .ag-desc { margin: 0; font-size: 13.5px; color: var(--ink-3); line-height: 1.35; }
-.ag-ico { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line-2); color: var(--ink-2); }
-.ag-card.orq .ag-ico { color: var(--violet-ink); background: var(--violet-soft); border-color: var(--violet-soft); }
-.ag-card.live .ag-ico { color: var(--amber-ink); background: var(--amber-soft); border-color: var(--amber-soft); }
 .ag-state { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--panel-2); color: var(--ink-3); }
 .ag-state.live { color: var(--amber-ink); background: var(--amber-soft); }
 .ag-state.ok { color: var(--green-ink); background: var(--green-soft); }

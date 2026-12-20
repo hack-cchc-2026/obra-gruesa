@@ -22,7 +22,6 @@ const ICON_PATHS = {
   camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
   stairs: '<path d="M3 21h5v-5h5v-5h5V6h3"/>',
   bed: '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
-  whatsapp: '<path d="M3 21l1.7-4.6A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 9.5c0 2.5 2.5 5 5 5l1.2-1.3-1.8-1-.8.6a4 4 0 0 1-2-2l.6-.8-1-1.8z" fill="currentColor" stroke="none"/>',
   send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
@@ -30,7 +29,8 @@ const ICON_PATHS = {
   plan: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h8v9"/><path d="M14 3v7h7"/>',
 };
 const icon = (name, size = 18) =>
-  `<svg class="ico-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
+  name === "whatsapp" ? `<img class="source-mark" src="/assets/whatsapp.svg" width="${size}" height="${size}" alt="">` :
+    `<svg class="ico-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 const ticksSvg = (double) =>
   `<svg width="17" height="11" viewBox="0 0 17 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3 3 6-7"/>${double ? '<path d="M7 9l1 0.6L14 2"/>' : ""}</svg>`;
 
@@ -695,7 +695,7 @@ function renderTabbar() {
     const st = tabStatus(t.id);
     const on = S.tab === t.id;
     return `<button class="tabb ${st.s} ${on ? "on" : ""}" role="tab" id="tabb-${t.id}" aria-selected="${on}" aria-controls="v-${t.id}" data-tab="${t.id}">
-      <span class="ti">${st.s === "done" ? icon("check", 18) : icon(t.icon, 18)}</span><span class="tt"><b>${t.label}</b><small>${esc(st.t)}</small></span></button>`;
+      <span class="ti">${icon(t.icon, 18)}</span><span class="tt"><b>${t.label}</b></span><small>${esc(st.t)}</small></button>`;
   }).join("");
 }
 function showTab(id) {
@@ -1553,7 +1553,7 @@ function renderPhone(anim = true) {
     if (msg.reply) chat += `<div class="bub in"><span class="sim-tag">Ejemplo de respuesta</span>${esc(msg.reply.text)}<span class="meta">${clockOf(msg.reply.at)}</span></div>`;
     else chat += `<span class="ph-wait" id="ph-wait" ${anim ? "hidden" : ""}><i></i>Esperando respuesta</span>`;
   }
-  el.innerHTML = `<div class="ph-band">Seguimiento de avisos</div>
+  el.innerHTML = `<div class="ph-band">${icon("whatsapp", 16)} WhatsApp · Seguimiento de avisos</div>
     <div class="ph-head"><span class="ph-ava">${initials(who.name)}</span><div class="ph-title"><b>${esc(who.name)}</b><span>${esc(who.role)}${who.specialty ? ` · ${esc(who.specialty)}` : ""}</span></div>${m.follow.length > 1 ? `<span class="ph-n">${S.phone.idx + 1} de ${m.follow.length}</span>` : ""}</div>
     <div class="ph-chat" id="ph-chat">${chat}</div>
     ${msg ? (msg.reply ? "" : `<button class="ph-reply" id="ph-reply">Ver ejemplo de respuesta de ${esc(who.name.split(" ")[0])}</button>`)
@@ -1818,7 +1818,7 @@ let logShown = 0;
 function renderAgentes() {
   if (!ag) return;
   const vigentes = S.orq ? { ...S.orq, pendientes: orqWorking() ? Math.max(1, S.orq.pendientes || 0) : 0 } : (orqWorking() ? { pendientes: 1 } : null);
-  $("#ag-grid").innerHTML = ag.agentesHtml(S.agentes, vigentes, { esc, icon });
+  $("#ag-grid").innerHTML = ag.agentesHtml(S.agentes, vigentes, { esc });
   const log = $("#ag-log");
   const grew = logShown > 0 && S.registro.length > logShown && log.children.length > 0;
   if (grew) {

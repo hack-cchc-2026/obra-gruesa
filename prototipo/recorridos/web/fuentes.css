@@ -35,15 +35,6 @@
 .fz-status.err { color: var(--red-ink); }
 
 /* Three actions in one row; each opens its own panel below. */
-.fz-menu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.fz-big { display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 14px 18px; text-align: left; border-radius: var(--radius); border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
-.fz-big:hover { border-color: var(--ink-3); }
-.fz-big[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 -3px 0 var(--brand); }
-.fz-big:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-.fz-big-ico { flex-shrink: 0; color: var(--brand); }
-.fz-big span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fz-big b { font-size: 18px; font-weight: 700; }
-.fz-big small { font-size: 14px; color: var(--ink-3); }
 .fz-note { font-size: 15px; color: var(--ink-2); max-width: 760px; }
 .fz-field input { min-height: 48px; min-width: 220px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--ink); font: inherit; font-size: 16px; }
 .fz-field input:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
@@ -133,12 +124,6 @@ video.fz-thumb { width: min(100%, 360px); height: auto; object-fit: contain; }
   .fz-drop p { min-width: 0; }
   .fz-row, .fz-field, .fz-field select, .fz-row .fz-btn { width: 100%; }
   .fz-field select { min-width: 0; }
-  .fz-actions .fz-btn.quiet { margin-left: 0; }
-  .fz-menu { gap: 6px; }
-  .fz-big { flex-direction: column; justify-content: center; text-align: center; gap: 6px; min-height: 96px; padding: 10px 6px; }
-  .fz-big span { align-items: center; }
-  .fz-big b { font-size: 14.5px; line-height: 1.2; }
-  .fz-big small { display: none; }
   .fz-field input { min-width: 0; width: 100%; }
   .fz-contact-form .fz-btn { width: 100%; }
   .fz-grow, .fz-pick { min-width: 0; max-width: none; }

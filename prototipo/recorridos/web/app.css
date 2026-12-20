@@ -39,7 +39,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 16px; line-height: 1.35; color: var(--ink); background: var(--bg);
   -webkit-font-smoothing: antialiased; overflow: hidden;
   font-variant-numeric: tabular-nums;
@@ -263,7 +263,7 @@ button { font: inherit; color: inherit; }
 .pop-body p { margin: 0; font-size: 16px; color: var(--ink-2); line-height: 1.35; }
 .pop-body small { font-size: 13px; color: var(--ink-3); }
 
-.tr-btn { align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--green) 50%, transparent); background: transparent; color: var(--green-ink); font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.tr-btn { align-self: flex-start; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--green); background: var(--green-soft); color: var(--green-ink); font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .acc-note { font-size: 14px; color: var(--ink-3); text-align: center; }
 .acc-done { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 10px; background: color-mix(in srgb, var(--green) 12%, transparent); border: 1px solid color-mix(in srgb, var(--green) 50%, transparent); color: var(--green-ink); font-size: 17px; font-weight: 650; margin-top: auto; animation: slidein 0.5s both; }
 .acc-done small { display: block; color: var(--ink-2); font-weight: 500; font-size: 14px; margin-top: 2px; }
@@ -273,7 +273,7 @@ button { font: inherit; color: inherit; }
 .phone-side { font-size: 14px; color: var(--ink-3); text-align: center; min-height: 20px; }
 .phone { width: 372px; flex: 1; min-height: 0; max-height: 700px; border-radius: 40px; background: #efeae2; box-shadow: 0 0 0 9px #0a0b0d, 0 0 0 10px #3a3d44, 0 30px 70px rgba(0, 0, 0, 0.6); overflow: hidden; display: flex; flex-direction: column; transform: translateX(520px) rotate(4deg); opacity: 0; transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.05), opacity 0.4s; color: #111b21; }
 .phone.in { transform: none; opacity: 1; }
-.ph-band { height: 26px; flex-shrink: 0; display: grid; place-items: center; background: #1c1b19; color: var(--hazard); font-size: 12px; font-weight: 700; padding-top: 4px; }
+.ph-band { height: 30px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: #0B1F3A; color: #fff; font-size: 12px; font-weight: 700; }
 .ph-head { height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #008069; color: #fff; }
 .ph-ava { width: 40px; height: 40px; border-radius: 50%; background: #dfe5e7; color: #54656f; display: grid; place-items: center; font-weight: 700; font-size: 15px; flex-shrink: 0; }
 .ph-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }

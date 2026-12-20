@@ -32,6 +32,8 @@ test("each agent card shows its state, the last file it read and whether it uses
   assert.match(html, /class="ag-card orq ok"/);
   assert.match(html, /1 revisión listas · respuesta del modelo guardada \(caché\)/);
   assert.match(html, /data-agente="whatsapp" aria-label="Agente WhatsApp: Listo"/);
+  assert.match(html, /src="\/assets\/whatsapp\.svg" alt=""/);
+  assert.match(html, /src="\/assets\/insite-icon\.svg" alt=""/);
   assert.match(html, /Último: WhatsApp · Luis \(capataz\)/);
   assert.match(html, /<ul class="ag-files"><li>WhatsApp · Sofía \(capataz\)<\/li><\/ul>/);
   assert.match(html, /aria-label="Agente de video: Trabajando"[\s\S]*Todavía no lee nada[\s\S]*Usa modelo/);

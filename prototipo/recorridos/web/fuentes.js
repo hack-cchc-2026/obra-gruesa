@@ -4,6 +4,8 @@
 // /api/fuentes/ejemplo, the SSE event `fuentes` with the whole payload, and the creator routes of
 // routes/creador.mjs (POST /api/agentes/crear, POST /api/agentes/:tipo/activar, GET /api/agentes/creados).
 
+import { sourceMark } from "./source-marks.js";
+
 const TIPOS = [
   ["video", "Video del recorrido"],
   ["planificacion", "Planificación del día"],
@@ -98,13 +100,6 @@ const dia = (iso) => new Intl.DateTimeFormat("es-CL", { timeZone: TZ, weekday: "
 const cuando = (iso) => `${dia(iso)} · ${hora(iso)}`;
 
 const VIDEO = /\.(mp4|mov|m4v|webm)$/i;
-const svg = (d) => `<svg class="fz-big-ico" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const ICONO = {
-  agregar: svg('<path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
-  cargadas: svg('<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'),
-  contactos: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
-};
-
 // Contacts never leave the browser: no request, no log, gone when the demo tab closes.
 const CONTACTOS = "recorridos.contactos";
 export function cleanPhone(raw) {
@@ -159,8 +154,50 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
       <span class="fz-sim">Chat de la obra · sin conexión a Meta</span>
     </header>
 
+    <div class="fz-workspace">
+    <div class="fz-ingestion">
+    <p class="fz-status" data-status role="status" aria-live="polite"></p>
+    <section class="fz-card" id="fz-p-agregar" aria-label="Agregar archivos">
+      <h2>Ingesta de obra</h2>
+      <div class="fz-drop" data-drop>
+        <p><b>Arrastra aquí un archivo</b><span>Video (.mp4, .mov), foto (.jpg, .png), documentos (.pdf), cartas Gantt (.xlsx, .csv) o chats de WhatsApp (.txt)</span></p>
+        <div class="fz-row">
+          <label class="fz-field">Tipo de fuente
+            <select data-tipo>
+              <option value="">Detectar por el archivo</option>
+              ${TIPOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}
+            </select>
+          </label>
+          <button type="button" class="fz-btn primary" data-elegir>Elegir archivo</button>
+          <input type="file" data-file hidden>
+        </div>
+      </div>
+      <button type="button" class="fz-btn ghost" data-ejemplo>Cargar fuentes de ejemplo</button>
+    </section>
+
+    <section class="fz-card" aria-labelledby="fz-types-title">
+      <h2 id="fz-types-title">Formatos de entrada</h2>
+      <ul class="fz-types">${TIPOS.map(([type, label]) => `<li>${sourceMark(type, 28)}${label}</li>`).join("")}</ul>
+    </section>
+
+    <section class="fz-card fz-nuevo" aria-labelledby="fz-nuevo-t">
+        <h2 id="fz-nuevo-t">Nuevo tipo de fuente</h2>
+        <p class="fz-note">¿Llega un archivo que ningún agente lee? Escribe qué es y sube un ejemplo: un PDF, una imagen, un CSV o un texto. El creador arma un agente nuevo, lo prueba con ese ejemplo y tú lo activas.</p>
+        <form class="fz-row" data-nuevo novalidate>
+          <label class="fz-field fz-grow">Qué tipo de archivo es<input name="tipo" maxlength="60" placeholder="Por ejemplo: guía de despacho" autocomplete="off" required></label>
+          <div class="fz-field">Archivo de ejemplo
+            <button type="button" class="fz-btn ghost fz-pick" data-nuevo-elegir><span data-nuevo-nombre>Elegir ejemplo</span></button>
+          </div>
+          <input type="file" data-nuevo-file accept=".pdf,.jpg,.jpeg,.png,.csv,.txt" hidden>
+          <button type="submit" class="fz-btn primary" data-nuevo-crear>Crear agente</button>
+        </form>
+        <button type="button" class="fz-btn quiet fz-demo" data-nuevo-demo>Leer una guía de despacho de ejemplo</button>
+        <div data-propuesta></div>
+    </section>
+    </div>
+    <div class="fz-inbox">
     <section class="fz-card" aria-labelledby="fz-wsp-title">
-      <h2 id="fz-wsp-title">Mensaje de terreno</h2>
+      <h2 id="fz-wsp-title">${sourceMark("whatsapp", 28)} Mensaje de terreno</h2>
       <form data-wsp>
         <div class="fz-row">
           <label class="fz-field">Quién escribe <select name="actor_id" required></select></label>
@@ -180,54 +217,13 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
         </figure>`).join("")}
     </details>
 
-    <div class="fz-menu" role="group" aria-label="Fuentes">
-      <button type="button" class="fz-big" data-open="agregar" aria-controls="fz-p-agregar">${ICONO.agregar}<span><b>Agregar archivos</b><small>Video, fotos, documentos o un tipo nuevo</small></span></button>
-      <button type="button" class="fz-big" data-open="cargadas" aria-controls="fz-p-cargadas">${ICONO.cargadas}<span><b>Ver fuentes cargadas</b><small data-count>Ninguna todavía</small></span></button>
-      <button type="button" class="fz-big" data-open="contactos" aria-controls="fz-p-contactos">${ICONO.contactos}<span><b>Agregar contactos</b><small data-ccount>Para conectar el WhatsApp</small></span></button>
-    </div>
-    <p class="fz-status" data-status role="status" aria-live="polite"></p>
-
-    <section class="fz-card" id="fz-p-agregar" data-panel="agregar" aria-label="Agregar archivos">
-      <div class="fz-drop" data-drop>
-        <p><b>Arrastra aquí un archivo</b><span>Video (.mp4, .mov), foto (.jpg, .png), planificación, orden de compra o plano (.pdf), carta Gantt (.xlsx, .csv) o el chat de WhatsApp exportado sin archivos (.txt)</span></p>
-        <div class="fz-row">
-          <label class="fz-field">Tipo de fuente
-            <select data-tipo>
-              <option value="">Detectar por el archivo</option>
-              ${TIPOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}
-            </select>
-          </label>
-          <button type="button" class="fz-btn primary" data-elegir>Elegir archivo</button>
-          <input type="file" data-file hidden>
-        </div>
-      </div>
-      <div class="fz-row fz-actions">
-        <button type="button" class="fz-btn ghost" data-ejemplo>Cargar fuentes de ejemplo</button>
-      </div>
-
-      <div class="fz-nuevo" aria-labelledby="fz-nuevo-t">
-        <h2 id="fz-nuevo-t">Nuevo tipo de fuente</h2>
-        <p class="fz-note">¿Llega un archivo que ningún agente lee? Escribe qué es y sube un ejemplo: un PDF, una imagen, un CSV o un texto. El creador arma un agente nuevo, lo prueba con ese ejemplo y tú lo activas.</p>
-        <form class="fz-row" data-nuevo novalidate>
-          <label class="fz-field fz-grow">Qué tipo de archivo es<input name="tipo" maxlength="60" placeholder="Por ejemplo: guía de despacho" autocomplete="off" required></label>
-          <div class="fz-field">Archivo de ejemplo
-            <button type="button" class="fz-btn ghost fz-pick" data-nuevo-elegir><span data-nuevo-nombre>Elegir ejemplo</span></button>
-          </div>
-          <input type="file" data-nuevo-file accept=".pdf,.jpg,.jpeg,.png,.csv,.txt" hidden>
-          <button type="submit" class="fz-btn primary" data-nuevo-crear>Crear agente</button>
-        </form>
-        <button type="button" class="fz-btn quiet fz-demo" data-nuevo-demo>Leer una guía de despacho de ejemplo</button>
-        <div data-propuesta></div>
-      </div>
-    </section>
-
-    <section class="fz-card" id="fz-p-cargadas" data-panel="cargadas" aria-labelledby="fz-list-t" hidden>
-      <div class="fz-card-h"><h2 id="fz-list-t">Fuentes cargadas</h2><button type="button" class="fz-btn quiet" data-vaciar>Vaciar fuentes</button></div>
+    <section class="fz-card" id="fz-p-cargadas" aria-labelledby="fz-list-t">
+      <div class="fz-card-h"><div><h2 id="fz-list-t">Fuentes cargadas</h2><small data-count>Ninguna todavía</small></div><button type="button" class="fz-btn quiet" data-vaciar>Vaciar fuentes</button></div>
       <div data-list></div>
     </section>
 
-    <section class="fz-card" id="fz-p-contactos" data-panel="contactos" aria-labelledby="fz-con-t" hidden>
-      <div class="fz-card-h"><h2 id="fz-con-t">Contactos de WhatsApp</h2></div>
+    <details class="fz-card" id="fz-p-contactos">
+      <summary><b>Contactos de WhatsApp</b> <small data-ccount></small></summary>
       <p class="fz-note">Organiza los contactos del chat de la obra. Los números se guardan solo en esta pestaña.</p>
       <div class="fz-who" data-autores></div>
       <form class="fz-row fz-contact-form" data-contacto novalidate>
@@ -236,7 +232,9 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
         <button type="submit" class="fz-btn primary">Agregar contacto</button>
       </form>
       <ul class="fz-contacts" data-contactos></ul>
-    </section>`;
+    </details>
+    </div>
+    </div>`;
 
   const $ = (sel) => rootEl.querySelector(sel);
   const fileInput = $("[data-file]");
@@ -307,7 +305,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     $("[data-count]").textContent = data.fuentes.length ? `${data.fuentes.length} ${data.fuentes.length === 1 ? "fuente cargada" : "fuentes cargadas"}` : "Ninguna todavía";
     $("[data-list]").innerHTML = groups.length
       ? groups.map((g) => `<section class="fz-agente" aria-label="${esc(g.nombre)}">
-          <h3 class="fz-group">${esc(g.nombre)}${g.creado ? ` <em class="fz-estado ${g.ficha.estado}">${g.ficha.estado === "activo" ? "Creado · activo" : "Creado · borrador"}</em>` : ""}
+          <h3 class="fz-group">${sourceMark(g.tipo)}${esc(g.nombre)}${g.creado ? ` <em class="fz-estado ${g.ficha.estado}">${g.ficha.estado === "activo" ? "Creado · activo" : "Creado · borrador"}</em>` : ""}
             <span>${g.total > ULTIMOS ? `Últimos ${ULTIMOS} de ${g.total}` : `${g.total} ${g.total === 1 ? "archivo" : "archivos"}`}</span></h3>
           ${g.archivos.length ? `<ul class="fz-boxes">${g.archivos.map(boxHtml).join("")}</ul>` : `<p class="fz-empty">Todavía no procesa archivos.</p>`}
         </section>`).join("")
@@ -347,11 +345,6 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
       ? contacts.map((c, i) => `<li><span class="fz-avatar" aria-hidden="true">${esc(c.nombre.slice(0, 1).toUpperCase())}</span><div><b>${esc(c.nombre)}</b><small>${esc(c.telefono)}</small></div><button type="button" class="fz-btn quiet" data-quitar="${i}" aria-label="Quitar a ${esc(c.nombre)}">Quitar</button></li>`).join("")
       : `<li class="fz-empty">Sin contactos todavía.</li>`;
     $("[data-ccount]").textContent = contacts.length ? `${contacts.length} ${contacts.length === 1 ? "contacto conectado" : "contactos conectados"}` : "Para conectar el WhatsApp";
-  }
-
-  function open(name) {
-    for (const btn of rootEl.querySelectorAll("[data-open]")) btn.setAttribute("aria-pressed", String(btn.dataset.open === name));
-    for (const panel of rootEl.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== name;
   }
 
   let last = "";
@@ -486,7 +479,6 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     }, "Agente activado. Ya aparece en Ver fuentes cargadas.");
   });
 
-  for (const btn of rootEl.querySelectorAll("[data-open]")) btn.addEventListener("click", () => open(btn.dataset.open));
   const form = $("[data-contacto]");
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -515,7 +507,6 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     status(`Se quitó a ${gone.nombre}.`, "ok");
   });
 
-  open("agregar");
   renderList();
   renderContacts();
   const composer = $("[data-wsp]");
