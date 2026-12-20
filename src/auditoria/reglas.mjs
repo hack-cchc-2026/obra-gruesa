@@ -1,4 +1,5 @@
 const SITE_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
+const HOUR = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar))\b/;
 const MISSING_SUPPLY = /\b(?<!\bno )falt(?:a|an|aba|aban|o|aron)\s+(?:(?:el|la|los|las|un|uno|una|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?)\b/;
 const CREW_NAMES = { "Carpintería": ["carpintero", "carpinteros"] };
@@ -49,7 +50,7 @@ function normalizeUpdate(update, items, today) {
   if (matches.length !== 1) return null;
   const [item] = matches;
   return {
-    message_id: update.id, author_id: update.from_id, item_id: item.id, front_id: item.front_id,
+    message_id: update.id, author_id: update.from_id, occurred_at: update.at, item_id: item.id, front_id: item.front_id,
     raw: { text, photo: update.photo },
   };
 }
@@ -83,6 +84,7 @@ function frontIssues(item, items, updates) {
     const proof = evidence(photo ? "foto" : "mensaje", description || updateText(update) || "El frente no quedó listo",
       update.message_id || update.id);
     if (photo) proof.photo = photo;
+    Object.assign(proof, { author_id: update.author_id ?? null, at: update.occurred_at ?? update.at ?? null });
     const refs = update.item_id && update.item_id !== item.id ? [proof.ref, update.item_id] : [proof.ref];
     const source = items.find((row) => row.id === update.item_id);
     return { ...issue("frente_no_listo", proof, refs, update.author_id), subject: source?.name };
@@ -188,7 +190,20 @@ function cardTitle(item, primary) {
   return short && short.length <= 28 ? short : fallback;
 }
 
-function makeCard(item, commitment, issues, id, actors) {
+// Each piece of evidence says who reported it and when (Chile time), so the oficina técnica can check it.
+function sign(proof, actors, contact = null) {
+  const nameOf = (id) => actors.find((actor) => actor.id === id)?.name;
+  if (proof.kind === "restriccion") {
+    return contact && nameOf(contact) ? { ...proof, owner_id: contact, text: `${proof.text} · ${nameOf(contact)}` } : proof;
+  }
+  if (!proof.author_id || !proof.at) return proof;
+  const who = `${nameOf(proof.author_id) || "Terreno"}, ${HOUR.format(new Date(proof.at))}`;
+  if (proof.kind !== "foto") return { ...proof, text: `${who}: "${proof.text}"` };
+  return { ...proof, text: `Foto de ${who}${proof.text.startsWith("sin texto") ? ", " : ": "}${proof.text}` };
+}
+
+function makeCard(item, commitment, found, id, actors) {
+  const issues = found.map((row) => ({ ...row, proof: sign(row.proof, actors, row.contact) }));
   const primary = issues[0];
   const blockedBy = issues.length === 1 ? primary.blockedBy ?? null : null;
   const status = blockedBy ? "depende" : primary ? "en_riesgo" : "listo";

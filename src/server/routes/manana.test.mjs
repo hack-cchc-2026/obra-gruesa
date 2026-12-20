@@ -128,3 +128,12 @@ test("running the audit again keeps a sent WhatsApp as sent", async () => {
   assert.equal(again.history.length, 1);
   assert.equal((await post(`/api/findings/${card.id}/action`)).status, 409);
 });
+
+test("the server cards say who wrote each message and at what Chile time", async () => {
+  await reset();
+  await post("/api/audit");
+  const card = (await state()).findings.find((c) => c.item_id === "P07");
+  assert.equal(card.face_evidence.ref, "M11");
+  assert.equal(card.face_evidence.author_id, "A05");
+  assert.match(card.face_evidence.text, /^Jorge Muñoz, 16:45: "/);
+});

@@ -79,7 +79,7 @@ test("a photo reading classified as a visible blocker does not need a text patte
   update.what_happened = "El acceso a la oficina está ocupado por escombros";
   const office = () => reviewTomorrow(input).find((card) => card.item_id === "P07");
   assert.deepEqual(office().reasons.map(({ type }) => type), ["frente_no_listo", "restriccion_pendiente"]);
-  assert.equal(office().face_evidence.text, update.what_happened);
+  assert.ok(office().face_evidence.text.endsWith(update.what_happened));
   update.useful_for_decisions = false;
   assert.deepEqual(office().reasons.map(({ type }) => type), ["restriccion_pendiente"]);
   update.useful_for_decisions = true;
@@ -176,4 +176,12 @@ test("the WhatsApp about an unfinished front names the partida that has to finis
   const card = reviewTomorrow(scene()).find((row) => row.item_id === "P07");
   assert.equal(card.action.to_id, "A05");
   assert.match(card.action.text, /canalización eléctrica oficina 7/);
+});
+
+test("message and constraint evidence say who reported it and when, in Chile time", () => {
+  const card = reviewTomorrow(scene()).find((row) => row.item_id === "P07");
+  assert.equal(card.face_evidence.author_id, "A05");
+  assert.match(card.face_evidence.text, /^Jorge Muñoz, 16:45: "/);
+  assert.ok(card.evidence.includes(card.face_evidence));
+  assert.equal(card.evidence.find((row) => row.kind === "restriccion").owner_id, "A07");
 });
