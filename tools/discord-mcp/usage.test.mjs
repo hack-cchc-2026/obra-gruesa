@@ -68,12 +68,16 @@ test("an overlapping call waits for the pending post and still posts when it fai
   assert.deepEqual(await waiting, { sent: "sent" });
 });
 
-test("a post that never answers times out and frees the next call", async () => {
+test("a slow post answers the caller after the timeout, still counts when sent, and is never sent twice", async () => {
   const report = usageReporter(() => start, 20);
-  const stuck = report({ windows: [fiveHour(20)], memory: "m" }, () => new Promise(() => {}));
-  const next = report({ windows: [fiveHour(20)], memory: "m" }, async () => "sent");
-  await assert.rejects(stuck, /did not answer/);
-  assert.deepEqual(await next, { sent: "sent" });
+  let answer;
+  const posted = [];
+  const slow = report({ windows: [fiveHour(20)], memory: "m" }, () => new Promise((resolve) => { answer = resolve; }).then((v) => (posted.push(v), v)));
+  assert.match((await slow).reason, /did not answer in 0.02 s.*Do not retry/);
+  const retry = report({ windows: [fiveHour(20)], memory: "m" }, async () => (posted.push("again"), "again"));
+  answer("sent late");
+  assert.match((await retry).reason, /Nothing posted/);
+  assert.deepEqual(posted, ["sent late"]);
 });
 
 test("an overlapping call after a sent post sees it and skips", async () => {

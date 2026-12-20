@@ -48,8 +48,8 @@ function history(env) {
     throw new Error("RUN_ID and RUN_ATTEMPT must describe the CI run.");
   }
   const result = (runId, n) => {
-    const { conclusion, updated_at } = api(`repos/${repo}/actions/runs/${runId}/attempts/${n}`, "{conclusion, updated_at}");
-    return { runId, attempt: n, conclusion, finished_at: updated_at };
+    const { status, conclusion, updated_at } = api(`repos/${repo}/actions/runs/${runId}/attempts/${n}`, "{status, conclusion, updated_at}");
+    return { runId, attempt: n, status, conclusion, finished_at: updated_at };
   };
   const withSignature = (r) => {
     const failed = api(`repos/${repo}/actions/runs/${r.runId}/attempts/${r.attempt}/jobs?per_page=100`,
@@ -61,13 +61,17 @@ function history(env) {
     return { ...r, signature: signature(r.conclusion, failedJobs) };
   };
   const run = withSignature({ ...result(id, attempt), conclusion: env.CONCLUSION });
-  const earlier = [];
-  for (let n = 1; n < attempt; n++) earlier.push(result(id, n));
+  // Every attempt of every run on this commit: a run being re-run still has its finished attempts.
+  const attempts = [];
+  for (let n = 1; n < attempt; n++) attempts.push(result(id, n));
   const others = api(
-    `repos/${repo}/actions/workflows/${env.WORKFLOW_ID}/runs?head_sha=${env.HEAD_SHA}&status=completed&per_page=50`,
-    "[.workflow_runs[] | {runId: .id, attempt: .run_attempt, conclusion, finished_at: .updated_at}]",
+    `repos/${repo}/actions/workflows/${env.WORKFLOW_ID}/runs?head_sha=${env.HEAD_SHA}&per_page=50`,
+    "[.workflow_runs[] | {id, run_attempt}]",
   );
-  earlier.push(...others.filter((other) => other.runId !== id));
+  for (const other of others.filter((r) => r.id !== id)) {
+    for (let n = 1; n <= other.run_attempt; n++) attempts.push(result(other.id, n));
+  }
+  const earlier = attempts.filter((r) => r.status === "completed");
   // Only the result just before this one needs its signature.
   const previous = previousResult(run, earlier);
   return { run, earlier: earlier.map((other) => (other === previous && FAILED.has(other.conclusion) ? withSignature(other) : other)) };

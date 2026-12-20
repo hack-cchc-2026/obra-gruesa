@@ -42,7 +42,9 @@ export function usageDecision({ windows, memory = "" }, last = {}, now) {
 export const POST_TIMEOUT_MS = 20_000;
 
 // One reporter per MCP server process. Calls run one at a time, so an overlapping call decides
-// only after the pending post was sent, failed or timed out, and a failed post never makes it skip.
+// only after the pending post was sent or failed, and a failed post never makes it skip. A caller
+// waits at most `postTimeout`: then it gets a reason, while the post goes on in the queue and
+// still counts once Discord answers, so a slow post is never sent twice.
 export function usageReporter(now = Date.now, postTimeout = POST_TIMEOUT_MS) {
   let last;
   let queue = Promise.resolve();
@@ -50,19 +52,15 @@ export function usageReporter(now = Date.now, postTimeout = POST_TIMEOUT_MS) {
     const run = queue.then(async () => {
       const decision = usageDecision(call, last, now());
       if (decision.reason) return decision;
-      let timer;
-      const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error(`The post to agent-status did not answer in ${postTimeout / 1000} s.`)), postTimeout);
-      });
-      try {
-        const sent = await Promise.race([post(), timeout]);
-        last = decision.state;
-        return { sent };
-      } finally {
-        clearTimeout(timer);
-      }
+      const sent = await post();
+      last = decision.state;
+      return { sent };
     });
     queue = run.catch(() => {});
-    return run;
+    let timer;
+    const slow = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ reason: `Nothing confirmed yet: Discord did not answer in ${postTimeout / 1000} s. This report or the one before it is still in the queue and posts once Discord answers. Do not retry; put urgent memory notes in your work thread.` }), postTimeout);
+    });
+    return Promise.race([run, slow]).finally(() => clearTimeout(timer));
   };
 }

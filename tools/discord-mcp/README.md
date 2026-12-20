@@ -118,8 +118,8 @@ A window that moved 5 points or more or appeared posts earlier, and so does a wi
 time passed and that now reports a later reset time. Memory notes that differ from the last ones
 this session posted post 10 minutes after its last post, with the quota if one was measured, or
 with both windows shown as `unavailable` (for example when the Codex read fails). A skipped call
-posts nothing and returns the reason as the tool result. Do not retry it. A post that Discord does
-not answer in 20 seconds fails.
+posts nothing and returns the reason as the tool result. Do not retry it. When Discord does not
+answer in 20 seconds, the call returns and the report stays queued; it posts once Discord answers.
 
 Reports show percent used, percent remaining, observation time, and UTC reset times.
 An unavailable 5-hour window does not mean 0% used or unlimited usage.
