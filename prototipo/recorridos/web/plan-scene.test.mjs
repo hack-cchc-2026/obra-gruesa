@@ -17,22 +17,22 @@ test("a staircase has an opening at its foot but not onto the lower floor at its
   assert.equal(wallAt(10), true);
 });
 
-test("a calibrated reconstruction starts at its own viewpoint and allows exploration across gaps", () => {
+function testScene() {
   const element = () => ({
     append() {}, replaceChildren() {}, addEventListener() {}, setAttribute() {},
     style: { setProperty() {} }, clientWidth: 640, clientHeight: 400,
     offsetWidth: 30, offsetHeight: 20,
   });
-  let position;
+  let camera;
   class WebGLRenderer {
     domElement = element();
     getPixelRatio() { return 1; }
     setPixelRatio() {}
     setSize() {}
-    render(scene, camera) {
+    render(scene, activeCamera) {
       scene.updateMatrixWorld();
-      camera.updateMatrixWorld();
-      position = camera.position.clone();
+      activeCamera.updateMatrixWorld();
+      camera = activeCamera;
     }
   }
   const createPlanScene = runInNewContext(
@@ -46,6 +46,23 @@ test("a calibrated reconstruction starts at its own viewpoint and allows explora
     select() {}, selected: () => "F01", label: () => "Acceso", status: () => ({ label: "En curso", color: "#fff" }),
   });
   view.setLevel({ w: 4, h: 4 }, [{ id: "F01", x: 0, y: 0, w: 4, h: 4 }]);
+  return { view, camera: () => camera };
+}
+
+test("a calibrated reconstruction preserves a downward pitch while facing +Z", () => {
+  const { view, camera } = testScene();
+  const direction = new THREE.Vector3(0, -.6, .8);
+  const scan = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2));
+  scan.name = "Recorrido";
+  scan.userData.viewpoints = JSON.stringify([{ position: [0, 1, 0], direction: direction.toArray() }]);
+  view.setModel(scan, true);
+  view.setMode("walk");
+  view.setVisible(true);
+  assert.ok(camera().getWorldDirection(new THREE.Vector3()).distanceTo(direction) < 1e-10);
+});
+
+test("a calibrated reconstruction starts at its own viewpoint and allows exploration across gaps", () => {
+  const { view, camera } = testScene();
   const scan = new THREE.Group();
   scan.name = "Recorrido";
   scan.userData.viewpoints = JSON.stringify([{ position: [20, 1.55, 20], direction: [0, 0, -1] }]);
@@ -61,6 +78,7 @@ test("a calibrated reconstruction starts at its own viewpoint and allows explora
   view.setModel(scan, true);
   view.setMode("walk");
   view.setVisible(true);
+  const { position } = camera();
   assert.deepEqual(position.toArray(), [20, 1.55, 20]);
   view.step("right");
   assert.ok(position.x > 20.5, "incomplete geometry does not block movement across a gap");
