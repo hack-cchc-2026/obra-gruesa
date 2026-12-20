@@ -57,11 +57,11 @@ const receivedAt = (file) => { const m = /recibido-\d{4}-\d{2}-\d{2}-(\d{2})(\d{
 
 const STATE_LABEL = { sin_empezar: "Sin empezar", en_curso: "En curso", terminado: "Terminado", bloqueado: "Bloqueado", no_visto: "No visto", cumplida: "Cumplida", pendiente: "Pendiente" };
 const VERDICT = {
-  avance: { label: "Avance", color: "#4fdc96", dot: "var(--green)" },
-  sin_cambio: { label: "Sin cambio", color: "#ffb547", dot: "var(--amber)" },
-  fuera_de_programa: { label: "Fuera de programa", color: "#f2b705", dot: "var(--hazard)" },
-  retroceso: { label: "Retroceso", color: "#ff7b6f", dot: "var(--red)" },
-  no_visto: { label: "No visto", color: "#9d988f", dot: "var(--ink-4)" },
+  avance: { label: "Avance", color: "#7fc794", dot: "var(--green)" },
+  sin_cambio: { label: "Sin cambio", color: "#e4ac55", dot: "var(--amber)" },
+  fuera_de_programa: { label: "Fuera de programa", color: "#de9f27", dot: "var(--hazard)" },
+  retroceso: { label: "Retroceso", color: "#e58b7c", dot: "var(--red)" },
+  no_visto: { label: "No visto", color: "#b0a893", dot: "var(--ink-4)" },
 };
 const MARK = {
   cumplido: { glyph: "✓", word: "cumplido", color: "var(--green)" },
@@ -775,7 +775,7 @@ function renderReviewCard(animate) {
   wipe.classList.toggle("source-only", !hasFrames);
   wipe.style.setProperty("--mc", v.color);
   const before = changeLabel(c, "before"), after = changeLabel(c, "after");
-  $("#wipe-before").innerHTML = hasFrames ? shotHtml(c.before, W, H, { color: "#cfcac1", label: before.label, anim: animate, frontId: c.front_id }) : "";
+  $("#wipe-before").innerHTML = hasFrames ? shotHtml(c.before, W, H, { color: "#d9d3c3", label: before.label, anim: animate, frontId: c.front_id }) : "";
   $("#wipe-after").innerHTML = hasFrames
     ? shotHtml(c.after, W, H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id, align: "right" })
     : photo
