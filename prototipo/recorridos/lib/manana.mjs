@@ -42,10 +42,10 @@ export function tomorrowRisks({ obra, changes, plan_update, observaciones = [], 
     const reasons = [];
     const ready = [];
     const messages = new Map();
-    function follow(to, text) {
+    function follow(to, text, blocker = null) {
       if (to == null) return;
       if (!messages.has(to)) messages.set(to, []);
-      messages.get(to).push(text);
+      messages.get(to).push({ text, blocker });
     }
 
     const reported = blockers.get(id);
@@ -53,7 +53,7 @@ export function tomorrowRisks({ obra, changes, plan_update, observaciones = [], 
       const text = `WhatsApp: «${reported.texto}»`;
       reasons.push({ type: "bloqueo_informado", text, refs: [reported.fuente_id] });
       const request = reported.faltan_marcaciones ? "¿Puedes confirmar quién falta por marcar y completar la tarja?" : "¿Qué falta para liberar el frente y a qué hora queda listo?";
-      follow(item.responsible_id, `Para «${item.name}»: ${request}`);
+      follow(item.responsible_id, `Para «${item.name}»: ${request}`, text);
     }
 
     for (const constraint of obra.constraints.filter(entry => entry.item_id === id)) {
@@ -118,8 +118,9 @@ export function tomorrowRisks({ obra, changes, plan_update, observaciones = [], 
       }
       if (status === 'listo' && blockerByItem.has(id)) status = 'depende';
     }
-    const followups = [...messages].map(([to_id, texts]) => ({
-      to_id, channel: 'whatsapp', text: texts.join(' '),
+    const followups = [...messages].map(([to_id, parts]) => ({
+      to_id, channel: 'whatsapp', text: parts.map(({ text }) => text).join(' '),
+      blocker: parts.find(({ blocker }) => blocker)?.blocker ?? null,
     }));
     cards.push({ item_id: id, commitment_id: commitments.get(id) ?? null, date, status, reasons, ready, follow: followups });
   }
@@ -133,6 +134,12 @@ export function tomorrowRisks({ obra, changes, plan_update, observaciones = [], 
   return numberedCards.map(card => ({
     ...card, blocked_by: cardIds.get(blockerByItem.get(card.item_id)) ?? null,
   }));
+}
+
+export function matchesFollowup(message, mananaId, follow) {
+  return message.manana_id === mananaId && message.to_id === follow.to_id &&
+    (message.blocker ?? null) === (follow.blocker ?? null) &&
+    (message.request === undefined || message.request === follow.text);
 }
 
 export function reviewedRisks({ obra, changes = [], plan, risks, decisions = {}, observaciones = [] }) {

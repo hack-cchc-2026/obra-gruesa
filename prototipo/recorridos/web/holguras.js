@@ -81,7 +81,7 @@ function impact(row, esc) {
   return row.delay ? `<div class="schedule-impact"><b>+${days(row.delay)}</b> · ${status}${effects.length ? `<br>→ ${effects.join(", ")}` : ""}</div>` : "";
 }
 
-export function scheduleHtml(obra, plan, { esc, extraName }) {
+export function scheduleHtml(obra, plan, { esc, extraName, followup = () => "" }) {
   const { rows, groups, milestone } = forecast(obra, plan);
   const first = Math.min(day(obra.today), ...rows.map(r => r.start));
   const last = Math.max(day(obra.today), ...rows.map(r => r.finish), ...rows.map(r => r.end));
@@ -104,7 +104,7 @@ export function scheduleHtml(obra, plan, { esc, extraName }) {
     return `<div class="schedule-row ${row.critical ? "critical" : ""}" data-task="${esc(item.id)}" data-after="${previous.map(p => esc(p.item.id)).join(" ")}">
       <div><strong>${esc(item.name)}</strong>
         <small>${dates}${state}${shifted}</small>
-        ${impact(row, esc)}</div>
+        ${impact(row, esc)}${followup(item.id)}</div>
       ${progress}
       <div class="schedule-track">
         <i style="left:${position(start)}%;width:${pct(duration)}%"><b style="width:${actual ?? 0}%"></b></i>

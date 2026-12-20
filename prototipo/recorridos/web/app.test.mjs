@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 
+import { matchesFollowup, reviewedRisks } from "../lib/manana.mjs";
 import * as scheduleModule from "./holguras.js";
 import * as panelModule from "./fuentes-panel.js";
 import * as planDiaModule from "./plan-dia.js";
@@ -240,6 +241,7 @@ test("uploaded walkthrough evidence opens only the cited frame", () => {
 });
 
 function pageContext(extra = {}) {
+  const { fetch = () => new Promise(() => {}), ...globals } = extra;
   const elements = new Map();
   const context = createContext({
     URLSearchParams,
@@ -253,15 +255,17 @@ function pageContext(extra = {}) {
         return elements.get(selector);
       },
     },
-    fetch: () => new Promise(() => {}),
+    fetch: (url, options) => url === "/api/revision/decision" ? Promise.resolve({ ok: true }) : fetch(url, options),
     requestAnimationFrame: () => 0,
-    ...extra,
+    ...globals,
   });
   context.scheduleModule = scheduleModule;
   context.panelModule = panelModule;
   context.planDiaModule = planDiaModule;
+  context.reviewedRisksModule = reviewedRisks;
+  context.matchesFollowupModule = matchesFollowup;
   runInContext(app, context);
-  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule", context);
+  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule; reviewedRisks = reviewedRisksModule; matchesFollowup = matchesFollowupModule", context);
   return { context, elements, run: (code) => JSON.parse(runInContext(`JSON.stringify(${code})`, context)) };
 }
 
@@ -279,6 +283,103 @@ const GANTT_SETUP = `
     constraints: [], unplanned: [],
   };
 `;
+
+test("a review from other sources may report a percentage or no state", () => {
+  const { context, run } = pageContext();
+  runInContext(GANTT_SETUP, context);
+  assert.equal(run('changeLabel({ kind: "partida", item_id: "I1", to: "100%" }).label'), "Pintura · 100%");
+  assert.equal(run('changeLabel({ kind: "partida", item_id: "I1", to: null }).label'), "Pintura");
+});
+
+test("the Gantt proposal banner distinguishes program acceptance from saving decisions", () => {
+  const { context, elements } = pageContext();
+  runInContext(`${GANTT_SETUP} renderPlanStatus();`, context);
+  assert.match(elements.get("#plan-status").innerHTML, /Propuesta: el programa no se actualiza hasta que la OT acepte/);
+});
+
+test("both Gantt views show the affected rows' Mañana follow-ups without changing the accepted plan", () => {
+  const { context, elements, run } = pageContext();
+  runInContext(`${GANTT_SETUP}
+    future.blocks_access = true;
+    const foco = { ...future, id: "I3", name: "Focos", blocks_access: false };
+    const aseo = { ...future, id: "I4", name: "Aseo", start: "2027-01-02", end: "2027-01-02" };
+    for (const task of [foco, aseo]) {
+      S.obra.items.push(task);
+      byId.items[task.id] = task;
+    }
+    S.manana = [
+      { id: "M1", item_id: "I1", status: "en_riesgo", reasons: [{ text: "Falta foto del frente" }, { type: "acceso_bloqueado", refs: ["I2", "I3", "I4"] }], follow: [{ to_id: "A1" }] },
+      { id: "M2", item_id: "I2", status: "depende", blocked_by: "M1", follow: [], reasons: [] },
+      { id: "M3", item_id: "I3", status: "confirmar", blocked_by: "M1", follow: [{ to_id: "A1" }], reasons: [] },
+    ];
+    restoreAcceptance({
+      aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" },
+      decisiones: { C2: "aceptado" },
+      plan_aceptado: programPlan(),
+    });
+    renderGantt();
+  `, context);
+  const gantt = () => elements.get("#gantt").innerHTML;
+  const acceptedPlan = run("programPlan()");
+  assert.doesNotMatch(gantt(), /g-followup/);
+  runInContext('S.seguimiento = [{ manana_id: "M1", to_id: "A1", reply: null }]; renderGantt();', context);
+  assert.match(gantt(), /Pintura<\/b>.*g-followup.*En espera.*Falta foto del frente/);
+  assert.match(gantt(), /Moldaje<\/b>.*g-followup.*En espera.*Depende de pintura/);
+  assert.match(gantt(), /Moldaje<\/b>.*?class="g-bar[^"]*".*?<\/div><div class="g-notes">.*?Depende de pintura/);
+  assert.match(gantt(), /data-ref="item:I2"/);
+  runInContext('S.seguimiento[0].reply = { simulated: true }; renderGantt();', context);
+  for (const name of ["Focos", "Aseo"]) {
+    assert.match(gantt(), new RegExp(`${name}</b>(?:(?!class="g-row ).)*?g-followup answered.*?Con respuesta.*?Depende de pintura`));
+  }
+  runInContext('S.ganttView = "detalle"; renderGantt();', context);
+  assert.match(gantt(), /Pintura<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Falta foto del frente/);
+  assert.match(gantt(), /Moldaje<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Depende de pintura/);
+  assert.match(gantt(), /Hoy · Con respuesta en esta vista/);
+  assert.doesNotMatch(gantt(), /simulad/i);
+  for (const name of ["Focos", "Aseo"]) {
+    assert.match(gantt(), new RegExp(`${name}</strong>(?:(?!class="schedule-row ).)*?g-followup answered.*?Con respuesta.*?Depende de pintura`, "s"));
+  }
+  assert.deepEqual(run("programPlan()"), acceptedPlan);
+});
+
+test("a changed live blocker does not inherit the previous blocker’s Gantt reply", () => {
+  const { context, elements } = pageContext();
+  runInContext(`${GANTT_SETUP}
+    const risk = { id: "M1", item_id: "I1", status: "en_riesgo",
+      reasons: [{ type: "bloqueo_informado", text: "Faltan placas", refs: ["wsp-1"] }],
+      follow: [{ to_id: "A1", text: "¿Qué falta?", blocker: "Faltan placas" }] };
+    S.manana = [risk];
+    S.seguimiento = [{ manana_id: "M1", to_id: "A1", blocker: "Faltan placas", reply: { simulated: true } }];
+    renderGantt();
+  `, context);
+  const gantt = () => elements.get("#gantt").innerHTML;
+  assert.match(gantt(), /g-followup answered.*Con respuesta.*Faltan placas/);
+  runInContext(`
+    S.tab = "programa";
+    renderTabbar = () => {};
+    HANDLERS["manana.listo"]({ manana: [{ ...risk,
+      follow: [{ ...risk.follow[0], blocker: "Hay una filtración" }],
+      reasons: [{ type: "bloqueo_informado", text: "Hay una filtración", refs: ["wsp-2"] }] }] }, true);
+  `, context);
+  assert.doesNotMatch(gantt(), /g-followup/);
+  runInContext(`
+    S.manana[0].follow.push({ to_id: "A2", text: "Confirma el protocolo" });
+    S.manana[0].reasons.push({ type: "restriccion_pendiente", text: "Falta el protocolo" });
+    S.seguimiento.push({ manana_id: "M1", to_id: "A2", request: "Confirma el protocolo", reply: { simulated: true } });
+    renderGantt();
+  `, context);
+  assert.doesNotMatch(gantt(), /g-followup answered|Hay una filtración/);
+  assert.match(gantt(), /g-followup .*Confirma el protocolo/);
+  runInContext(`
+    S.manana[0].follow.push({ to_id: "A3", text: "Envía una foto de la canalización" });
+    S.manana[0].reasons.push({ type: "sin_evidencia", text: "La canalización sigue pendiente" });
+    S.seguimiento = [{ manana_id: "M1", to_id: "A3", request: "Envía una foto de la canalización",
+      text: "Envía una foto de la canalización", reply: { simulated: true } }];
+    renderGantt();
+  `, context);
+  assert.match(gantt(), /g-followup .*canalización/);
+  assert.doesNotMatch(gantt(), /g-followup .*Falta el protocolo/);
+});
 
 test("future readings without a mark render without a stamp, in both views", () => {
   const { context, elements } = pageContext();
@@ -480,8 +581,10 @@ test("the follow-up draft measures its height after the phone is shown", () => {
     requestAnimationFrame: (fn) => { frame = fn; },
   });
   runInContext(app, context);
+  context.matchesFollowupModule = matchesFollowup;
   runInContext(`
-    S.phone = { mananaId: "M1", idx: 0 };
+    matchesFollowup = matchesFollowupModule;
+    S.phone = { manana_id: "M1", idx: 0 };
     S.manana = [{ id: "M1", item_id: "I1", status: "en_riesgo", follow: [{ to_id: "A1", text: "Confirma el acceso" }] }];
     byId = { items: { I1: { name: "Pintura" } }, actors: { A1: { name: "Luis", role: "Capataz" } } };
     renderPhone();
@@ -726,6 +829,7 @@ test("only a changed decision reopens acceptance and the next save uses the orig
   assert.deepEqual(posts[0].decisiones, { C2: "aceptado" });
   assert.deepEqual(posts[0].plan_aceptado, run("S.plan_update"));
   assert.equal(run('tabStatus("resumen").s'), "done");
+  assert.equal(run("S.tab"), "manana");
 });
 
 test("an acceptance response cannot mark a newer decision as saved", async () => {

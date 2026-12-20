@@ -437,7 +437,7 @@ export const ACTIONS = {
   },
   descartar: {
     decision: true,
-    offer: (ctx) => (ctx.finding || ctx.adicional || ctx.attendance?.zone) && {
+    offer: (ctx) => (ctx.finding || ctx.adicional || ctx.attendance) && {
       args: ctx.finding ? { finding_id: ctx.finding.id } : {}, boton: "No, todavía", dice: "No, todavía no.",
       nota: "Lo dejó para después",
       describe: `descartar(${ctx.finding ? `finding_id="${ctx.finding.id}", ` : ""}nota): no hacer nada y anotar la razón`,
@@ -449,6 +449,12 @@ export const ACTIONS = {
         return {
           result: "Dejé anotada tu razón",
           outcome: { estado: "descartado", titulo: "Pedido no confirmado", destacado: nota, detalle: call.contexto.zona },
+        };
+      }
+      if (call.acciones.includes("confirmar_recordatorio")) {
+        return {
+          result: "Dejé anotada tu razón sin confirmar el recordatorio. La tarja sigue igual",
+          outcome: { estado: "descartado", titulo: "Recordatorio sin confirmar", destacado: nota, detalle: "La tarja sigue igual." },
         };
       }
       if (call.contexto.finding_id) {
@@ -598,7 +604,7 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
       derivacion = { trabajador: worker.name, motivo: workerNumber ? "telefonia_no_disponible" : "sin_numero" };
     }
     transporte = canDial && phoneDestination(to) ? "telefono" : "webrtc";
-    acciones_permitidas = zone ? ["confirmar_recordatorio", "descartar"] : ["confirmar_recordatorio"];
+    acciones_permitidas = ["confirmar_recordatorio", "descartar"];
     contexto = workerId == null ? {} : { worker_id: workerId, ...zone };
   }
   const unknown = acciones_permitidas.filter((a) => !ACTIONS[a]);

@@ -301,7 +301,7 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
 
   const vigentes = () => ({ revisiones: state.revisiones, cruces: state.cruces, conclusiones: state.conclusiones, razonamiento: state.razonamiento, pendientes: state.pendientes });
 
-  async function reason(entrega, session) {
+  async function reason(entrega, session, publicar) {
     if (session !== state) return vigentes();
     const tipo = entrega.agente;
     const nuevas = entrega.observaciones ?? [];
@@ -324,7 +324,7 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
       state.razonamiento = null;
     }
 
-    const { planItems = [], decisiones = null } = contexto();
+    const { planItems = [], decisiones = null } = { ...contexto(), ...entrega.contexto };
     const cards = tarjetas({ changes: state.changes, planItems, observaciones: state.observaciones, obra });
     const planned = new Set(entrega.planificacion?.items?.map((p) => p.item_id) ?? []);
     const done = new Set(state.revisiones.map((r) => r.id));
@@ -335,7 +335,7 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
     if (!touched.length) {
       eventos.orquestador(`${nombreDe(tipo)}: nada nuevo que revisar.`, [...newIds]);
       state.revisiones = cards.map((c) => state.revisiones.find((r) => r.id === c.id)).filter(Boolean);
-      return publish();
+      return publicar(vigentes());
     }
     eventos.orquestador(`Reviso ${touched.length === 1 ? "1 tarjeta" : `${touched.length} tarjetas`} con lo nuevo de ${nombreDe(tipo)}.`, [...newIds]);
 
@@ -374,29 +374,52 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
     }
     state.razonamiento = fallbacks === touched.length ? "reglas" : source;
     eventos.orquestador(`Listo: ${resumen(state.revisiones)}.`, []);
-    return publish();
+    return publicar(vigentes());
   }
 
-  function publish() {
-    const out = vigentes();
+  function publish(out) {
     emit("revisiones.actualizadas", out);
     return out;
   }
 
   return {
-    onEntrega(entrega) {
+    onEntrega(entrega, publicar = publish) {
       const session = state;
       session.pendientes += 1;
-      const run = session.queue.then(() => reason(entrega, session)).finally(() => { session.pendientes -= 1; });
+      const run = session.queue.then(() => reason(entrega, session, publicar)).finally(() => { session.pendientes -= 1; });
       session.queue = run.catch(() => {});
       return run;
     },
     /** Forgets every source except the video and reviews the remaining cards again. */
-    quitarFuentes() {
-      return this.onEntrega({ agente: "fuentes", quitar: true, observaciones: [] });
+    quitarFuentes(publicar) {
+      return this.onEntrega({ agente: "fuentes", quitar: true, observaciones: [] }, publicar);
     },
     vigentes,
     observaciones: () => state.observaciones,
+    snapshot() {
+      const { queue, pendientes, ...snapshot } = state;
+      return snapshot;
+    },
+    async esperarEntregas() {
+      while (state.pendientes) await state.queue;
+    },
+    sinRecorrido() {
+      const inputs = {
+        fuentes: state.fuentes.filter((f) => f.tipo !== "video"),
+        observaciones: state.observaciones.filter((o) => o.agente !== "video"),
+        planificacion: state.planificacion,
+        changes: [],
+      };
+      const revisiones = tarjetas({ observaciones: inputs.observaciones, obra }).map((card) => porReglas(card, inputs));
+      return {
+        ...inputs,
+        revisiones,
+        razonamiento: revisiones.length ? "reglas" : null,
+      };
+    },
+    restore(snapshot) {
+      state = { ...emptyState(), ...snapshot };
+    },
     reiniciar() {
       state = emptyState();
     },
