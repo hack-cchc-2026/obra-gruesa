@@ -152,18 +152,22 @@ test("reviews and Mañana actions survive a server restart and reset clears both
   const post = (path, body) => fetch(base + path, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  const events = sseEvents((await fetch(base + "/api/eventos")).body);
   assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
-  await events.next("manana.listo");
-  await events.close();
   let reviews;
   for (let attempt = 0; attempt < 50; attempt++) {
     reviews = await get("/api/revisiones");
-    if (reviews.revisiones.length && !reviews.pendientes) break;
+    const current = await get("/api/estado");
+    if (!current.en_proceso && reviews.revisiones.length && !reviews.pendientes) break;
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   const { revisiones } = reviews;
   assert.ok(revisiones.length);
+  const readDay = await get("/api/estado");
+  assert.ok(readDay.plan_update && readDay.manana?.length);
+  await restart();
+  assert.deepEqual((await get("/api/estado")).plan_update, readDay.plan_update);
+  assert.deepEqual((await get("/api/estado")).manana, readDay.manana);
+  assert.deepEqual((await get("/api/revisiones")).revisiones, revisiones);
   const { id } = revisiones[0];
   assert.equal((await post("/api/revision/decision", { id, decision: "aceptado" })).status, 200);
   const anotherDay = await startServer(t);

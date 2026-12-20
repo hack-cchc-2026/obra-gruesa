@@ -76,7 +76,7 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-function saveDay(next) {
+function saveDay(next = state) {
   const temporary = `${STATE_FILE}.tmp`;
   fs.writeFileSync(temporary, JSON.stringify({ state: next, fuentes, reviews: orquestador.snapshot() }));
   fs.renameSync(temporary, STATE_FILE);
@@ -99,6 +99,7 @@ function emit(event, data) {
   if (event === "comparacion.listo") state.changes = data.changes;
   if (event === "plan.propuesto") state.plan_update = data.plan_update;
   if (event === "manana.listo") state.manana = data.manana;
+  if (["lectura.listo", "comparacion.listo", "plan.propuesto", "manana.listo", "revisiones.actualizadas"].includes(event)) saveDay();
   for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
@@ -116,7 +117,10 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
   };
   runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit: pipelineEmit, paceMs: PACE_MS, modules, sources })
     .catch((e) => console.error("[pipeline]", e))
-    .finally(() => (state.running = false));
+    .finally(() => {
+      state.running = false;
+      saveDay();
+    });
 }
 
 // The walkthrough pipeline is the video agent: its steps go to the agents' log, and the changes it
@@ -289,6 +293,7 @@ const routes = [
     let next = fuentes;
     for (const tipo of tipos) next = withEjemplo(next, await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true }));
     setFuentes(next);
+    saveDay();
     send(res, 200, fuentes);
   }],
 
@@ -308,6 +313,7 @@ const routes = [
       if (!agent) throw new FuenteInvalida(`No reconozco el tipo de "${nombre}". Elige el tipo de fuente.`);
       if (agent.agente.tipo === "video") throw new FuenteInvalida("El video se sube como recorrido, no como fuente.");
       setFuentes(withEjemplo(fuentes, await runAgent(agent, { ...input, nombre })));
+      saveDay();
     } catch (e) {
       if (e instanceof FuenteInvalida) return send(res, 400, { mensaje: e.message });
       throw e;
