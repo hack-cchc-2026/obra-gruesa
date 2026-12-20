@@ -6,19 +6,7 @@ import { createContext, runInContext } from "node:vm";
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
 test("future readings without a mark render without a stamp", () => {
-  const unstampedTail = { offsetWidth: 84, style: {} };
-  const ganttElement = {
-    clientWidth: 1200,
-    clientHeight: 600,
-    style: { setProperty() {} },
-    querySelectorAll(selector) {
-      const anchor = this.innerHTML.match(/class="stamp-tail unstamped[^"]*" style="left:([\d.]+)px/);
-      if (selector !== ".stamp-tail.unstamped" || !anchor) return [];
-      unstampedTail.offsetLeft = Number(anchor[1]);
-      return [unstampedTail];
-    },
-  };
-  const elements = new Map([["#gantt", ganttElement]]);
+  const elements = new Map();
   const context = createContext({
     URLSearchParams,
     location: { search: "" },
@@ -56,7 +44,7 @@ test("future readings without a mark render without a stamp", () => {
   assert.match(gantt, /\(sin sello\)/);
   assert.doesNotMatch(gantt, /data-ref="item:I1"/);
   assert.match(gantt, /data-ref="item:I2"/);
-  assert.equal(unstampedTail.style.left, "1108px");
+  assert.match(gantt, /class="g-lab"><b[^>]*>Pintura<\/b><span>[^<]+<\/span><i class="g-unstamped">\(sin sello\)<\/i>/);
   const accept = elements.get("#accept").innerHTML;
   assert.match(accept, /<span aria-hidden="true"><\/span><span>Pintura<\/span><em>\(sin sello\)<\/em>/);
   assert.match(accept, /<i class="adelantado"/);

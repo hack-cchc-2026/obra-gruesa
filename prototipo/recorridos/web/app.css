@@ -377,6 +377,9 @@ button { font: inherit; color: inherit; }
 .g-lab { width: var(--lw); flex-shrink: 0; padding: 0 14px 0 16px; display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 100%; border-right: 1px solid var(--line-2); }
 .g-lab b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g-lab span { font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-lab:has(.g-unstamped) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 6px; }
+.g-lab:has(.g-unstamped) b { grid-column: 1 / -1; }
+.g-unstamped { color: var(--ink-3); font-size: 13px; font-style: normal; white-space: nowrap; }
 .g-lab .lib { color: var(--green-ink); font-weight: 600; }
 .g-row.star .g-lab b { color: var(--hazard); }
 .g-bar { position: absolute; height: 22px; border-radius: 6px; background: var(--plan); box-shadow: inset 0 0 0 1px #4a4e56; }
@@ -488,6 +491,8 @@ button { font: inherit; color: inherit; }
 
 @media (max-width: 640px) {
   .flow > .beat:not(#b5) { overflow-x: clip; }
+  #b4 .g-corner span { display: none; }
+  .g-day { min-width: 0; overflow: hidden; }
   .flow > #b5 { height: auto; min-height: 100%; padding: 8px 12px 12px; gap: 6px; }
   #b5 .beat-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 6px; }
   #b5 .beat-head > div:first-of-type { display: contents; }

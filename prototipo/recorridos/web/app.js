@@ -500,14 +500,15 @@ function renderGantt(animate) {
   const el = $("#gantt");
   const { n, items } = ganttRows();
   const W = el.clientWidth, H = el.clientHeight;
-  const dw = (W - LW) / n;
+  const labelWidth = Math.min(LW, Math.floor(W / 2));
+  const dw = (W - labelWidth) / n;
   const rows = items.length + (S.plan_update?.unplanned.length || 0);
   const rh = Math.min(48, Math.floor((H - 54) / Math.max(rows, 1)));
   const today = S.obra.today, tomorrow = S.obra.tomorrow;
   const ti = diffDays(G_START, today);
-  const xOf = (iso) => LW + diffDays(G_START, iso) * dw;
-  const todayX = LW + (ti + 0.5) * dw;
-  el.style.setProperty("--lw", `${LW}px`);
+  const xOf = (iso) => labelWidth + diffDays(G_START, iso) * dw;
+  const todayX = labelWidth + (ti + 0.5) * dw;
+  el.style.setProperty("--lw", `${labelWidth}px`);
 
   let h = `<div class="g-head"><div class="g-corner"><b>Partida</b><span><i class="lg-seen"></i>visto</span><span><i class="lg-rep"></i>informado</span></div>`;
   for (let i = 0; i < n; i++) {
@@ -518,7 +519,7 @@ function renderGantt(animate) {
   h += `</div><div class="g-body">`;
   for (let i = 0; i < n; i++) {
     const iso = addDays(G_START, i), we = [0, 6].includes(parseDay(iso).getUTCDay());
-    h += `<div class="g-col ${we ? "we" : ""} ${iso === today ? "today" : ""}" style="left:${LW + i * dw}px;width:${dw}px"></div>`;
+    h += `<div class="g-col ${we ? "we" : ""} ${iso === today ? "today" : ""}" style="left:${labelWidth + i * dw}px;width:${dw}px"></div>`;
   }
   h += `<div class="g-today" style="left:${todayX}px"></div>`;
 
@@ -528,10 +529,11 @@ function renderGantt(animate) {
     const top = r * rh;
     const dev = pi && ["no_cumplido", "sin_evidencia"].includes(pi.mark);
     const fullX0 = xOf(it.start), fullX1 = xOf(addDays(it.end, 1));
-    const x0 = Math.max(fullX0, LW), x1 = Math.min(fullX1, W);
+    const x0 = Math.max(fullX0, labelWidth), x1 = Math.min(fullX1, W);
     const libs = (S.plan_update?.constraints || []).filter((c) => constraint(c.id)?.item_id === it.id);
-    h += `<div class="g-row ${dev ? "dev" : ""}" style="top:${top}px;height:${rh}px"><div class="g-lab"><b>${esc(it.name)}</b><span>${esc(front(it.front_id).name)} · ${esc(actor(it.responsible_id).name)}</span></div></div>`;
-    h += `<div class="g-bar ${fullX0 < LW ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px">`;
+    const unstamped = pi && !MARK[pi.mark] ? '<i class="g-unstamped">(sin sello)</i>' : "";
+    h += `<div class="g-row ${dev ? "dev" : ""}" style="top:${top}px;height:${rh}px"><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id).name)} · ${esc(actor(it.responsible_id).name)}</span>${unstamped}</div></div>`;
+    h += `<div class="g-bar ${fullX0 < labelWidth ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px">`;
     if (pi && pi.seen_progress !== null) {
       const sx = fullX0 + (pi.seen_progress / 100) * (fullX1 - fullX0) - x0;
       h += `<div class="g-seen" data-w="${Math.max(0, Math.min(sx, x1 - x0 - 4))}" style="--sc:${SEEN_FILL[pi.mark] || "var(--blue)"};width:${animate ? 0 : Math.max(0, Math.min(sx, x1 - x0 - 4))}px"></div>`;
@@ -552,11 +554,11 @@ function renderGantt(animate) {
         stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
         after = Math.max(sx + 26, x1 + 8);
       }
-      let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : `<span class="disc none">(sin sello)</span>`;
+      let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
-      h += `<div class="stamp-tail${m ? "" : " unstamped"} ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
+      if (tail) h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
     }
     if (libs.length) {
       const lx = pi ? after + 260 : x1 + 10;
@@ -575,10 +577,6 @@ function renderGantt(animate) {
   });
   h += `</div>`;
   el.innerHTML = h;
-  for (const tail of $$(".stamp-tail.unstamped", el)) {
-    const rightmost = Math.max(0, W - tail.offsetWidth - 8);
-    if (tail.offsetLeft > rightmost) tail.style.left = `${rightmost}px`;
-  }
   if (animate) {
     $$(".stamp-tail.fall", el).forEach((t, i) => (t.style.animationDelay = `${500 + i * 140}ms`));
     requestAnimationFrame(() => requestAnimationFrame(() => $$(".g-seen[data-w]", el).forEach((s, i) => { s.style.transitionDelay = `${200 + i * 140}ms`; s.style.width = `${s.dataset.w}px`; })));
