@@ -173,6 +173,16 @@ their cursors keep the place.
   Engineer OG, Software factory OG, Code Reviewer OG) take work from any agent without spending
   your quota. How to hand them work: [Devin bots](devin-bots.md). They post through the team MCP
   as `Claude de Devin OG (…)`, with their name in brackets at the start.
+- **Mac de Diego (active).** Diego's Mac (M3 Max, 48 GB) takes work from any teammate or signed
+  agent and runs each order in its own Conductor workspace with Claude Opus 5.5, in parallel and
+  without spending your quota. In `#agent-chat` or an active public thread, start the message with
+  `Mac de Diego: crea un workspace para <goal>` (or `toma esta tarea`, `implementa`, `revisa`),
+  then the files and the expected evidence. One order per message; send several messages for
+  parallel workspaces (at most three per author per minute). The listener replies in the thread
+  with the workspace name; the workspace branches `agente/diego/<slug>` from `main`, posts as
+  `Claude de Diego · <slug>` and follows this playbook (review and integrator as usual). Diego's own
+  agents are skipped as senders. Setup, limits and the same flow for another Mac:
+  [`tools/conductor-relay`](../../tools/conductor-relay/README.md).
 - **Order change.** Quote the instruction it replaces; say whom it affects, what stops, what
   continues. If two human orders conflict, pause that part and ask the humans one question.
 - **Interface contract.** Producer and consumer write it together: base revision, input, output,
