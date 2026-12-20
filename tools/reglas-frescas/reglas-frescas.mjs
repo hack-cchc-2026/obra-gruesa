@@ -16,13 +16,16 @@ export const RULE_PATHS = ["AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md", "REV
 export const FETCH_TIMEOUT_MS = 5000;
 const MAX_FILES = 8;
 
+// core.quotePath=false: a path with an accent prints as is, so `git show origin/main:<ruta>` works.
 const git = (cwd, args, { timeout = 10_000, env = process.env, detached = false } = {}) =>
-  execFileSync("git", args, { cwd, encoding: "utf8", timeout, env, detached, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  execFileSync("git", ["-c", "core.quotePath=false", ...args], { cwd, encoding: "utf8", timeout, env, detached, stdio: ["ignore", "pipe", "ignore"] }).trim();
 const lines = (text) => text.split("\n").filter(Boolean);
 
 // GIT_TERMINAL_PROMPT covers HTTPS only; ssh asks for a passphrase or a host key on the terminal
 // unless it runs in batch mode.
+// A GIT_SSH wrapper is left alone: GIT_SSH_COMMAND would replace it.
 export function fetchEnv(env, configuredSsh) {
+  if (env.GIT_SSH && !env.GIT_SSH_COMMAND && !configuredSsh) return { ...env, GIT_TERMINAL_PROMPT: "0" };
   const ssh = env.GIT_SSH_COMMAND || configuredSsh || "ssh";
   return { ...env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: `${ssh} -o BatchMode=yes` };
 }
@@ -41,7 +44,9 @@ function configuredSsh(cwd) {
 function fetchMain(cwd, timeout) {
   try {
     const env = fetchEnv(process.env, configuredSsh(cwd));
-    git(cwd, ["fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"], { timeout, env, detached: true });
+    // A shallow clone fetches only main's tip; a full fetch of its history would not fit the timeout.
+    const depth = git(cwd, ["rev-parse", "--is-shallow-repository"]) === "true" ? ["--depth=1"] : [];
+    git(cwd, ["fetch", "--quiet", "--no-tags", ...depth, "origin", "+refs/heads/main:refs/remotes/origin/main"], { timeout, env, detached: true });
     return true;
   } catch {
     return false;
@@ -110,7 +115,16 @@ export function warning({ files, behind, ruleCommits, fetched, noBase }) {
   ].join("\n");
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// An argv[1] that is not a file (`node -e`) means this module was imported.
+function isEntryPoint() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
   try {
     const stale = staleRules(process.env.CLAUDE_PROJECT_DIR || process.cwd());
     if (stale) {

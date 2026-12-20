@@ -123,9 +123,14 @@ test("a shallow clone of a task branch with no merge base still warns", () => {
   pushMain({ "AGENTS.md": "v2\n" }, "regla nueva");
   const work = join(root, "shallow");
   git(root, "clone", "-q", "--depth", "1", "--branch", "agente/x/tarea", `file://${origin}`, work);
+  git(work, "remote", "set-branches", "origin", "agente/x/tarea");
+  git(work, "update-ref", "-d", "refs/remotes/origin/main");
+  pushMain({ "src/app.mjs": "v3\n" }, "más historia");
   const stale = staleRules(work);
   assert.deepEqual(stale?.files, ["AGENTS.md"]);
   assert.equal(stale.noBase, true);
+  assert.equal(git(work, "rev-parse", "--is-shallow-repository"), "true");
+  assert.equal(git(work, "rev-list", "--count", "origin/main"), "1", "only main's tip was fetched");
   assert.match(warning(stale), /AGENTS\.md/);
 });
 
@@ -134,6 +139,21 @@ test("the fetch never prompts: no terminal prompt and ssh in batch mode, keeping
   assert.equal(fetchEnv({}).GIT_SSH_COMMAND, "ssh -o BatchMode=yes");
   assert.equal(fetchEnv({ GIT_SSH_COMMAND: "ssh -i ~/.ssh/k" }).GIT_SSH_COMMAND, "ssh -i ~/.ssh/k -o BatchMode=yes");
   assert.equal(fetchEnv({}, "ssh -F cfg").GIT_SSH_COMMAND, "ssh -F cfg -o BatchMode=yes");
+  const wrapper = fetchEnv({ GIT_SSH: "/usr/local/bin/ssh-con-llave" });
+  assert.equal(wrapper.GIT_SSH_COMMAND, undefined, "GIT_SSH_COMMAND would replace the GIT_SSH wrapper");
+  assert.equal(wrapper.GIT_TERMINAL_PROMPT, "0");
+});
+
+test("a rule file with an accent is named as is", () => {
+  const { work, pushMain } = setup();
+  pushMain({ "docs/rules/diseño.md": "v1\n" }, "regla nueva");
+  assert.deepEqual(staleRules(work)?.files, ["docs/rules/diseño.md"]);
+});
+
+test("importing the module with an argv[1] that is not a file does not throw", () => {
+  const url = new URL("./reglas-frescas.mjs", import.meta.url).href;
+  const out = execFileSync(process.execPath, ["-e", `import(${JSON.stringify(url)}).then((m) => console.log(m.FETCH_TIMEOUT_MS))`, "x"], { encoding: "utf8" });
+  assert.equal(out.trim(), "5000");
 });
 
 test("a repo with no remote is silent", () => {

@@ -143,7 +143,7 @@ their cursors keep the place.
   A PR ends on the branch at the bottom of its stack: its base, followed down through the heads of
   open PRs. When a stack ends on the branch of a merged PR, GitHub may list `main`'s later changes
   as its files. So a PR whose own stack ends there fails with the command to set the base of the
-  bottom PR back to `main`, and an overlap with the file list of an older PR on such a stack is a
+  bottom PR to the branch that PR merged into, and an overlap with the file list of an older PR on such a stack is a
   warning, not a failure (what it reserves in `Archivos:` still fails). The same job fails when the
   PR body lacks `Responsable:`, `Hilo:` with the thread's Discord link (not a message link; `sin
   hilo` does not count) or `Done when:`, or
@@ -155,10 +155,11 @@ their cursors keep the place.
 
   The red does not clear by itself when the older PR merges or closes. Run the check again with `gh
   run rerun <run id> --failed` (the error prints the command) or by editing the PR body. When the
-  PR below yours in a stack merges or is closed, set your base back to `main` with
-  `gh api -X PATCH repos/obra-gruesa-equipo/obra-gruesa/pulls/<n> -f base=main`
+  PR below yours in a stack merges or is closed, set your base to that PR's base (`main`, or the
+  integration branch it went into) with
+  `gh api -X PATCH repos/obra-gruesa-equipo/obra-gruesa/pulls/<n> -f base=<its base>`
   (`gh pr edit --base` fails on this repo); if it was closed, do it before its branch is deleted, because GitHub closes a PR whose base
-  branch disappears. Until you do, GitHub lists the later changes of `main` as your files, and
+  branch disappears. Until you do, GitHub lists the later changes of that base as your files, and
   `choques` fails while your base is the branch of a merged PR, and warns for any other base that no open PR heads. If your scope grows, run step 1 for the
   new paths, then edit `Archivos:` before you edit the file; saving the PR body runs CI again. A
   newer PR that already holds those paths does not turn yours red, so the check in step 1 is yours
