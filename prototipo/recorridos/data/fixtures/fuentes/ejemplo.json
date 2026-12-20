@@ -1,0 +1,123 @@
+{
+  "nota": "Set simulado de fuentes para la demo. Mensajes, documentos y fotos inventados; las fotos son dibujos genéricos. Las personas son las de data/obra.json. Horas en UTC (Chile, UTC-3 en diciembre). Casos y recomendación esperada en FUENTES.md.",
+  "fuentes": [
+    {
+      "id": "plan-2026-12-21", "tipo": "planificacion", "formato": null,
+      "titulo": "Planificación del día · lun 21 dic", "recibido_at": "2026-12-21T10:30:00Z",
+      "autor_id": "A01", "archivo": "planificacion-2026-12-21.xlsx",
+      "resumen": "6 tareas planificadas para hoy", "simulado": true
+    },
+    {
+      "id": "wsp-0758-andres", "tipo": "whatsapp", "formato": "texto",
+      "titulo": "WhatsApp · Andrés (jefe de obra)", "recibido_at": "2026-12-21T10:58:00Z",
+      "autor_id": "A02", "chat": "Obra Clorinda · Terreno",
+      "texto": "Buenos días. A las 11 grabo el recorrido. Manden sus avances por acá, con foto si pueden.",
+      "simulado": true
+    },
+    {
+      "id": "wsp-0912-luis", "tipo": "whatsapp", "formato": "foto",
+      "titulo": "WhatsApp · Luis (capataz)", "recibido_at": "2026-12-21T12:12:00Z",
+      "autor_id": "A03", "chat": "Obra Clorinda · Terreno",
+      "texto": "Escalera sin el revestimiento viejo. Queda lista para la madera nueva.",
+      "media": "/api/fuentes/media/escalera.svg", "simulado": true
+    },
+    {
+      "id": "wsp-1020-jorge", "tipo": "whatsapp", "formato": "texto",
+      "titulo": "WhatsApp · Jorge (capataz)", "recibido_at": "2026-12-21T13:20:00Z",
+      "autor_id": "A05", "chat": "Obra Clorinda · Terreno",
+      "texto": "Focos del hall del 2º piso instalados y probados. Prenden los tres.",
+      "simulado": true
+    },
+    {
+      "id": "wsp-1042-marcela", "tipo": "whatsapp", "formato": "audio",
+      "titulo": "WhatsApp · Marcela (capataz)", "recibido_at": "2026-12-21T13:42:00Z",
+      "autor_id": "A04", "chat": "Obra Clorinda · Terreno", "duracion_s": 24,
+      "transcripcion": "Hola, les cuento: las puertas del hall llevan la primera mano no más. Hoy no alcanzamos la segunda, la damos mañana temprano.",
+      "simulado": true
+    },
+    {
+      "id": "wsp-1215-sofia", "tipo": "whatsapp", "formato": "foto",
+      "titulo": "WhatsApp · Sofía (capataz)", "recibido_at": "2026-12-21T15:15:00Z",
+      "autor_id": "A09", "chat": "Obra Clorinda · Terreno",
+      "texto": "Ojo: al limpiar la pasarela se trizó un vidrio del piso. Le volvimos a poner protección y la cerramos con cinta. Nadie pasa hasta que lo revisen.",
+      "media": "/api/fuentes/media/pasarela-vidrio.svg", "simulado": true
+    },
+    {
+      "id": "wsp-1330-jorge", "tipo": "whatsapp", "formato": "foto",
+      "titulo": "WhatsApp · Jorge (capataz)", "recibido_at": "2026-12-21T16:30:00Z",
+      "autor_id": "A05", "chat": "Obra Clorinda · Terreno",
+      "texto": "Canalización de la oficina 7 terminada. Dejo las cajas a la vista para el protocolo antes de cerrar el tabique.",
+      "media": "/api/fuentes/media/canalizacion-oficina7.svg", "simulado": true
+    },
+    {
+      "id": "wsp-1405-sofia", "tipo": "whatsapp", "formato": "texto",
+      "titulo": "WhatsApp · Sofía (capataz)", "recibido_at": "2026-12-21T17:05:00Z",
+      "autor_id": "A09", "chat": "Obra Clorinda · Terreno",
+      "texto": "El dormitorio 2 va casi listo.",
+      "simulado": true
+    },
+    {
+      "id": "wsp-1512-luis", "tipo": "whatsapp", "formato": "audio",
+      "titulo": "WhatsApp · Luis (capataz)", "recibido_at": "2026-12-21T18:12:00Z",
+      "autor_id": "A03", "chat": "Obra Clorinda · Terreno", "duracion_s": 9,
+      "transcripcion": "…los guardapolvos del uno… [no se entiende] …mañana vemos.",
+      "simulado": true
+    },
+    {
+      "id": "foto-1150-escalera", "tipo": "foto", "formato": null,
+      "titulo": "Foto de obra · escalera desde el 1er piso", "recibido_at": "2026-12-21T14:50:00Z",
+      "autor_id": "A02", "archivo": "IMG_escalera.jpg",
+      "media": "/api/fuentes/media/escalera.svg", "simulado": true
+    },
+    {
+      "id": "oc-0412", "tipo": "orden_compra", "formato": null,
+      "titulo": "Orden de compra OC-0412 · madera para peldaños", "recibido_at": "2026-12-18T19:10:00Z",
+      "autor_id": "A08", "archivo": "OC-0412.pdf",
+      "resumen": "Maderas del Valle (subcontrato simulado) · 16 huellas y 16 contrahuellas · entrega en obra el sáb 20 dic",
+      "simulado": true
+    },
+    {
+      "id": "plano-a02", "tipo": "plano", "formato": null,
+      "titulo": "Plano de arquitectura · 2º piso (lámina A-02)", "recibido_at": "2026-12-10T15:00:00Z",
+      "autor_id": "A01", "archivo": "A-02-segundo-piso.pdf",
+      "resumen": "Frentes del 2º piso: pasarela, hall, dormitorios 1 a 3 y oficina 7",
+      "simulado": true
+    },
+    {
+      "id": "gantt-clorinda", "tipo": "gantt", "formato": null,
+      "titulo": "Carta Gantt · Obra Clorinda", "recibido_at": "2026-12-18T21:00:00Z",
+      "autor_id": "A01", "archivo": "gantt-clorinda.xlsx",
+      "resumen": "14 partidas del 14 dic al 8 ene; es el programa que ya muestra la pestaña Programa",
+      "simulado": true
+    }
+  ],
+  "evidencias": [
+    { "id": "ev-wsp-p01", "fuente_id": "wsp-0912-luis", "item_id": "P01", "dice": "terminado", "avance_pct": 100,
+      "texto": "Escalera sin el revestimiento viejo. Queda lista para la madera nueva.", "media": "/api/fuentes/media/escalera.svg", "confianza": 0.8 },
+    { "id": "ev-foto-p01", "fuente_id": "foto-1150-escalera", "item_id": "P01", "dice": "terminado", "avance_pct": 100,
+      "texto": "Peldaños grises, sin revestimiento antiguo", "media": "/api/fuentes/media/escalera.svg", "confianza": 0.6 },
+    { "id": "ev-wsp-p04", "fuente_id": "wsp-1020-jorge", "item_id": "P04", "dice": "terminado", "avance_pct": 100,
+      "texto": "Focos del hall del 2º piso instalados y probados. Prenden los tres.", "media": null, "confianza": 0.75 },
+    { "id": "ev-wsp-p03", "fuente_id": "wsp-1042-marcela", "item_id": "P03", "dice": "avance", "avance_pct": 50,
+      "texto": "Las puertas del hall llevan la primera mano no más. Hoy no alcanzamos la segunda.", "media": null, "confianza": 0.7 },
+    { "id": "ev-wsp-p11", "fuente_id": "wsp-1215-sofia", "item_id": "P11", "dice": "retroceso", "avance_pct": null,
+      "texto": "Se trizó un vidrio del piso de la pasarela; volvieron a protegerla y está cerrada con cinta.", "media": "/api/fuentes/media/pasarela-vidrio.svg", "confianza": 0.85 },
+    { "id": "ev-wsp-p06", "fuente_id": "wsp-1330-jorge", "item_id": "P06", "dice": "terminado", "avance_pct": 100,
+      "texto": "Canalización de la oficina 7 terminada, cajas a la vista para el protocolo.", "media": "/api/fuentes/media/canalizacion-oficina7.svg", "confianza": 0.75 },
+    { "id": "ev-wsp-p05", "fuente_id": "wsp-1405-sofia", "item_id": "P05", "dice": "avance", "avance_pct": null,
+      "texto": "El dormitorio 2 va casi listo.", "media": null, "confianza": 0.35 },
+    { "id": "ev-wsp-p09", "fuente_id": "wsp-1512-luis", "item_id": "P09", "dice": "avance", "avance_pct": null,
+      "texto": "…los guardapolvos del uno… [no se entiende] …mañana vemos.", "media": null, "confianza": 0.25 }
+  ],
+  "planificacion": {
+    "fuente_id": "plan-2026-12-21", "fecha": "2026-12-21",
+    "items": [
+      { "item_id": "P01", "meta": "Terminar el retiro del revestimiento de la escalera" },
+      { "item_id": "P03", "meta": "Segunda mano de pintura en las puertas del hall" },
+      { "item_id": "P04", "meta": "Instalar y probar los focos del hall" },
+      { "item_id": "P06", "meta": "Cerrar la canalización eléctrica de la oficina 7" },
+      { "item_id": "P07", "meta": "Montar las soleras del tabique de la oficina 7" },
+      { "item_id": "P14", "meta": "Retirar la protección y limpiar el acceso del 1er piso" }
+    ]
+  }
+}
