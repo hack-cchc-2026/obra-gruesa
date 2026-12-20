@@ -99,8 +99,8 @@ que si el equipo lo aprueba se mueve a `src/` sin rehacerlo.
   estándar de valor ganado del PMI para tareas de 1 o 2 periodos. En Chile se controla por recinto
   terminado (0/100, PPC binario). Si infla el avance, se baja "en curso" a 20.
 - **Restricción con `to: "cumplida"`:** pasa a `liberada`, con su cambio como evidencia.
-- **`kind: "fuera_de_programa"` con avance:** entra en `unplanned`, con la pregunta de quién lo hizo
-  y si es adicional.
+- **`kind: "fuera_de_programa"` con avance:** entra en `unplanned`, incluso si solo se ve en el
+  segundo recorrido y está en curso o terminado. Se pregunta quién lo hizo y si es adicional.
 - **`deviations`:** las marcas `no_cumplido` y `sin_evidencia` de partidas `debia_terminar`.
 - **Avance informado contra avance visto:** `reported_progress` es el avance que el gestor del
   programa tenía antes del recorrido (simulado en `obra.json`). `gap = seen_progress -
@@ -117,7 +117,8 @@ Entran las partidas activas mañana (`start <= tomorrow <= end`), las que tienen
 las adelantadas de baja confianza (`confidence < 0.6`). Las razones son:
 
 - `restriccion_pendiente`: una restricción de la partida sigue pendiente.
-- `sin_evidencia`: una dependencia (`depends_on`) tiene la marca sin evidencia o no cumplido.
+- `sin_evidencia`: una dependencia (`depends_on`) sigue en curso o tiene la marca sin evidencia o
+  no cumplido. Si la partida no indica `depends_on`, no tiene dependencias.
 - `acceso_bloqueado`: una partida activa mañana con `blocks_access` deja sin paso a las partidas
   La partida que bloquea lleva la tarjeta del riesgo. Cada partida afectada recibe la misma razón,
   con `refs: [<la que bloquea>]` y `blocked_by: <id de esa tarjeta>`:

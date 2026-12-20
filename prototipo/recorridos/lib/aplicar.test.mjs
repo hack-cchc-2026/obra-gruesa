@@ -12,6 +12,21 @@ test('applies the compared walkthroughs to the fixture plan field for field', ()
   assert.deepEqual(applyToPlan({ obra, changes }), data('fixtures/plan_update'));
 });
 
+test('keeps observed out-of-program work that appears only in the second walkthrough', () => {
+  const obra = { today: '2026-12-21', fronts: [{ id: 'F1', name: 'Hall' }], items: [] };
+  const observed = 'Piso nuevo instalado';
+  const changes = compareWalkthroughs([], [{
+    kind: 'fuera_de_programa', front_id: 'F1', item_id: null, constraint_id: null,
+    state: 'terminado', observed, walkthrough_id: 'r2', frame: 't001.jpg', frame_t: 0,
+    confidence: 0.9,
+  }]);
+
+  const { unplanned } = applyToPlan({ obra, changes });
+  assert.deepEqual(unplanned.map(({ change_id, front_id, observed }) => ({ change_id, front_id, observed })), [{
+    change_id: changes[0].id, front_id: 'F1', observed,
+  }]);
+});
+
 test('leaves future unstarted work unmarked and does not treat unplanned retrogression as advance', () => {
   const obra = {
     today: '2026-12-21',

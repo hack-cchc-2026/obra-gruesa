@@ -51,10 +51,10 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
       }
     }
 
-    for (const dependencyId of item.depends_on) {
+    for (const dependencyId of item.depends_on ?? []) {
       const dependency = itemsById.get(dependencyId);
       const seen = updates.get(dependencyId);
-      if (seen?.mark === 'sin_evidencia' || seen?.mark === 'no_cumplido') {
+      if (seen?.mark === 'sin_evidencia' || seen?.mark === 'no_cumplido' || seen?.seen_state === 'en_curso') {
         const text = seen.mark === 'sin_evidencia'
           ? `El recorrido no muestra «${dependency.name}».`
           : `El recorrido muestra que «${dependency.name}» sigue pendiente.`;
