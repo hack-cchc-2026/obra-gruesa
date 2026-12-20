@@ -3,6 +3,9 @@
 Ejecuta `node server.mjs` desde este directorio. Por defecto el servidor escucha en
 `http://127.0.0.1:4320`. Puedes cambiar la dirección con `HOST` y el puerto con `PORT`.
 
+Para abrir una malla en **Vista 3D**, sigue la [guía de reconstrucción con
+Blender](reconstruccion/README.md). Si ese recorrido no tiene malla, se abre el plano esquemático.
+
 ## Política de `data/cache/`
 
 Se versionan solo las respuestas del modelo que permiten repetir la demo sin conexión

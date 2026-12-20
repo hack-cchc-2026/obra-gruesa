@@ -275,9 +275,14 @@ button { font: inherit; color: inherit; }
   color: #fff; border-color: var(--room-tone); background: #15212aeb; max-width: min(150px, 36%);
 }
 .plan-tag-short { display: none; }
-.plan-nav, .plan-move, .plan-hint { position: absolute; margin: 0; }
+.plan-nav, .plan-move, .plan-hint, .plan-source, .plan-route { position: absolute; margin: 0; }
 .plan-nav { top: 7px; left: 7px; }
-.plan-move { bottom: 30px; right: 7px; }
+.plan-source { top: 7px; right: 7px; }
+.plan-move { bottom: 30px; right: 7px; max-width: calc(100% - 14px); justify-content: flex-end; flex-wrap: wrap; }
+.plan-route { top: 55px; left: 7px; }
+[data-plan-pegman] svg { vertical-align: middle; color: #ffcf73; }
+[data-plan-pegman][aria-pressed="true"] svg { color: currentColor; }
+.plan-wrap.is-placing :is(.plano, #plan-scene canvas) { cursor: crosshair; }
 .plan-hint { bottom: 0; width: 100%; padding: 5px 8px; background: #101822e8; color: #dbebf8; font-size: 12px; pointer-events: none; }
 .plan-meta { font-size: 12px; color: #a7bad0; }
 .plan-detail, .plan-media { padding: 10px 12px; border: 1px solid #3a4c5d; background: #1b2631; border-radius: 10px; }

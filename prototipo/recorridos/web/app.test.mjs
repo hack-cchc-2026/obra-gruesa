@@ -5,6 +5,58 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+function planPlacement(canStandOnPlan = () => true) {
+  const listeners = new Map();
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, canStandOnPlan,
+    DOMPoint: class {
+      constructor(x, y) { Object.assign(this, { x, y }); }
+      matrixTransform() { return this; }
+    },
+    document: {
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        focus() {},
+        addEventListener: (type, listener) => listeners.set(`${selector} ${type}`, listener),
+        getScreenCTM: () => ({ inverse() {} }),
+      }),
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    setPlanMode = (mode) => { plan.nav = mode; };
+    setPlanPlacing = (placing) => { plan.placing = placing; };
+    showPlanLevel = () => {};
+    loadPlanScene = async () => ({ canStandOnPlan });
+    showPlanView = (view, point) => { plan.view = view; entry = [point.x, point.y]; };
+    selectPlanFront = (id) => { plan.selected = id; };
+    plan.placing = true;
+    let entry;
+    initPlan();
+  `, context);
+  return { listeners, read: (expression) => runInContext(expression, context) };
+}
+
+test("Ubicar accepts taps and drops in an unlabeled 2D room without changing the selected frente", async () => {
+  for (const action of [".plan-wrap click", "#plano-leer drop"]) {
+    const { listeners, read } = planPlacement();
+    listeners.get(action)({
+      target: { closest: (selector) => selector === "#plano-leer svg" },
+      dataTransfer: { getData: () => "recorrido" }, preventDefault() {},
+      clientX: 3.5, clientY: 3.25,
+    });
+    await Promise.resolve();
+    assert.equal(read('JSON.stringify([plan.view, plan.nav, plan.selected, entry])'), '["3d","walk","F01",[3.5,3.25]]');
+  }
+});
+
+test("Ubicar leaves the 2D plan and placement state unchanged if the point cannot be entered", async () => {
+  const { read } = planPlacement(() => false);
+  await read("placeFromPlan(null, { clientX: 13.9, clientY: 7 })");
+  assert.equal(read("JSON.stringify([plan.view, plan.nav, plan.placing, entry])"), '["2d","orbit",true,null]');
+});
+
 test("the plan keeps mixed readings and only links permitted walkthrough evidence", () => {
   const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
   const readings = JSON.parse(readFileSync(new URL("../data/lectura/front_states.r2.json", import.meta.url), "utf8"));
