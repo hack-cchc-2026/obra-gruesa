@@ -3,11 +3,66 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 
+import { matchesFollowup, reviewedRisks } from "../lib/manana.mjs";
 import * as scheduleModule from "./holguras.js";
 import * as panelModule from "./fuentes-panel.js";
 import * as planDiaModule from "./plan-dia.js";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+
+test("review evidence plays an uploaded video while preserving a frame-only fallback", () => {
+  const args = {
+    change: { front_id: "F1" }, evidence: [], sources: { fuentes: [] }, obra: { actors: [], items: [], fronts: [] },
+    frame: "/t003.jpg", time: "0:04", observed: "Pasarela despejada",
+  };
+  const options = { obra: args.obra, esc: (value) => value };
+  const [video] = panelModule.cardSources({ ...args, video: "/video.mp4" });
+  assert.equal(video.titulo, "Video del recorrido");
+  assert.match(panelModule.sourceContent(video, options), /<video controls .*src="\/video\.mp4" poster="\/t003\.jpg"/);
+  const [frame] = panelModule.cardSources(args);
+  assert.match(frame.titulo, /^Cuadro del recorrido/);
+  assert.match(panelModule.sourceContent(frame, options), /<img src="\/t003\.jpg"/);
+  const [manual] = panelModule.cardSources({ ...args, frame: null, video: "/video.webm" });
+  assert.equal(manual.context, true);
+  assert.equal(manual.texto, null);
+  assert.deepEqual(panelModule.cardSources({ ...args, frame: null }), []);
+});
+
+test("the mosaic and scanner show only frames classified as public", () => {
+  const tiles = [];
+  const scanner = {};
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, clearInterval() {}, setInterval() {},
+    document: {
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        "#mosaic": { insertAdjacentHTML: (_, html) => tiles.push(html) },
+        "#scan-img": scanner,
+      })[selector] ?? (selector.startsWith(".m-tile") ? null : {}),
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    S.run = { id: "r2" };
+    renderTabbar = setLoad = updatePlanReadings = updateReadCounts = () => {};
+    for (const [t, file] of [[0, "t001.jpg"], [2, "t002.jpg"], [4, "t003.jpg"]]) {
+      HANDLERS["frames.extraido"]({ t, file, total: 3 }, true);
+    }
+  `, context);
+  assert.deepEqual(tiles, []);
+  assert.equal(scanner.src, undefined);
+  runInContext(`
+    HANDLERS["lectura.lote"]({
+      frames: [0, 2, 4], observaciones: [],
+      cuadros: [{ t: 0, private: true }, { t: 2, private: false }],
+    }, true);
+    S.front_states = [];
+    onListo();
+  `, context);
+  assert.equal(tiles.length, 1);
+  assert.match(tiles[0], /t002\.jpg/);
+});
 
 test("an unreadable splat falls back to the walkthrough mesh", async () => {
   const elements = new Map();
@@ -186,6 +241,7 @@ test("uploaded walkthrough evidence opens only the cited frame", () => {
 });
 
 function pageContext(extra = {}) {
+  const { fetch = () => new Promise(() => {}), ...globals } = extra;
   const elements = new Map();
   const context = createContext({
     URLSearchParams,
@@ -199,15 +255,17 @@ function pageContext(extra = {}) {
         return elements.get(selector);
       },
     },
-    fetch: () => new Promise(() => {}),
+    fetch: (url, options) => url === "/api/revision/decision" ? Promise.resolve({ ok: true }) : fetch(url, options),
     requestAnimationFrame: () => 0,
-    ...extra,
+    ...globals,
   });
   context.scheduleModule = scheduleModule;
   context.panelModule = panelModule;
   context.planDiaModule = planDiaModule;
+  context.reviewedRisksModule = reviewedRisks;
+  context.matchesFollowupModule = matchesFollowup;
   runInContext(app, context);
-  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule", context);
+  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule; reviewedRisks = reviewedRisksModule; matchesFollowup = matchesFollowupModule", context);
   return { context, elements, run: (code) => JSON.parse(runInContext(`JSON.stringify(${code})`, context)) };
 }
 
@@ -268,6 +326,101 @@ test("review arrow shortcuts still decide when focus is outside the evidence", a
     assert.deepEqual(run("S.decisions"), { A: expected });
     assert.equal(run("S.reviewIdx"), 1);
   }
+});
+
+test("a review from other sources may report a percentage or no state", () => {
+  const { context, run } = pageContext();
+  runInContext(GANTT_SETUP, context);
+  assert.equal(run('changeLabel({ kind: "partida", item_id: "I1", to: "100%" }).label'), "Pintura · 100%");
+  assert.equal(run('changeLabel({ kind: "partida", item_id: "I1", to: null }).label'), "Pintura");
+});
+
+test("the Gantt proposal banner distinguishes program acceptance from saving decisions", () => {
+  const { context, elements } = pageContext();
+  runInContext(`${GANTT_SETUP} renderPlanStatus();`, context);
+  assert.match(elements.get("#plan-status").innerHTML, /Propuesta: el programa no se actualiza hasta que la OT acepte/);
+});
+
+test("both Gantt views show the affected rows' Mañana follow-ups without changing the accepted plan", () => {
+  const { context, elements, run } = pageContext();
+  runInContext(`${GANTT_SETUP}
+    future.blocks_access = true;
+    const foco = { ...future, id: "I3", name: "Focos", blocks_access: false };
+    const aseo = { ...future, id: "I4", name: "Aseo", start: "2027-01-02", end: "2027-01-02" };
+    for (const task of [foco, aseo]) {
+      S.obra.items.push(task);
+      byId.items[task.id] = task;
+    }
+    S.manana = [
+      { id: "M1", item_id: "I1", status: "en_riesgo", reasons: [{ text: "Falta foto del frente" }, { type: "acceso_bloqueado", refs: ["I2", "I3", "I4"] }], follow: [{ to_id: "A1" }] },
+      { id: "M2", item_id: "I2", status: "depende", blocked_by: "M1", follow: [], reasons: [] },
+      { id: "M3", item_id: "I3", status: "confirmar", blocked_by: "M1", follow: [{ to_id: "A1" }], reasons: [] },
+    ];
+    restoreAcceptance({
+      aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" },
+      decisiones: { C2: "aceptado" },
+      plan_aceptado: programPlan(),
+    });
+    renderGantt();
+  `, context);
+  const gantt = () => elements.get("#gantt").innerHTML;
+  const acceptedPlan = run("programPlan()");
+  assert.doesNotMatch(gantt(), /g-followup/);
+  runInContext('S.seguimiento = [{ manana_id: "M1", to_id: "A1", reply: null }]; renderGantt();', context);
+  assert.match(gantt(), /Pintura<\/b>.*g-followup.*En espera.*Falta foto del frente/);
+  assert.match(gantt(), /Moldaje<\/b>.*g-followup.*En espera.*Depende de pintura/);
+  assert.match(gantt(), /Moldaje<\/b>.*?class="g-bar[^"]*".*?<\/div><div class="g-notes">.*?Depende de pintura/);
+  assert.match(gantt(), /data-ref="item:I2"/);
+  runInContext('S.seguimiento[0].reply = { simulated: true }; renderGantt();', context);
+  for (const name of ["Focos", "Aseo"]) {
+    assert.match(gantt(), new RegExp(`${name}</b>(?:(?!class="g-row ).)*?g-followup answered.*?Con respuesta.*?Depende de pintura`));
+  }
+  runInContext('S.ganttView = "detalle"; renderGantt();', context);
+  assert.match(gantt(), /Pintura<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Falta foto del frente/);
+  assert.match(gantt(), /Moldaje<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Depende de pintura/);
+  for (const name of ["Focos", "Aseo"]) {
+    assert.match(gantt(), new RegExp(`${name}</strong>(?:(?!class="schedule-row ).)*?g-followup answered.*?Con respuesta.*?Depende de pintura`, "s"));
+  }
+  assert.deepEqual(run("programPlan()"), acceptedPlan);
+});
+
+test("a changed live blocker does not inherit the previous blocker’s Gantt reply", () => {
+  const { context, elements } = pageContext();
+  runInContext(`${GANTT_SETUP}
+    const risk = { id: "M1", item_id: "I1", status: "en_riesgo",
+      reasons: [{ type: "bloqueo_informado", text: "Faltan placas", refs: ["wsp-1"] }],
+      follow: [{ to_id: "A1", text: "¿Qué falta?", blocker: "Faltan placas" }] };
+    S.manana = [risk];
+    S.seguimiento = [{ manana_id: "M1", to_id: "A1", blocker: "Faltan placas", reply: { simulated: true } }];
+    renderGantt();
+  `, context);
+  const gantt = () => elements.get("#gantt").innerHTML;
+  assert.match(gantt(), /g-followup answered.*Con respuesta.*Faltan placas/);
+  runInContext(`
+    S.tab = "programa";
+    renderTabbar = () => {};
+    HANDLERS["manana.listo"]({ manana: [{ ...risk,
+      follow: [{ ...risk.follow[0], blocker: "Hay una filtración" }],
+      reasons: [{ type: "bloqueo_informado", text: "Hay una filtración", refs: ["wsp-2"] }] }] }, true);
+  `, context);
+  assert.doesNotMatch(gantt(), /g-followup/);
+  runInContext(`
+    S.manana[0].follow.push({ to_id: "A2", text: "Confirma el protocolo" });
+    S.manana[0].reasons.push({ type: "restriccion_pendiente", text: "Falta el protocolo" });
+    S.seguimiento.push({ manana_id: "M1", to_id: "A2", request: "Confirma el protocolo", reply: { simulated: true } });
+    renderGantt();
+  `, context);
+  assert.doesNotMatch(gantt(), /g-followup answered|Hay una filtración/);
+  assert.match(gantt(), /g-followup .*Confirma el protocolo/);
+  runInContext(`
+    S.manana[0].follow.push({ to_id: "A3", text: "Envía una foto de la canalización" });
+    S.manana[0].reasons.push({ type: "sin_evidencia", text: "La canalización sigue pendiente" });
+    S.seguimiento = [{ manana_id: "M1", to_id: "A3", request: "Envía una foto de la canalización",
+      text: "Envía una foto de la canalización", reply: { simulated: true } }];
+    renderGantt();
+  `, context);
+  assert.match(gantt(), /g-followup .*canalización/);
+  assert.doesNotMatch(gantt(), /g-followup .*Falta el protocolo/);
 });
 
 test("future readings without a mark render without a stamp, in both views", () => {
@@ -405,7 +558,7 @@ test("rejected changes leave the plan update and their stamps", () => {
     constraints: [{ id: "R01", evidence_change_id: "C4" }, { id: "R02", evidence_change_id: "C5" }],
     unplanned: [{ change_id: "C6" }],
   }, { C1: "rechazado", C2: "rechazado", C3: "aceptado", C4: "rechazado", C6: "rechazado" })`);
-  assert.deepEqual(pu.items[0], { id: "P01", mark: null, seen_progress: null, gap: null, discrepancy: null, evidence_change_ids: ["C1"], rejected: true });
+  assert.deepEqual(pu.items[0], { id: "P01", mark: null, seen_state: null, seen_progress: null, reported_progress: null, gap: null, discrepancy: null, evidence_change_ids: ["C1"], rejected: true });
   assert.equal(pu.items[1].mark, "en_plazo");
   assert.deepEqual(pu.constraints.map((c) => c.id), ["R02"]);
   assert.deepEqual(pu.unplanned, []);
@@ -470,8 +623,10 @@ test("the follow-up draft measures its height after the phone is shown", () => {
     requestAnimationFrame: (fn) => { frame = fn; },
   });
   runInContext(app, context);
+  context.matchesFollowupModule = matchesFollowup;
   runInContext(`
-    S.phone = { mananaId: "M1", idx: 0 };
+    matchesFollowup = matchesFollowupModule;
+    S.phone = { manana_id: "M1", idx: 0 };
     S.manana = [{ id: "M1", item_id: "I1", status: "en_riesgo", follow: [{ to_id: "A1", text: "Confirma el acceso" }] }];
     byId = { items: { I1: { name: "Pintura" } }, actors: { A1: { name: "Luis", role: "Capataz" } } };
     renderPhone();
@@ -506,6 +661,22 @@ test("partidas reported only by other sources become cards, without frames for b
   ]);
 });
 
+test("a WhatsApp-only blocker renders without an observed video state", async () => {
+  const { context, elements } = pageContext({ LIB: await import("../lib/recomendar.mjs") });
+  runInContext(`
+    R = LIB;
+    const task = { id: "P07", name: "Tabiquería", front_id: "F09" };
+    const zone = { id: "F09", name: "Oficina" };
+    S.obra = { today: "2026-12-21", items: [task], fronts: [zone] };
+    byId = { items: { P07: task }, fronts: { F09: zone } };
+    S.fuentes.evidencias = [{ item_id: "P07", dice: "bloqueado", texto: "Faltan placas." }];
+    for (const el of [$("#wipe"), $("#rv-card")]) el.classList = { toggle() {}, remove() {} };
+    renderReviewCard(false);
+  `, context);
+  assert.match(elements.get("#wipe-after").innerHTML, /solo lo informan otras fuentes/);
+  assert.match(elements.get("#rv-body").innerHTML, /Faltan placas/);
+});
+
 test("a change left por revisar keeps the partida's previous state and colors its frente", () => {
   const { context, run } = pageContext();
   const pu = run(`effectivePlan({
@@ -520,6 +691,38 @@ test("a change left por revisar keeps the partida's previous state and colors it
   assert.deepEqual(pu.unplanned, []);
   runInContext(`var zoneData = { changes: [{ id: "C1", front_id: "F03", kind: "partida", to: "terminado" }], planItems: [], decisions: { C1: "por_revisar" }, frontOfItem: () => null };`, context);
   assert.equal(run(`zoneStatus("F03", zoneData)`), "por_revisar");
+});
+
+test("accepting a WhatsApp progress card sends the reported percentage to the server", async () => {
+  const { procesar } = await import("../lib/agentes/whatsapp.mjs");
+  const { evidenciasDe, porReglas } = await import("../lib/orquestador.mjs");
+  const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
+  const { observaciones, mensajes } = await procesar({ texto: "La partida quedó al 35%.", item_id: "P07" }, {
+    obra, now: () => new Date("2026-12-21T20:00:00Z"), paso() {},
+  });
+  const card = { id: "fuentes-P07", kind: "partida", item_id: "P07" };
+  const revision = porReglas(card, { observaciones, fuentes: mensajes, changes: [] });
+  assert.equal(revision.avance_pct, 35);
+  let saved;
+  const fetch = (url, options) => {
+    if (url !== "/api/plan/aceptar") return new Promise(() => {});
+    saved = JSON.parse(options.body).plan_aceptado;
+    return Promise.resolve({ ok: true, json: async () => ({ accepted_by: "A01" }) });
+  };
+  const { context, run } = pageContext({ obra, revision, evidencia: evidenciasDe(observaciones, mensajes), LIB: await import("../lib/recomendar.mjs"), fetch });
+  runInContext(`
+    R = LIB;
+    S.obra = obra;
+    byId.items = Object.fromEntries(obra.items.map(i => [i.id, i]));
+    S.plan_update = { items: [], constraints: [], unplanned: [] };
+    S.decisions["fuentes-P07"] = "aceptado";
+    S.fuentes.evidencias = evidencia;
+  `, context);
+  assert.equal(run("programPlan().items[0].seen_progress"), 35);
+  runInContext("S.fuentes.evidencias = []; S.orq = { revisiones: [revision] }; showTab = () => {}", context);
+  assert.equal(run("programPlan().items[0].seen_progress"), 35);
+  await runInContext("acceptPlan()", context);
+  assert.equal(saved.items[0].seen_progress, 35);
 });
 
 test("an accepted report from the other sources sets the stamp; por revisar and rejected do not", () => {
@@ -614,6 +817,7 @@ test("only a changed decision reopens acceptance and the next save uses the orig
   assert.deepEqual(posts[0].decisiones, { C2: "aceptado" });
   assert.deepEqual(posts[0].plan_aceptado, run("S.plan_update"));
   assert.equal(run('tabStatus("resumen").s'), "done");
+  assert.equal(run("S.tab"), "manana");
 });
 
 test("an acceptance response cannot mark a newer decision as saved", async () => {

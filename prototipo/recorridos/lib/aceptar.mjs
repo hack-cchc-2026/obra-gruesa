@@ -11,7 +11,6 @@ export function cleanDecisions(raw) {
   return Object.fromEntries(Object.entries(raw).filter(([id, d]) => CARD_ID.test(id) && DECISIONS.has(d)));
 }
 
-/** acceptedRecord({ state, body, now, by }) → the record saved in data/estado.json. */
 export function acceptedRecord({ state, body = {}, now = new Date(), by = "A01" }) {
   const accepted = body.plan_aceptado;
   return {
