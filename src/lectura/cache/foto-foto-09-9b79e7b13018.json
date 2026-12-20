@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-09-9b79e7b13018",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 8250,
+    "cost_usd": 0.0219455,
+    "created_at": "2026-12-19T19:23:54.074Z"
+  },
+  "answer": {
+    "seen": "Pieza interior con muros y puerta pintados verde agua, piso flotante claro ya instalado, escalera de tijera de aluminio apoyada en un tabique con tablero a la vista y un carro/andamio a la izquierda. No se ve ventanal, balcón ni baranda.",
+    "front_id": "F06",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Pieza con muros y puerta ya pintados y piso flotante instalado, con escalera de tijera apoyada; no se ve trabajo de una partida en curso.",
+    "confidence": 0.35,
+    "question": "Marcela, ¿esta foto es del dormitorio 1? ¿Qué se hizo ahí hoy, retoques de pintura o solo dejaste la escalera?"
+  }
+}

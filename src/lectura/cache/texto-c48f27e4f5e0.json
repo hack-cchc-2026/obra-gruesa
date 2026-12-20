@@ -1,0 +1,49 @@
+{
+  "key": "texto-c48f27e4f5e0",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 6358,
+    "cost_usd": 0.0162167,
+    "created_at": "2026-12-19T19:23:01.692Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "respuesta",
+        "front_id": "F03",
+        "item_id": "P02",
+        "what_happened": "Respondió solo con 👍, confirma que mañana vienen los 3 carpinteros a la escalera a las 08:00; no aclara fecha de firma del protocolo ni de llegada de las cajas.",
+        "useful_for_decisions": true,
+        "confidence": 0.5,
+        "extra": null,
+        "answers": [
+          {
+            "finding_id": "F-cuadrilla",
+            "intent": "confirma",
+            "text": "Confirma con 👍 que mañana vienen los 3 carpinteros a las 08:00",
+            "people": 3,
+            "time": "08:00",
+            "date": "mañana"
+          },
+          {
+            "finding_id": "F-protocolo",
+            "intent": "confirma",
+            "text": "Respondió 👍, sin dar fecha de firma del protocolo",
+            "people": null,
+            "time": null,
+            "date": null
+          },
+          {
+            "finding_id": "F-material",
+            "intent": "confirma",
+            "text": "Respondió 👍, sin dar fecha de llegada de las cajas de derivación",
+            "people": null,
+            "time": null,
+            "date": null
+          }
+        ]
+      }
+    ]
+  }
+}

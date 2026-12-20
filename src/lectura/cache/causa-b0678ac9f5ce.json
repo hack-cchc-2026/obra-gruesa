@@ -1,0 +1,14 @@
+{
+  "key": "causa-b0678ac9f5ce",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2703,
+    "cost_usd": 0.008676699999999999,
+    "created_at": "2026-12-19T19:21:17.995Z"
+  },
+  "answer": {
+    "category": "mano de obra",
+    "reason": "El maestro no llegó, por lo que la cuadrilla quedó incompleta y no se pudo ejecutar la partida."
+  }
+}

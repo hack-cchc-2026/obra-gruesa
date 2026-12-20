@@ -1,0 +1,14 @@
+{
+  "key": "causa-5225387a8f76",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2408,
+    "cost_usd": 0.005092200000000001,
+    "created_at": "2026-12-19T19:21:23.032Z"
+  },
+  "answer": {
+    "category": "condiciones",
+    "reason": "La partida no se pudo recibir porque el ITO no asistió a la recepción, por lo que faltó la recepción de calidad."
+  }
+}

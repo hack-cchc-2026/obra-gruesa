@@ -1,0 +1,33 @@
+{
+  "key": "texto-09722a56fe90",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 5652,
+    "cost_usd": 0.0146443,
+    "created_at": "2026-12-19T19:22:59.694Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "respuesta",
+        "front_id": "F03",
+        "item_id": "P02",
+        "what_happened": "No alcanza a llegar mañana a la escalera, deja el revestimiento con madera nueva para el jueves.",
+        "useful_for_decisions": true,
+        "confidence": 0.85,
+        "extra": null,
+        "answers": [
+          {
+            "finding_id": "F-cuadrilla",
+            "intent": "reprograma",
+            "text": "No alcanza mañana, propone dejar la partida para el jueves",
+            "people": null,
+            "time": null,
+            "date": "jueves"
+          }
+        ]
+      }
+    ]
+  }
+}

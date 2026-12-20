@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-12-c9c5d7392133",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 6815,
+    "cost_usd": 0.0204825,
+    "created_at": "2026-12-19T19:23:55.578Z"
+  },
+  "answer": {
+    "seen": "Pieza con un ventanal alto de marco oscuro, muros ya pintados en verde claro, piso flotante instalado con restos de cinta, envases y herramientas en el suelo, un cable con enchufe suelto en el muro.",
+    "front_id": "F07",
+    "item_id": null,
+    "role": "contexto",
+    "what_happened": "Dormitorio con muros pintados y piso flotante puesto, con restos de materiales y herramientas en el suelo; aún sin aseo final.",
+    "confidence": 0.55,
+    "question": "¿Esta foto es del dormitorio 2? ¿Qué se hizo ahí hoy, retoques de pintura?"
+  }
+}

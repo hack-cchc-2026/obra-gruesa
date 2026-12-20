@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-02-f7be087f635b",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 6670,
+    "cost_usd": 0.0225729,
+    "created_at": "2026-12-19T19:23:41.950Z"
+  },
+  "answer": {
+    "seen": "Exterior bajo una losa o estructura, con muro de cierre y vegetación al fondo. En primer plano hay un acopio de tablones o listones claros apilados, con plástico y paneles apoyados contra el muro. Es el antejardín donde se acopian materiales.",
+    "front_id": "F02",
+    "item_id": "P02",
+    "role": "material",
+    "what_happened": "Acopio en el patio de tablones de madera nueva, que serían para el revestimiento de la escalera, partida que parte mañana.",
+    "confidence": 0.88,
+    "question": null
+  }
+}
