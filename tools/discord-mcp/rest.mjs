@@ -56,7 +56,10 @@ export async function discord(path, { auth = true, token = auth ? savedToken() :
         ...(json && { "Content-Type": "application/json" }),
       },
     });
-    const body = response.status === 204 ? {} : await response.json().catch(() => ({}));
+    const body = response.status === 204 ? {} : await response.json().catch(error => {
+      if (!response.ok && error instanceof SyntaxError) return {};
+      throw error;
+    });
     recordCall(route, response, body);
     const bucket = response.headers.get("x-ratelimit-bucket");
     if (bucket) buckets.set(route, bucket);
