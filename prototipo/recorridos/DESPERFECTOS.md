@@ -7,12 +7,13 @@ protegen el piso) con `descartado: true` y su razón. Ese par es el momento del 
 abierta y descarta la sombra.
 
 ```js
-detectarDesperfectos({ frames: [{ path, frame_t }], contexto }) // → [{ frame, frame_t, box, tipo,
+detectarDesperfectos({ frames: [{ path, frame_t, private? }], contexto }) // → [{ frame, frame_t, box, tipo,
 //   descripcion, confianza, descartado, razon, norma }]
 ```
 
-- Una llamada al modelo por cuadro, por `lib/llm.mjs`. La clave de caché combina los bytes del cuadro
+- Una llamada al modelo por cuadro público, por `lib/llm.mjs`. La clave de caché combina los bytes del cuadro
   con el prompt completo (sistema, esquema y texto). `LLM_MODE=cache` repite sin red.
+- Los cuadros con `private: true` no llegan al modelo ni a la salida: se saltan antes de leerlos.
 - `confianza: "alta"` solo cuando se ve a simple vista. Nunca inventa fisuras.
 - `norma` sale solo de una lista cerrada: hoy es únicamente el DS 594, art. 11 (orden y limpieza,
   [texto en BCN](https://bcn.cl/2f6pf)). Cualquier otra norma que devuelva el modelo queda en `null`.

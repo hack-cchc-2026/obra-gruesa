@@ -31,6 +31,36 @@ test("one model call per frame, findings follow the contract", async () => {
   assert.equal(out[0].frame, frames[0].path);
 });
 
+test("a private frame never reaches the model and yields no finding", async () => {
+  const seen = [];
+  const ask = async ({ images }) => {
+    seen.push(images);
+    return { visto: "", hallazgos: [hallazgo({})] };
+  };
+  const out = await detectarDesperfectos({
+    frames: [
+      { path: "/no/existe/privado.jpg", frame_t: 7, private: true },
+      { path: DEMO[0].path, frame_t: DEMO[0].frame_t },
+    ],
+    ask,
+  });
+  assert.deepEqual(seen, [[DEMO[0].path]]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].frame, DEMO[0].path);
+});
+
+test("a missing image fails naming only the file, not the full path", async () => {
+  const ask = async () => { throw new Error("the model must not be called"); };
+  await assert.rejects(
+    detectarDesperfectos({ frames: [{ path: "/no/existe/falta.jpg", frame_t: 0 }], ask }),
+    (err) => {
+      assert.match(err.message, /No existe la imagen: falta\.jpg$/);
+      assert.ok(!err.message.includes("/no/existe"));
+      return true;
+    },
+  );
+});
+
 test("unknown tipo, missing box and uncited norma are dropped or nulled", () => {
   const out = normalizeHallazgos([
     hallazgo({ tipo: "humedad" }),

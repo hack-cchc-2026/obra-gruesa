@@ -2,7 +2,7 @@
 // The model also lists the lookalikes it rejects (shadow, texture, tape) as descartado: true.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ask as llmAsk, hashKey } from "./llm.mjs";
 import { normalizeBox } from "./leer.mjs";
@@ -86,18 +86,27 @@ export const SCHEMA = {
 };
 
 /**
- * @param {{ frames: {path: string, frame_t: number}[], contexto?: string, ask?: Function }} input
+ * @param {{ frames: {path: string, frame_t: number, private?: boolean}[], contexto?: string, ask?: Function }} input
  * @returns {Promise<{frame: string, frame_t: number, box: number[], tipo: string, descripcion: string,
  *   confianza: string, descartado: boolean, razon: string, norma: string|null}[]>}
  */
 export async function detectarDesperfectos({ frames, contexto, ask = llmAsk }) {
   const out = [];
-  for (const { path, frame_t } of frames) {
+  for (const { path, frame_t, private: isPrivate } of frames) {
+    if (isPrivate) continue;
     const prompt = [
       contexto ? `Contexto de la obra: ${contexto}` : null,
       `Cuadro del segundo ${frame_t} del recorrido. Busca desperfectos y los parecidos que descartas.`,
     ].filter(Boolean).join("\n\n");
-    const bytes = createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 16);
+    let imageBytes;
+    try {
+      imageBytes = readFileSync(path);
+    } catch (err) {
+      throw new Error(err?.code === "ENOENT"
+        ? `No existe la imagen: ${basename(path)}`
+        : `No se puede leer la imagen: ${basename(path)}`);
+    }
+    const bytes = createHash("sha256").update(imageBytes).digest("hex").slice(0, 16);
     const answer = await ask({
       system: SYSTEM, prompt, images: [path], schema: SCHEMA,
       cacheKey: `desperfectos-${hashKey(SYSTEM, SCHEMA, prompt, bytes)}`,
