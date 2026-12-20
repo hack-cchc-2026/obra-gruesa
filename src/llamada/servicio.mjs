@@ -93,8 +93,8 @@ function facts(ctx) {
       : `recuerda que ${names} no ${workers.length === 1 ? "ha marcado" : "han marcado"} hoy`;
     return {
       chip: simulado ? "Tarja simulada" : "Tarja", title: "Marcaje pendiente", big: null, small: "",
-      principal: simulado ? `en esta tarja simulada, ${reminder}` : reminder,
-      propuesta: "", lines: [`${simulado ? "Tarja simulada" : "Tarja de hoy"}: ${reminder}.`],
+      principal: reminder,
+      propuesta: "", lines: [`Tarja de hoy: ${reminder}.`],
       evidence: workers.map(w => ({ kind: "tarja", ref: w.id, label: `${w.name} · Sin marcaje` })),
     };
   }
