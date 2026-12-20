@@ -13,6 +13,9 @@ const OPCIONES = ["aceptar", "rechazar", "por_revisar"];
 const CASOS = ["con_avance", "sin_informacion", "sin_avance", "fuera_de_plan", "otro"];
 const VIDEO_DICE = { retroceso: "retroceso", sin_cambio: "sin_cambio" };
 
+/** fuentesDe(result) → what an agent read: its `fuentes`, or its `fuente` plus its `mensajes` (WhatsApp). */
+export const fuentesDe = (result) => result.fuentes ?? [result.fuente, ...(result.mensajes ?? [])].filter(Boolean);
+
 /** observacionesDeVideo(changes, walkthrough) → observations of the video agent, one per change it saw. */
 export function observacionesDeVideo(changes = [], walkthrough = {}) {
   return changes
@@ -284,7 +287,7 @@ export function validarRespuesta(answer, cards, observaciones, obra) {
  * createOrquestador({ obra, ask, eventos, contexto })
  * eventos: lib/estado-agentes.mjs (orquestador(), and emit for revisiones.actualizadas through `emit`).
  * contexto(): { planItems, decisiones } from the walkthrough and the OT, read at each delivery.
- * onEntrega({ agente, fuente?, fuentes?, observaciones, cambios?, planificacion? }) runs one delivery at
+ * onEntrega({ agente, fuente?, fuentes?, mensajes?, observaciones, cambios?, planificacion? }) runs one delivery at
  * a time, in arrival order, and resolves with the vigentes.
  */
 export function createOrquestador({ obra, ask, eventos, emit, contexto = () => ({}) }) {
@@ -301,7 +304,7 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
   async function reason(entrega) {
     const tipo = entrega.agente;
     const nuevas = entrega.observaciones ?? [];
-    const fuentes = entrega.fuentes ?? (entrega.fuente ? [entrega.fuente] : []);
+    const fuentes = fuentesDe(entrega);
     const ids = new Set(fuentes.map((f) => f.id));
     state.fuentes = [...state.fuentes.filter((f) => !ids.has(f.id)), ...fuentes];
     const newIds = new Set(nuevas.map((o) => o.id));

@@ -1,5 +1,6 @@
 // The agent registry (AGENTES.md, section 2): every information agent the orchestrator can receive from.
-// A module lib/agentes/<tipo>.mjs that exports `agente` and `procesar` is used as is. Each type of
+// A module of lib/agentes/ that exports `agente` is an agent and must also export `procesar`; other
+// modules there are helpers. Each type of
 // lib/fuentes.mjs without its own module gets a factory agent that reads the example set and the
 // simulated upload of lib/fuentes.mjs, so the flow runs before every agent lands.
 import fs from "node:fs/promises";
@@ -72,6 +73,7 @@ export async function cargarRegistro({ ejemplo, dir = HERE }) {
   const files = (await fs.readdir(dir)).filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs") && !NOT_AGENTS.has(f)).sort();
   for (const file of files) {
     const mod = await import(pathToFileURL(path.join(dir, file)).href);
+    if (!("agente" in mod)) continue;
     if (validarAgente(mod).length) throw new Error(`lib/agentes/${file}: ${validarAgente(mod).join("; ")}`);
     registrar(mod);
   }
