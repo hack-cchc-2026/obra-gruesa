@@ -54,11 +54,14 @@ function normalizeUpdate(update, items, today) {
   };
 }
 
+function isPhotoBlocker(update) {
+  return update.source_kind === "seen" && update.role === "problema" && !!update.raw?.photo;
+}
+
 function reportsNotReady(update) {
   if (update.role && update.role !== "problema") return false;
   const text = normalizedText(updateText(update)).trim();
-  return text ? NOT_READY.test(text) || MISSING_SUPPLY.test(text)
-    : update.role === "problema" && !!update.raw?.photo;
+  return isPhotoBlocker(update) || NOT_READY.test(text) || MISSING_SUPPLY.test(text);
 }
 
 function matchesItem(update, item) {
@@ -76,7 +79,8 @@ function frontIssues(item, items, updates) {
       previous.front_id === item.front_id && previous.end <= item.start);
   }).map((update) => {
     const photo = update.raw?.photo;
-    const proof = evidence(photo ? "foto" : "mensaje", updateText(update) || "El frente no quedó listo",
+    const description = isPhotoBlocker(update) ? update.what_happened : null;
+    const proof = evidence(photo ? "foto" : "mensaje", description || updateText(update) || "El frente no quedó listo",
       update.message_id || update.id);
     if (photo) proof.photo = photo;
     const refs = update.item_id && update.item_id !== item.id ? [proof.ref, update.item_id] : [proof.ref];

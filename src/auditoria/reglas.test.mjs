@@ -71,6 +71,22 @@ test("a report marked not useful cannot make the front unready", () => {
   assert.deepEqual(card.reasons.map(({ type }) => type), ["restriccion_pendiente"]);
 });
 
+test("a photo reading classified as a visible blocker does not need a text pattern", () => {
+  const input = scene();
+  const update = input.updates.find((row) => row.message_id === "M11");
+  update.source_kind = "seen";
+  update.raw = { photo: "foto-01.jpg", text: "Oficina 7, foto de hoy" };
+  update.what_happened = "El acceso a la oficina está ocupado por escombros";
+  const office = () => reviewTomorrow(input).find((card) => card.item_id === "P07");
+  assert.deepEqual(office().reasons.map(({ type }) => type), ["frente_no_listo", "restriccion_pendiente"]);
+  assert.equal(office().face_evidence.text, update.what_happened);
+  update.useful_for_decisions = false;
+  assert.deepEqual(office().reasons.map(({ type }) => type), ["restriccion_pendiente"]);
+  update.useful_for_decisions = true;
+  update.source_kind = "entered";
+  assert.deepEqual(office().reasons.map(({ type }) => type), ["restriccion_pendiente"]);
+});
+
 test("simultaneous commitments cannot both count the same present worker", () => {
   const { today, tomorrow } = scene();
   const items = ["P-one", "P-two", "P-later"].map((id) => ({
