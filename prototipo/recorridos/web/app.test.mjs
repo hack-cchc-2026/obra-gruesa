@@ -5,6 +5,35 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("the plan keeps mixed readings and only links permitted walkthrough evidence", () => {
+  const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
+  const readings = JSON.parse(readFileSync(new URL("../data/lectura/front_states.r2.json", import.meta.url), "utf8"));
+  const detail = {};
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, obra, readings,
+    document: { querySelectorAll: () => [], querySelector: () => detail },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    byId = Object.fromEntries(["fronts", "items", "constraints"].map((key) => [key, Object.fromEntries(obra[key].map((row) => [row.id, row]))]));
+    S.front_states = readings;
+    plan.selected = "F03";
+    renderPlanDetail();
+  `, context);
+  assert.match(detail.innerHTML, /data-plan-evidence="0">Ver 0:36/);
+  assert.match(detail.innerHTML, /Terminado/);
+  assert.match(detail.innerHTML, /Sin empezar/);
+  assert.match(detail.innerHTML, /Cumplida/);
+  assert.equal(runInContext('planStatus("F03").label', context), "Sin empezar");
+  runInContext('plan.selected = "F07"; renderPlanDetail();', context);
+  assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
+  assert.match(detail.innerHTML, /Cumplida/);
+  runInContext('plan.selected = "F09"; renderPlanDetail();', context);
+  assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
+  assert.match(detail.innerHTML, /No visto/);
+});
+
 test("future readings without a mark render without a stamp", () => {
   const elements = new Map();
   const context = createContext({
