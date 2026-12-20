@@ -178,7 +178,6 @@ const PLAN_STATUS = {
   no_visto: { priority: 1, color: "#a2aebd" },
 };
 const plan = { view: "2d", nav: "orbit", level: 0, selected: "F01", scene: null, loading: false, evidenceButton: null };
-let uploadedClip = null;
 const planRooms = () => ROOMS.filter((r) => r.f === plan.level);
 
 function planStatus(id, states = S.front_states) {
@@ -265,26 +264,13 @@ function showPlanEvidence(trigger) {
   const idx = Number(trigger.dataset.planEvidence);
   const reading = S.front_states?.filter((o) => o.front_id === plan.selected)[idx];
   if (!reading || !planEvidence(reading) || !S.run) return;
-  const runId = S.run.id;
   const media = $("#plan-media");
   plan.evidenceButton = trigger;
   media.hidden = false;
   media.innerHTML = `<div class="plan-detail-head"><h3>Evidencia · ${mmss(reading.frame_t)}</h3><button type="button" data-plan-close>Cerrar</button></div>
-    <p>${esc(observationText(reading.observed))}</p><div class="plan-evidence"></div>`;
-  const target = $(".plan-evidence", media);
-  const showFrame = () => {
-    target.innerHTML = `<img alt="Cuadro del recorrido a los ${mmss(reading.frame_t)}" src="${frameUrl(runId, reading.frame)}">`;
-  };
-  if (uploadedClip?.id === runId) {
-    const video = document.createElement("video");
-    video.controls = true;
-    video.preload = "metadata";
-    video.playsInline = true;
-    video.onloadedmetadata = () => { video.currentTime = reading.frame_t; };
-    video.onerror = showFrame;
-    target.append(video);
-    video.src = uploadedClip.url;
-  } else showFrame();
+    <p>${esc(observationText(reading.observed))}</p><div class="plan-evidence">
+      <img alt="Cuadro del recorrido a los ${mmss(reading.frame_t)}" src="${frameUrl(S.run.id, reading.frame)}">
+    </div>`;
   media.scrollIntoView({ block: "nearest" });
   $("[data-plan-close]", media).focus({ preventScroll: true });
 }
@@ -424,12 +410,7 @@ function uploadFile(file) {
   xhr.open("POST", `/api/recorridos?nombre=${encodeURIComponent(file.name)}`);
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round((100 * e.loaded) / e.total); setDrop("busy", { bar: p, msg: "Subiendo el video", small: `${p} %` }); } };
   xhr.upload.onload = () => setDrop("busy cutting", { bar: 0, msg: "Cortando en cuadros con ffmpeg", small: "" });
-  xhr.onload = () => {
-    const response = JSON.parse(xhr.responseText);
-    if (xhr.status >= 300) { failure(response.mensaje); return; }
-    if (uploadedClip) URL.revokeObjectURL(uploadedClip.url);
-    uploadedClip = { id: response.id, url: URL.createObjectURL(file) };
-  };
+  xhr.onload = () => { if (xhr.status >= 300) failure(JSON.parse(xhr.responseText).mensaje); };
   xhr.onerror = () => failure("No se pudo subir el video. Revisa que el servidor siga corriendo.");
   xhr.send(file);
 }

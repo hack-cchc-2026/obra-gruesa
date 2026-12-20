@@ -288,7 +288,7 @@ button { font: inherit; color: inherit; }
 .plan-detail li button { white-space: nowrap; }
 .plan-detail p, .plan-media p { margin: 8px 0 0; font-size: 14px; color: #bdcbd7; }
 .plan-evidence { display: grid; place-items: center; margin-top: 8px; background: #101822; }
-.plan-evidence :is(img, video) { max-width: 100%; max-height: min(60vh, 360px); }
+.plan-evidence img { max-width: 100%; max-height: min(60vh, 360px); }
 @media (max-width: 960px) {
   .flow > #b2 { height: auto; min-height: 100%; }
   .b2-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
