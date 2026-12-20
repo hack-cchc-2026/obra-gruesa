@@ -22,7 +22,6 @@ const ICON_PATHS = {
   camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
   stairs: '<path d="M3 21h5v-5h5v-5h5V6h3"/>',
   bed: '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
-  whatsapp: '<path d="M3 21l1.7-4.6A8.5 8.5 0 1 1 8 19.6z"/><path d="M9 9.5c0 2.5 2.5 5 5 5l1.2-1.3-1.8-1-.8.6a4 4 0 0 1-2-2l.6-.8-1-1.8z" fill="currentColor" stroke="none"/>',
   send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   star: '<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
@@ -30,7 +29,8 @@ const ICON_PATHS = {
   plan: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h8v9"/><path d="M14 3v7h7"/>',
 };
 const icon = (name, size = 18) =>
-  `<svg class="ico-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
+  name === "whatsapp" ? `<img class="source-mark" src="/assets/whatsapp.svg" width="${size}" height="${size}" alt="">` :
+    `<svg class="ico-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 const ticksSvg = (double) =>
   `<svg width="17" height="11" viewBox="0 0 17 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3 3 6-7"/>${double ? '<path d="M7 9l1 0.6L14 2"/>' : ""}</svg>`;
 
@@ -64,12 +64,12 @@ const VERDICT = {
   no_visto: { label: "No visto", color: "#b0a893", dot: "var(--ink-4)" },
 };
 const MARK = {
-  cumplido: { glyph: "✓", word: "cumplido", color: "var(--green)" },
-  no_cumplido: { glyph: "✗", word: "no cumplido", color: "var(--red)" },
+  cumplido: { glyph: "✓", word: "cumplido", color: "var(--green)", ink: "var(--green-ink)" },
+  no_cumplido: { glyph: "✗", word: "no cumplido", color: "var(--red)", ink: "var(--red-ink)" },
   sin_evidencia: { glyph: "?", word: "sin evidencia", color: "var(--ink)" },
   adelantado: { glyph: icon("arrowUp", 20), word: "adelantado", color: "var(--blue)" },
-  en_plazo: { glyph: "●", word: "en plazo", color: "var(--green)" },
-  fuera_de_programa: { glyph: "★", word: "fuera de programa", color: "var(--hazard)" },
+  en_plazo: { glyph: "●", word: "en plazo", color: "var(--green)", ink: "var(--green-ink)" },
+  fuera_de_programa: { glyph: "★", word: "fuera de programa", color: "var(--hazard)", ink: "var(--amber-ink)" },
 };
 const SEEN_FILL = { cumplido: "var(--green)", no_cumplido: "var(--red)", adelantado: "var(--blue)", en_plazo: "var(--green)" };
 const STATUS = {
@@ -313,16 +313,19 @@ const planRooms = () => ROOMS.filter((r) => r.f === plan.level);
 
 // Before the review the plan shows the walkthrough readings; after it, the zone of each frente.
 function planStatus(id, states = S.front_states) {
-  if (reviewReady()) return ZONE[zoneOf(id)];
+  if (reviewReady()) {
+    const status = zoneOf(id);
+    return { status, ...ZONE[status] };
+  }
   let status = "no_visto";
   for (const reading of states || []) {
     if (reading.front_id === id && PLAN_STATUS[reading.state]?.priority > PLAN_STATUS[status].priority) status = reading.state;
   }
   const base = PLAN_STATUS[status];
   if (!states) return S.frontHits.has(id)
-    ? { label: "Leyendo", color: "#8bbcff" }
-    : { label: "Sin lectura", color: base.color };
-  return { label: STATE_LABEL[status], color: base.color };
+    ? { status: "leyendo", label: "Leyendo", color: "#8bbcff" }
+    : { status, label: "Sin lectura", color: base.color };
+  return { status, label: STATE_LABEL[status], color: base.color };
 }
 function planEvidence(reading) {
   return !BEDROOM_FRONTS.has(reading.front_id) && reading.state !== "no_visto" && reading.frame && Number.isFinite(reading.frame_t);
@@ -356,17 +359,16 @@ function planoSvg() {
 function renderPlanDetail() {
   const detail = $("#plan-detail");
   const selected = front(plan.selected);
-  const { color, label } = planStatus(plan.selected);
+  const { status, label } = planStatus(plan.selected);
   const readings = (S.front_states || []).filter((reading) => reading.front_id === plan.selected);
   const decisions = reviewReady() ? frontDecisionLines(plan.selected) : [];
   detail.innerHTML = `<div class="plan-detail-head"><div><span class="plan-kicker">Frente</span><h3>${esc(selected.name)}</h3></div>
-    <span class="plan-badge" style="--room-tone:${color}">${label}</span></div>
+    <span class="plan-badge" data-status="${status}">${label}</span></div>
     ${decisions.length ? `<ul class="plan-decisions">${decisions.join("")}</ul>` : ""}
     ${BEDROOM_FRONTS.has(plan.selected) ? `<p>${icon("bed", 14)} Dormitorio amoblado: solo el estado del frente, sin cuadros</p>` : ""}
     ${readings.length ? `<ul>${readings.map((reading, idx) => {
       const name = constraint(reading.constraint_id)?.description || item(reading.item_id)?.name || (reading.kind === "fuera_de_programa" ? "Fuera de programa" : "Estado del frente");
-      const state = PLAN_STATUS[reading.state];
-      return `<li><div><b>${esc(name)}</b><small style="color:${state?.color || "inherit"}">${STATE_LABEL[reading.state] || "Sin estado"}</small></div>
+      return `<li><div><b>${esc(name)}</b><small>${STATE_LABEL[reading.state] || "Sin estado"}</small></div>
         ${planEvidence(reading) ? `<button type="button" data-plan-evidence="${idx}">Ver ${mmss(reading.frame_t)}</button>` : ""}</li>`;
     }).join("")}</ul>` : `<p>${S.front_states ? "No hay observaciones de este frente." : "El estado aparece al terminar la lectura del recorrido."}</p>`}`;
 }
@@ -693,7 +695,7 @@ function renderTabbar() {
     const st = tabStatus(t.id);
     const on = S.tab === t.id;
     return `<button class="tabb ${st.s} ${on ? "on" : ""}" role="tab" id="tabb-${t.id}" aria-selected="${on}" aria-controls="v-${t.id}" data-tab="${t.id}">
-      <span class="ti">${st.s === "done" ? icon("check", 18) : icon(t.icon, 18)}</span><span class="tt"><b>${t.label}</b><small>${esc(st.t)}</small></span></button>`;
+      <span class="ti">${icon(t.icon, 18)}</span><span class="tt"><b>${t.label}</b></span><small>${esc(st.t)}</small></button>`;
   }).join("");
 }
 function showTab(id) {
@@ -1195,7 +1197,8 @@ function renderGanttMain(animate) {
   const n = diffDays(G_START, G_END) + 1;
   const scroller = el.parentElement;
   const W = el.clientWidth;
-  const LW = Math.min(W < 1100 ? (innerWidth < 640 ? 190 : 290) : 400, Math.floor(W / 2));
+  const labelWidth = innerWidth <= 640 ? 190 : Math.max(280, Math.min(440, Math.round(W * 0.4)));
+  const LW = Math.min(labelWidth, Math.floor(W / 2));
   const pu = programPlan();
   const dw = (W - LW) / n;
   const today = S.obra.today, tomorrow = S.obra.tomorrow;
@@ -1236,7 +1239,7 @@ function renderGanttMain(animate) {
     if (row.unplanned) {
       const u = row.unplanned;
       h += `<div class="g-row star"><div class="g-row-main"><div class="g-lab"><b>★ Piso nuevo en el ${esc(front(u.front_id).name.replace("Hall", "hall"))}</b><span>Fuera de programa · ¿quién lo hizo? ¿es adicional?</span></div>${stampHtml(todayX, "fuera_de_programa", `change:${u.change_id}`)}</div>`;
-      h += notesHtml(`<span class="sw-word" style="color:var(--hazard)">fuera de programa</span><span class="disc star">${esc(observationText(u.observed))}</span>`) + "</div>";
+      h += notesHtml(`<span class="sw-word" style="color:${MARK.fuera_de_programa.ink}">${MARK.fuera_de_programa.word}</span><span class="disc star">${esc(observationText(u.observed))}</span>`) + "</div>";
       continue;
     }
     const it = row.it;
@@ -1272,7 +1275,7 @@ function renderGanttMain(animate) {
         h += stampHtml(sx, pi.mark, `item:${it.id}`);
       }
       const rep = pi.rejected ? null : pi.reported_progress ?? it.reported_progress;
-      tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
+      tail = m ? `<span class="sw-word" style="color:${m.ink || m.color}">${m.word}</span>` : "";
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (!pi.rejected && !pi.por_revisar && pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
@@ -1550,7 +1553,7 @@ function renderPhone(anim = true) {
     if (msg.reply) chat += `<div class="bub in"><span class="sim-tag">Ejemplo de respuesta</span>${esc(msg.reply.text)}<span class="meta">${clockOf(msg.reply.at)}</span></div>`;
     else chat += `<span class="ph-wait" id="ph-wait" ${anim ? "hidden" : ""}><i></i>Esperando respuesta</span>`;
   }
-  el.innerHTML = `<div class="ph-band">Seguimiento de avisos</div>
+  el.innerHTML = `<div class="ph-band">${icon("whatsapp", 16)} WhatsApp · Seguimiento de avisos</div>
     <div class="ph-head"><span class="ph-ava">${initials(who.name)}</span><div class="ph-title"><b>${esc(who.name)}</b><span>${esc(who.role)}${who.specialty ? ` · ${esc(who.specialty)}` : ""}</span></div>${m.follow.length > 1 ? `<span class="ph-n">${S.phone.idx + 1} de ${m.follow.length}</span>` : ""}</div>
     <div class="ph-chat" id="ph-chat">${chat}</div>
     ${msg ? (msg.reply ? "" : `<button class="ph-reply" id="ph-reply">Ver ejemplo de respuesta de ${esc(who.name.split(" ")[0])}</button>`)
@@ -1815,7 +1818,7 @@ let logShown = 0;
 function renderAgentes() {
   if (!ag) return;
   const vigentes = S.orq ? { ...S.orq, pendientes: orqWorking() ? Math.max(1, S.orq.pendientes || 0) : 0 } : (orqWorking() ? { pendientes: 1 } : null);
-  $("#ag-grid").innerHTML = ag.agentesHtml(S.agentes, vigentes, { esc, icon });
+  $("#ag-grid").innerHTML = ag.agentesHtml(S.agentes, vigentes, { esc });
   const log = $("#ag-log");
   const grew = logShown > 0 && S.registro.length > logShown && log.children.length > 0;
   if (grew) {
@@ -1940,7 +1943,8 @@ async function init() {
     actors: Object.fromEntries(st.obra.actors.map((x) => [x.id, x])),
     constraints: Object.fromEntries(st.obra.constraints.map((x) => [x.id, x])),
   };
-  $("#obra-name").textContent = `${st.obra.name} · ${st.obra.subtitle}`;
+  $("#obra-name").textContent = st.obra.name;
+  $("#obra-name").title = st.obra.subtitle;
   $("#today-label").textContent = dayLabel(st.obra.today, true);
   $("#prev-meta").textContent = `Se compara con el recorrido anterior: ${dayLabel(S.prev.date, true)} · ${S.prev.frames.length} cuadros · ${mmss(S.prev.frames.at(-1).t + 2)} min`;
   try {

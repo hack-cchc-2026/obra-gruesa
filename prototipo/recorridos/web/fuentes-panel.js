@@ -1,4 +1,5 @@
 import { nombreFuente, textoFuente } from "./fuentes.js";
+import { sourceMark } from "./source-marks.js";
 export { textoFuente };
 
 const received = new Intl.DateTimeFormat("es-CL", {
@@ -30,8 +31,7 @@ export function cardSources({ change, evidence, sources, obra, itemId, frame, vi
 
 export function sourceLines(list, { esc, icon }) {
   return list.map((f, i) => {
-    const type = { video: "video", whatsapp: "whatsapp", foto: "camera" }[f.tipo] || "doc";
-    return `<li><button type="button" data-source="${i}" aria-haspopup="dialog">${icon(type, 18)}
+    return `<li><button type="button" data-source="${i}" aria-haspopup="dialog">${sourceMark(f.tipo)}
       <span>${esc(nombreFuente(f.titulo))}${f.recibido_at ? ` · ${received.format(new Date(f.recibido_at))}` : ""}</span>${icon("arrowRight", 16)}</button></li>`;
   });
 }
@@ -83,7 +83,7 @@ export function openSources(list, index, options) {
     <form method="dialog"><button aria-label="Cerrar fuentes">Cerrar ×</button></form></header>
     <div class="source-feed" tabindex="0">${list.map((f, i) => `<article>
       <small>${i+1} de ${list.length}${f.context ? " · Contexto" : ""}</small>
-      <h3>${options.esc(nombreFuente(f.titulo))}</h3>${sourceContent(f, options)}</article>`).join("")}</div>`;
+      <h3>${sourceMark(f.tipo)}${options.esc(nombreFuente(f.titulo))}</h3>${sourceContent(f, options)}</article>`).join("")}</div>`;
   document.body.append(dialog);
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   dialog.addEventListener("keydown", e => e.stopPropagation());

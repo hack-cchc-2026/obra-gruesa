@@ -3,6 +3,7 @@
 // crosses, always citing the observations it used; never the model's raw text.
 
 import { nombreFuente } from "./fuentes.js";
+import { sourceMark } from "./source-marks.js";
 
 export const ESTADO = {
   esperando: { label: "Esperando", tone: "idle" },
@@ -40,12 +41,12 @@ const badge = (estado) => {
 };
 
 /** Cards of the orchestrator and every information agent, with state and the files each one read. */
-export function agentesHtml(agentes = [], vigentes = null, { esc, icon }) {
+export function agentesHtml(agentes = [], vigentes = null, { esc }) {
   const orq = orquestadorEstado(vigentes);
   const razon = RAZONAMIENTO[vigentes?.razonamiento];
   const n = vigentes?.revisiones?.length ?? 0;
   const orquestador = `<article class="ag-card orq ${ESTADO[orq].tone}" aria-label="Orquestador: ${ESTADO[orq].label}">
-    <header><span class="ag-ico">${icon("spark", 20)}</span><b>Orquestador</b>${badge(orq)}</header>
+    <header>${sourceMark("orquestador", 40)}<b>Orquestador</b>${badge(orq)}</header>
     <p class="ag-desc">Cruza lo que entregan los agentes y recomienda cada revisión.</p>
     <p class="ag-last">${orq === "trabajando" ? `Razonando ${plural(vigentes.pendientes, "entrega", "entregas")}…`
       : n ? `${plural(n, "revisión", "revisiones")} listas${razon ? ` · ${razon.long.toLowerCase()}` : ""}` : "Espera la primera entrega de un agente"}</p>
@@ -56,7 +57,7 @@ export function agentesHtml(agentes = [], vigentes = null, { esc, icon }) {
     const last = a.historial?.[0];
     const files = (a.historial ?? []).slice(0, 5);
     return `<article class="ag-card ${ESTADO[estado].tone}" data-agente="${esc(a.tipo)}" aria-label="${esc(a.nombre)}: ${ESTADO[estado].label}">
-      <header><span class="ag-ico">${icon(a.tipo === "video" ? "camera" : "doc", 20)}</span><b>${esc(a.nombre)}</b>${badge(estado)}</header>
+      <header>${sourceMark(a.tipo, 36)}<b>${esc(a.nombre)}</b>${badge(estado)}</header>
       ${a.descripcion ? `<p class="ag-desc">${esc(a.descripcion)}</p>` : ""}
       <p class="ag-last">${last ? `Último: ${esc(nombreFuente(last.titulo ?? last.archivo ?? "archivo"))}` : "Todavía no lee nada"}</p>
       ${files.length > 1 ? `<ul class="ag-files">${files.slice(1).map((f) => `<li>${esc(nombreFuente(f.titulo ?? f.archivo ?? "archivo"))}</li>`).join("")}</ul>` : ""}

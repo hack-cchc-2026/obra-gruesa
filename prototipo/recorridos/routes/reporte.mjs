@@ -187,7 +187,7 @@ export function reporteHtml(d, template) {
   const rows = (list, fn, empty) => (list.length ? list.map(fn).join("") : `<li class="none">${empty}</li>`);
   const hoja = `
   <header class="hd">
-    <div><small>Reporte diario de obra</small><h1>${esc(d.obra)}</h1><p>${esc(d.fecha_texto)}</p></div>
+    <div class="report-brand"><img src="/assets/insite-logo.svg" width="92" height="20" alt="InSite"><div><small>Reporte diario de obra</small><h1>${esc(d.obra)}</h1><p>${esc(d.fecha_texto)}</p></div></div>
     <span class="st ${d.estado.aceptado ? "ok" : "draft"}">${esc(d.estado.texto)}</span>
   </header>
   <section class="kpis">

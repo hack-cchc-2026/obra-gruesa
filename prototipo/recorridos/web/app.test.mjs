@@ -202,12 +202,16 @@ test("the plan keeps mixed readings and only links permitted walkthrough evidenc
   assert.match(detail.innerHTML, /Sin empezar/);
   assert.match(detail.innerHTML, /Cumplida/);
   assert.equal(runInContext('planStatus("F03").label', context), "Sin empezar");
+  assert.match(detail.innerHTML, /class="plan-badge" data-status="sin_empezar">Sin empezar/);
   runInContext('plan.selected = "F07"; renderPlanDetail();', context);
   assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
   assert.match(detail.innerHTML, /Cumplida/);
   runInContext('plan.selected = "F09"; renderPlanDetail();', context);
   assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
   assert.match(detail.innerHTML, /No visto/);
+  assert.match(detail.innerHTML, /class="plan-badge" data-status="no_visto">No visto/);
+  runInContext("S.front_states = null; renderPlanDetail();", context);
+  assert.match(detail.innerHTML, /class="plan-badge" data-status="no_visto">Sin lectura/);
 });
 
 test("uploaded walkthrough evidence opens only the cited frame", () => {
@@ -246,6 +250,7 @@ function pageContext(extra = {}) {
   const context = createContext({
     URLSearchParams,
     location: { search: "", hash: "" },
+    innerWidth: 1440,
     document: {
       querySelectorAll: () => [],
       querySelector(selector) {
@@ -283,6 +288,20 @@ const GANTT_SETUP = `
     constraints: [], unplanned: [],
   };
 `;
+
+test("Programa reserves a wider partida column on desktop and keeps the mobile width", () => {
+  const { context, elements } = pageContext();
+  runInContext(GANTT_SETUP, context);
+  const gantt = context.document.querySelector("#gantt");
+  const properties = new Map();
+  gantt.style.setProperty = (key, value) => properties.set(key, value);
+  runInContext("renderGantt();", context);
+  assert.equal(properties.get("--lw"), "440px");
+  context.innerWidth = 390;
+  elements.get("#gantt").clientWidth = 858;
+  runInContext("renderGantt();", context);
+  assert.equal(properties.get("--lw"), "190px");
+});
 
 function reviewKeyboard() {
   const { context, run } = pageContext({ setTimeout: (fn) => fn() });

@@ -61,8 +61,8 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
   tags.className = "plan-tags";
   host.append(tags);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#17212b");
-  const fog = new THREE.Fog("#17212b", 23, 67);
+  scene.background = new THREE.Color("#0F172A");
+  const fog = new THREE.Fog(scene.background, 23, 67);
   scene.add(new THREE.HemisphereLight("#eaf4ff", "#657689", 2));
   const sun = new THREE.DirectionalLight("#fff1d8", 2.25);
   sun.position.set(-9, 14, 5);
