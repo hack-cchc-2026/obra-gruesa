@@ -1,0 +1,61 @@
+[
+  {
+    "id": "C-1",
+    "finding_ids": [
+      "F-oficina7",
+      "F-focos"
+    ],
+    "to_id": "A05",
+    "provider": "navegador",
+    "status": "terminada",
+    "opening": "Hola Jorge, te habla la torre de control de la obra Clorinda. Esta llamada es automática y queda registrada. Te llamo por la oficina 7.",
+    "questions": [
+      "Mañana a las 8 entra tabiquería a cerrar la oficina 7. ¿A qué hora queda lista la canalización?",
+      "Y los focos del hall del segundo piso, ¿quedaron listos hoy?"
+    ],
+    "transcript": [
+      {
+        "who": "agente",
+        "text": "Hola Jorge, te habla la torre de control de la obra Clorinda. Esta llamada es automática y queda registrada.",
+        "at": "2026-12-21T21:20:00Z"
+      },
+      {
+        "who": "agente",
+        "text": "Mañana a las 8 entra tabiquería a cerrar la oficina 7. ¿A qué hora queda lista la canalización?",
+        "at": "2026-12-21T21:20:00Z"
+      },
+      {
+        "who": "persona",
+        "text": "Compro las cajas a las 8 y a las 11 está lista.",
+        "at": "2026-12-21T21:21:00Z"
+      },
+      {
+        "who": "agente",
+        "text": "Y los focos del hall del segundo piso, ¿quedaron listos hoy?",
+        "at": "2026-12-21T21:21:00Z"
+      },
+      {
+        "who": "persona",
+        "text": "Sí, los focos quedaron listos.",
+        "at": "2026-12-21T21:21:00Z"
+      }
+    ],
+    "outcome": {
+      "summary": "Canalización de la oficina 7 lista mañana a las 11:00. Focos del hall terminados hoy.",
+      "answers": [
+        {
+          "finding_id": "F-oficina7",
+          "text": "Compro las cajas a las 8 y a las 11 está lista.",
+          "intent": "reprograma"
+        },
+        {
+          "finding_id": "F-focos",
+          "text": "Sí, los focos quedaron listos.",
+          "intent": "confirma"
+        }
+      ]
+    },
+    "started_at": "2026-12-21T21:20:00Z",
+    "ended_at": "2026-12-21T21:21:00Z"
+  }
+]

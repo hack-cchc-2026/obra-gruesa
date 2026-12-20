@@ -1,0 +1,212 @@
+[
+  {
+    "id": "P01",
+    "name": "Retiro revestimiento escalera",
+    "front_id": "F03",
+    "specialty": "Carpintería",
+    "foreman_id": "A03",
+    "start": "2026-12-14",
+    "end": "2026-12-18",
+    "crew_size": 3,
+    "seen_progress": 100,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [
+      "U-M01",
+      "U-M05"
+    ],
+    "moved_from": null
+  },
+  {
+    "id": "P02",
+    "name": "Revestimiento escalera con madera nueva",
+    "front_id": "F03",
+    "specialty": "Carpintería",
+    "foreman_id": "A03",
+    "start": "2026-12-22",
+    "end": "2026-12-24",
+    "crew_size": 3,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [
+      "U-M04"
+    ],
+    "moved_from": null
+  },
+  {
+    "id": "P03",
+    "name": "Pintura puertas hall 2º piso",
+    "front_id": "F05",
+    "specialty": "Pintura",
+    "foreman_id": "A04",
+    "start": "2026-12-21",
+    "end": "2026-12-22",
+    "crew_size": 2,
+    "seen_progress": 50,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [
+      "U-M09",
+      "U-M16",
+      "U-M12"
+    ],
+    "moved_from": null
+  },
+  {
+    "id": "P04",
+    "name": "Focos empotrados hall 2º piso",
+    "front_id": "F05",
+    "specialty": "Electricidad",
+    "foreman_id": "A05",
+    "start": "2026-12-21",
+    "end": "2026-12-22",
+    "crew_size": 1,
+    "seen_progress": null,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [],
+    "moved_from": null
+  },
+  {
+    "id": "P05",
+    "name": "Aseo final dormitorio 2",
+    "front_id": "F07",
+    "specialty": "Aseo",
+    "foreman_id": "A09",
+    "start": "2026-12-22",
+    "end": "2026-12-22",
+    "crew_size": 2,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [
+      "U-M08"
+    ],
+    "moved_from": null
+  },
+  {
+    "id": "P06",
+    "name": "Canalización eléctrica oficina 7",
+    "front_id": "F09",
+    "specialty": "Electricidad",
+    "foreman_id": "A05",
+    "start": "2026-12-17",
+    "end": "2026-12-21",
+    "crew_size": 1,
+    "seen_progress": 70,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [
+      "U-M11"
+    ],
+    "moved_from": null
+  },
+  {
+    "id": "P07",
+    "name": "Tabiquería oficina 7 (cierre de segunda cara)",
+    "front_id": "F09",
+    "specialty": "Tabiquería",
+    "foreman_id": "A06",
+    "start": "2026-12-22",
+    "end": "2026-12-23",
+    "crew_size": 2,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [],
+    "moved_from": null
+  },
+  {
+    "id": "P08",
+    "name": "Piso flotante dormitorio 3",
+    "front_id": "F08",
+    "specialty": "Pisos",
+    "foreman_id": "A10",
+    "start": "2026-12-28",
+    "end": "2026-12-30",
+    "crew_size": 2,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.4,
+    "evidence_update_ids": [],
+    "moved_from": null
+  },
+  {
+    "id": "P09",
+    "name": "Guardapolvos dormitorio 1",
+    "front_id": "F06",
+    "specialty": "Carpintería",
+    "foreman_id": "A03",
+    "start": "2026-12-29",
+    "end": "2026-12-30",
+    "crew_size": 1,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.4,
+    "evidence_update_ids": [],
+    "moved_from": null
+  },
+  {
+    "id": "P10",
+    "name": "Pintura oficina 7",
+    "front_id": "F09",
+    "specialty": "Pintura",
+    "foreman_id": "A04",
+    "start": "2026-12-28",
+    "end": "2026-12-30",
+    "crew_size": 2,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.4,
+    "evidence_update_ids": [],
+    "moved_from": null
+  },
+  {
+    "id": "P11",
+    "name": "Retiro protección y limpieza pasarela",
+    "front_id": "F04",
+    "specialty": "Aseo",
+    "foreman_id": "A09",
+    "start": "2026-12-23",
+    "end": "2026-12-23",
+    "crew_size": 1,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.75,
+    "evidence_update_ids": [
+      "U-M10"
+    ],
+    "moved_from": null
+  },
+  {
+    "id": "P12",
+    "name": "Aseo final escalera y hall",
+    "front_id": "F03",
+    "specialty": "Aseo",
+    "foreman_id": "A09",
+    "start": "2027-01-04",
+    "end": "2027-01-05",
+    "crew_size": 2,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.4,
+    "evidence_update_ids": [],
+    "moved_from": null
+  },
+  {
+    "id": "P13",
+    "name": "Recepción final con el mandante",
+    "front_id": "F01",
+    "specialty": "Oficina técnica",
+    "foreman_id": "A01",
+    "start": "2027-01-07",
+    "end": "2027-01-08",
+    "crew_size": 0,
+    "seen_progress": 0,
+    "source": "inferido",
+    "confidence": 0.4,
+    "evidence_update_ids": [],
+    "moved_from": null
+  }
+]

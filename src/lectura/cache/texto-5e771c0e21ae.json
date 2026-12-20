@@ -1,0 +1,24 @@
+{
+  "key": "texto-5e771c0e21ae",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2631,
+    "cost_usd": 0.0105836,
+    "created_at": "2026-12-19T19:23:15.522Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "problema",
+        "front_id": "F09",
+        "item_id": "P06",
+        "what_happened": "No alcanzaron a terminar la canalización de la oficina 7 porque faltaron cajas de derivación; mañana temprano las compra.",
+        "useful_for_decisions": true,
+        "confidence": 0.95,
+        "extra": null,
+        "answers": []
+      }
+    ]
+  }
+}

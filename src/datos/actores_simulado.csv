@@ -1,0 +1,11 @@
+actor_id,nombre,rol,especialidad,empresa,frentes,canal
+A01,Camila Rojas,Oficina técnica (dueño del agente),,Constructora Clorinda (simulada),todos,panel
+A02,Andrés Soto,Jefe de obra,,Constructora Clorinda (simulada),todos,whatsapp
+A03,Luis Pérez,Capataz,Carpintería,Maderas del Valle (subcontrato simulado),F03;F06,whatsapp
+A04,Marcela Díaz,Capataz,Pintura,Constructora Clorinda (simulada),F05;F06;F07;F09,whatsapp
+A05,Jorge Muñoz,Capataz,Electricidad,Eléctrica Andes (subcontrato simulado),F05;F09,whatsapp
+A06,Pedro Vidal,Capataz,Tabiquería,Tabiques Sur (subcontrato simulado),F09,whatsapp
+A07,Paula Fuentes,Calidad (protocolos),,Constructora Clorinda (simulada),todos,whatsapp
+A08,Rodrigo Silva,Bodega,,Constructora Clorinda (simulada),F02,whatsapp
+A09,Sofía Navarro,Capataz,Aseo,Constructora Clorinda (simulada),F01;F04;F07;F03,whatsapp
+A10,Tomás Reyes,Capataz,Pisos,Pisos Centro (subcontrato simulado),F08,whatsapp

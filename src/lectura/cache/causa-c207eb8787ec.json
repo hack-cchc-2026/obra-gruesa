@@ -1,0 +1,14 @@
+{
+  "key": "causa-c207eb8787ec",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 2637,
+    "cost_usd": 0.0049882,
+    "created_at": "2026-12-19T19:21:23.261Z"
+  },
+  "answer": {
+    "category": "equipos y herramientas",
+    "reason": "No había andamio disponible para llegar al cielo, por lo que faltó un equipo necesario para ejecutar la partida."
+  }
+}

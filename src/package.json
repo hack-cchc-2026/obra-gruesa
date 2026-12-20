@@ -1,0 +1,15 @@
+{
+  "name": "torre-de-control",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Torre de control: agente de la oficina técnica (Hack CChC 2026, Obra Gruesa)",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/main.mjs",
+    "demo": "node server/main.mjs --reset",
+    "test": "node --test \"**/*.test.mjs\"",
+    "escena": "node escena/run.mjs"
+  },
+  "dependencies": {}
+}

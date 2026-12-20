@@ -1,0 +1,33 @@
+{
+  "key": "texto-34a5df639bcc",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 8430,
+    "cost_usd": 0.0190285,
+    "created_at": "2026-12-19T19:23:12.789Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "contexto",
+        "front_id": null,
+        "item_id": null,
+        "what_happened": "Avisa que mañana llueve y no pintan afuera; no dice nada de la escalera ni de las otras preguntas",
+        "useful_for_decisions": false,
+        "confidence": 0.6,
+        "extra": null,
+        "answers": [
+          {
+            "finding_id": "F-cuadrilla",
+            "intent": "problema",
+            "text": "Menciona lluvia mañana y que no pintan afuera, pero no confirma si vienen los 3 carpinteros a la escalera",
+            "people": null,
+            "time": null,
+            "date": "mañana"
+          }
+        ]
+      }
+    ]
+  }
+}

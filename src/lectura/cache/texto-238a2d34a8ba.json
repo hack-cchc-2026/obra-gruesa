@@ -1,0 +1,27 @@
+{
+  "key": "texto-238a2d34a8ba",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 3160,
+    "cost_usd": 0.0212703,
+    "created_at": "2026-12-19T21:02:26.884Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "adicional",
+        "front_id": "F05",
+        "item_id": "P03",
+        "what_happened": "Lijaron de nuevo las puertas del hall porque el dueño pidió otro color después de la primera mano; dos personas toda la tarde desde las 13:30",
+        "useful_for_decisions": true,
+        "confidence": 0.9,
+        "extra": {
+          "people": 2,
+          "hours": 4.5
+        },
+        "answers": []
+      }
+    ]
+  }
+}

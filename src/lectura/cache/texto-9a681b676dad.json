@@ -1,0 +1,33 @@
+{
+  "key": "texto-9a681b676dad",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 5471,
+    "cost_usd": 0.0148118,
+    "created_at": "2026-12-19T19:22:55.332Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "respuesta",
+        "front_id": "F03",
+        "item_id": "P02",
+        "what_happened": "Confirma que mañana va la cuadrilla a la escalera a primera hora.",
+        "useful_for_decisions": true,
+        "confidence": 0.8,
+        "extra": null,
+        "answers": [
+          {
+            "finding_id": "F-cuadrilla",
+            "intent": "confirma",
+            "text": "Dice dale, la cuadrilla llega a primera hora mañana.",
+            "people": null,
+            "time": null,
+            "date": null
+          }
+        ]
+      }
+    ]
+  }
+}

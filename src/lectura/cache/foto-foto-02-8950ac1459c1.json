@@ -1,0 +1,19 @@
+{
+  "key": "foto-foto-02-8950ac1459c1",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 4952,
+    "cost_usd": 0.0176701,
+    "created_at": "2026-12-19T19:24:42.421Z"
+  },
+  "answer": {
+    "seen": "Exterior en el patio/antejardín: pila de tablones de madera clara acopiados en primer plano, muro perimetral, puerta apoyada, plásticos y tambor; arriba una losa/estructura. Es el acopio al aire libre.",
+    "front_id": "F02",
+    "item_id": "P02",
+    "role": "material",
+    "what_happened": "Llegó y se acopió en el patio la madera nueva para el revestimiento de la escalera, partida que parte el 22-12.",
+    "confidence": 0.9,
+    "question": null
+  }
+}

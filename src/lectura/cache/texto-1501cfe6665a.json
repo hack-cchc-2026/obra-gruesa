@@ -1,0 +1,33 @@
+{
+  "key": "texto-1501cfe6665a",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 5005,
+    "cost_usd": 0.014491200000000001,
+    "created_at": "2026-12-19T19:23:10.124Z"
+  },
+  "answer": {
+    "updates": [
+      {
+        "role": "respuesta",
+        "front_id": "F09",
+        "item_id": "P07",
+        "what_happened": "Pregunta quién autorizó el cambio del tabique de la oficina 7, sin responder las consultas pendientes.",
+        "useful_for_decisions": true,
+        "confidence": 0.6,
+        "extra": null,
+        "answers": [
+          {
+            "finding_id": "F-protocolo",
+            "intent": "pregunta",
+            "text": "Pregunta quién autorizó cambiar el tabique, sin decir cuándo queda firmado el protocolo.",
+            "people": null,
+            "time": null,
+            "date": null
+          }
+        ]
+      }
+    ]
+  }
+}
