@@ -24,7 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test 'tools/**/*.test.{mjs,js,cjs}' '.agents/skills/**/*.test.{mjs,js,cjs}'
+      # The same checks the agents run before review and the Stop hook runs in cloud sessions.
+      - run: bash scripts/check.sh
 
   # Fails when the PR body lacks Responsable:, Hilo: (a Discord link) or Done when:, or when an older
   # open PR (drafts included) outside this PR's stack changes or reserves one of its paths. The merged

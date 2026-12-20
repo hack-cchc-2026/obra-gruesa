@@ -14,6 +14,9 @@ Review the exact head SHA. A new commit needs a new verdict.
 
 ## Checklist
 
+Failure in this repo means the demo breaks or misleads in front of the jury: a page or a call that
+fails live, a figure with no source, or a secret on screen. That is always `important`.
+
 ### The three rules
 
 - No secret, token, key or `.env` content in code, logs, screenshots, PR text or fixtures.
@@ -48,6 +51,7 @@ Review the exact head SHA. A new commit needs a new verdict.
 - Empty, missing and boundary inputs that a real caller can send give correct results.
 - Errors are not swallowed. No empty `catch`, no silent default where the caller needs to know.
 - A bug fix addresses the root cause, not the symptom.
+- If a bug is part of a pattern, say so, so every case gets fixed.
 - Calls to external services (Discord, LLM APIs, proveedores) handle failure and rate limits
   without crashing the demo.
 
@@ -65,7 +69,7 @@ Review the exact head SHA. A new commit needs a new verdict.
 
 ## Do not report
 
-- Anything a linter, formatter or typecheck already catches.
+- Anything `scripts/check.sh` (CI runs it), a linter, a formatter or a typecheck already catches.
 - Style nits, naming taste and "I would have done it differently".
 - A null or edge path that no real caller reaches. Cite the caller that would.
 - Code that follows an existing pattern in the repo and breaks no rule.
@@ -83,7 +87,7 @@ Review the exact head SHA. A new commit needs a new verdict.
 Post the verdict in the Discord thread, naming the responsable, with the full SHA
 (`docs/agents/discord-swarm.md`, section 3): `Ship` with no `important` findings, `Fix first` with
 at least one, `Hold` when the PR should not merge as designed. For each `important` finding, give
-the defect and the case that shows it.
+the defect, the case that shows it and the file and line as evidence.
 
 Only a post in the thread counts as a verdict. If a reviewer can post only on GitHub (a review bot),
 the responsable's orchestrator copies its findings into the thread and names the reviewer. Those
