@@ -73,11 +73,30 @@ test("a slow post answers the caller after the timeout, still counts when sent, 
   let answer;
   const posted = [];
   const slow = report({ windows: [fiveHour(20)], memory: "m" }, () => new Promise((resolve) => { answer = resolve; }).then((v) => (posted.push(v), v)));
-  assert.match((await slow).reason, /did not answer in 0.02 s.*Do not retry/);
+  assert.match((await slow).reason, /did not answer in 0.02 s.*Do not retry/s);
   const retry = report({ windows: [fiveHour(20)], memory: "m" }, async () => (posted.push("again"), "again"));
   answer("sent late");
   assert.match((await retry).reason, /Nothing posted/);
   assert.deepEqual(posted, ["sent late"]);
+});
+
+test("a post that fails after its caller stopped waiting is told to the next call", async () => {
+  const report = usageReporter(() => start, 20);
+  let fail;
+  const slow = report({ windows: [fiveHour(20)], memory: "m" }, () => new Promise((_, reject) => { fail = reject; }));
+  assert.match((await slow).reason, /posts only if Discord answers/);
+  fail(new Error("Discord answered 500"));
+  await new Promise((resolve) => setImmediate(resolve));
+  const next = await report({ windows: [fiveHour(20)], memory: "m" }, async () => "sent");
+  assert.equal(next.sent, "sent", "the failed report did not count, so this one posts");
+  assert.match(next.earlier, /failed after its call returned: Discord answered 500/);
+});
+
+test("each account scope keeps its own last report", async () => {
+  const report = usageReporter(() => start);
+  assert.deepEqual(await report({ windows: [fiveHour(20)], memory: "m", scope: "manual|claude" }, async () => "claude"), { sent: "claude" });
+  assert.deepEqual(await report({ windows: [fiveHour(22)], memory: "m", scope: "codex|codex" }, async () => "codex"), { sent: "codex" });
+  assert.match((await report({ windows: [fiveHour(21)], memory: "m", scope: "manual|claude" }, async () => "again")).reason, /Nothing posted/);
 });
 
 test("an overlapping call after a sent post sees it and skips", async () => {

@@ -549,12 +549,13 @@ async function reportUsage({ channel_id, model, provider = "manual", quota_windo
     const reset = window.resets_at === undefined ? "unavailable" : new Date(window.resets_at * 1000).toISOString();
     return `${label}: ${window.used_percent}% used; ${Math.max(0, 100 - window.used_percent)}% remaining; resets ${reset}`;
   });
-  const result = await usageReports({ windows: quota_windows, memory }, () => sendMessage({
+  const scope = `${provider}|${provider === "codex" ? "codex" : source ?? ""}`;
+  const result = await usageReports({ windows: quota_windows, memory, scope }, () => sendMessage({
     channel_id,
     model,
     content: `Account usage at ${measured_at ?? new Date().toISOString()}\n${windows.join("\n")}\nSource: ${source || "Quota measurements unavailable from this host"}.\nMemory: ${memory}`,
   }));
-  if (result.sent) return result.sent;
+  if (result.sent) return result.earlier ? `${result.earlier}\n${result.sent}` : result.sent;
   return quota_windows.length ? result.reason : `${result.reason} Source: ${source || "none given"}.`;
 }
 

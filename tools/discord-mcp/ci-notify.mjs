@@ -15,7 +15,9 @@ const NOT_A_RESULT = new Set(["cancelled", "skipped"]);
 // on the same head SHA (the earlier attempts of this run and the latest attempt of each other run),
 // in the same shape; `signature` may be missing on those. A failure is skipped only when the result
 // that finished just before it on this commit failed the same way: the same failed jobs with the
-// same error annotations. Green in between, or a new clash in `choques`, posts again.
+// same error annotations. Green in between, or a new clash in `choques`, posts again. It cannot see
+// whether the earlier notice reached Discord: when that notify run failed (red in Actions), a
+// repeat of the same failure stays quiet too.
 export function skipReason(run, earlier) {
   const previous = previousResult(run, earlier);
   if (!previous || !FAILED.has(previous.conclusion) || !FAILED.has(run.conclusion)) return undefined;
