@@ -69,11 +69,14 @@ function framesDirFor(id) {
   return COMMITTED.has(id) ? path.join(DATA, "recorridos", id, "frames") : path.join(UPLOADS, id, "frames");
 }
 
+const unavailableFile = (error) => ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(error.code);
+
 async function modelExists(file) {
   try {
+    await fsp.access(file, fs.constants.R_OK);
     return (await fsp.stat(file)).isFile();
   } catch (error) {
-    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+    if (!unavailableFile(error)) throw error;
     return false;
   }
 }
@@ -89,12 +92,22 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
-function serveFile(res, file, cache = "no-cache") {
-  fs.stat(file, (err, st) => {
-    if (err || !st.isFile()) return send(res, 404, { mensaje: "No existe" });
+async function serveFile(res, file, cache = "no-cache") {
+  let handle;
+  try {
+    handle = await fsp.open(file);
+  } catch (error) {
+    if (!unavailableFile(error)) throw error;
+    return send(res, 404, { mensaje: "No existe" });
+  }
+  try {
+    const st = await handle.stat();
+    if (!st.isFile()) return send(res, 404, { mensaje: "No existe" });
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": st.size, "cache-control": cache });
-    fs.createReadStream(file).pipe(res);
-  });
+    await streamPipeline(handle.createReadStream({ autoClose: false }), res);
+  } finally {
+    await handle.close();
+  }
 }
 
 function stamp() {
@@ -212,7 +225,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== "GET") return send(res, 405, { mensaje: "Método no permitido" });
     const file = path.join(WEB, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));
     if (!file.startsWith(WEB + path.sep)) return send(res, 403, { mensaje: "Fuera de web/" });
-    serveFile(res, file);
+    await serveFile(res, file);
   } catch (e) {
     console.error(`[server] ${req.method} ${url.pathname}:`, e);
     if (!res.headersSent) send(res, 500, { mensaje: e.message });
