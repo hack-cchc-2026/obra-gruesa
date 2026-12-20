@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { start } from "../main.mjs";
 import { createStore } from "../../store/store.mjs";
-import { createFakeClock } from "../../avisos/reloj.mjs";
+import { createFakeClock, createRealClock } from "../../avisos/reloj.mjs";
 import { configureAvisosService } from "../../avisos/servicio.mjs";
 
 let server;
@@ -374,4 +374,16 @@ test("reinitializing avisos service rehydrates timers for persisted pending avis
   const stored = (await getState()).avisos.find((a) => a.id === avisoId);
   assert.equal(stored.estado, "escalado");
   assert.equal(stored.simulado, true);
+});
+
+test("createRealClock preserves elapsed scene time across restarts via persisted meta anchor", async () => {
+  await reset();
+  const sceneMs = Date.parse(store.now());
+  // Anchor the clock 5 minutes in the past (simulating 5 min elapsed before restart).
+  const fiveMinAgoWall = Date.now() - 5 * 60_000;
+  store.setMeta({ avisos_clock: { scene_ms: sceneMs, wall_ms: fiveMinAgoWall } });
+
+  const restartedClock = createRealClock(store);
+  const elapsed = restartedClock.nowMs() - sceneMs;
+  assert.ok(elapsed >= 5 * 60_000 - 100 && elapsed < 5 * 60_000 + 5_000, `expected ~5 min elapsed, got ${elapsed}ms`);
 });

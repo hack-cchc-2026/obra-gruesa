@@ -18,7 +18,12 @@
 
   function syncClock(state) {
     const parsed = state.meta?.now ? Date.parse(state.meta.now) : NaN;
-    if (Number.isFinite(parsed) && ui.baseSceneMs !== parsed) {
+    if (!Number.isFinite(parsed)) return;
+    const saved = state.meta?.avisos_clock;
+    if (saved && saved.scene_ms === parsed && Number.isFinite(saved.wall_ms)) {
+      ui.baseSceneMs = saved.scene_ms;
+      ui.baseWallMs = saved.wall_ms;
+    } else if (ui.baseSceneMs !== parsed) {
       ui.baseSceneMs = parsed;
       ui.baseWallMs = Date.now();
     }

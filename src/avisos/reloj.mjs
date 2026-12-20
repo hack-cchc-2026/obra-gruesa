@@ -9,11 +9,16 @@ export function createRealClock(store) {
     const raw = store?.now?.();
     const parsed = raw ? Date.parse(raw) : NaN;
     if (Number.isFinite(parsed)) {
-      if (baseSceneMs !== parsed) {
+      const saved = store?.meta?.()?.avisos_clock;
+      if (saved && saved.scene_ms === parsed && Number.isFinite(saved.wall_ms)) {
+        baseSceneMs = saved.scene_ms;
+        baseWallMs = saved.wall_ms;
+      } else if (baseSceneMs !== parsed || store?.setMeta) {
         baseSceneMs = parsed;
         baseWallMs = Date.now();
+        store?.setMeta?.({ avisos_clock: { scene_ms: baseSceneMs, wall_ms: baseWallMs } });
       }
-      return baseSceneMs + (Date.now() - baseWallMs);
+      return baseSceneMs + Math.max(0, Date.now() - baseWallMs);
     }
     return Date.now();
   }
