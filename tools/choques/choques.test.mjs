@@ -46,11 +46,15 @@ test('a chain of three stacked PRs does not clash, and a PR outside it still doe
   assert.deepEqual(numbers(clashes(c, [a, b, outside])), [29]);
 });
 
-test('a PR into a branch that no open PR heads does not clash with a PR into main', () => {
+test('an older PR on a base that no open PR heads does not hold files against a PR into main', () => {
+  const stale = pr(44, { files: ['docs/agents/discord-swarm.md'], base: 'rama-mergeada' });
+  assert.deepEqual(clashes(pr(81, { files: ['docs/agents/discord-swarm.md'] }), [stale]), []);
+});
+
+test('a PR on a base that no open PR heads still clashes with an older PR into main', () => {
   const intoMain = pr(31, { body: 'Archivos: prototipo/' });
-  const intoBranch = pr(67, { files: ['prototipo/recorridos/web/app.js'], base: 'agente/diego/recorridos' });
-  assert.deepEqual(clashes(intoBranch, [intoMain]), []);
-  assert.deepEqual(clashes(pr(81, { files: ['x.md'] }), [pr(44, { files: ['x.md'], base: 'rama-mergeada' })]), []);
+  const stale = pr(67, { files: ['prototipo/recorridos/web/app.js'], base: 'rama-mergeada' });
+  assert.deepEqual(numbers(clashes(stale, [intoMain])), [31]);
 });
 
 test('two PRs into the same branch that is not main still clash', () => {
@@ -67,6 +71,17 @@ test('template lines: the placeholders and "sin hilo" are missing lines', () => 
   assert.deepEqual(templateErrors(filled.replace(/Hilo: .*/, 'Hilo: sin hilo')), ['Hilo:']);
   assert.deepEqual(templateErrors(`**Archivos:** x.md\n${filled}`), []);
   assert.deepEqual(templateErrors(null), ['Responsable:', 'Hilo:', 'Done when:']);
+});
+
+const withHilo = (link) => templateErrors(filled.replace(/Hilo: .*/, `Hilo: ${link}`));
+
+test('Hilo: takes a thread link from the ptb, canary and discordapp hosts', () => {
+  assert.deepEqual(withHilo('https://ptb.discord.com/channels/1/2'), []);
+  assert.deepEqual(withHilo('<https://discordapp.com/channels/1/2>'), []);
+});
+
+test('Hilo: rejects a message link', () => {
+  assert.deepEqual(withHilo('https://discord.com/channels/1/2/3'), ['Hilo:']);
 });
 
 test('Archivos: parsing', () => {
@@ -102,6 +117,9 @@ test('the CLI fails on a missing template line and only warns on a base that is 
   const warned = runCli(stale, []);
   assert.equal(warned.status, 0);
   assert.match(warned.stdout, /::warning .*rama-mergeada.*gh api -X PATCH repos\/o\/r\/pulls\/44 -f base=main/);
+  const stack = runCli(pr(90, { body: filled, base: 'p' }), [pr(89, { body: filled, base: 'q', head: 'p' })]);
+  assert.match(stack.stdout, /::warning .*termina en q \(PR #89\).*pulls\/89 -f base=main/);
+  assert.doesNotMatch(stack.stdout, /pulls\/90/);
   const failed = runCli(pr(45, { body: filled.replace(/Hilo: .*/, 'Hilo: sin hilo') }), []);
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /::error title=Plantilla del PR::.*Hilo:/);

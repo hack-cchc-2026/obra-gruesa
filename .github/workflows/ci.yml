@@ -27,7 +27,7 @@ jobs:
       - run: node --test 'tools/**/*.test.{mjs,js,cjs}' '.agents/skills/**/*.test.{mjs,js,cjs}'
 
   # Fails when the PR body lacks Responsable:, Hilo: (a Discord link) or Done when:, or when an older
-  # open PR (drafts included) that ends on the same base changes or reserves a path of this PR.
+  # open PR (drafts included) that ends on the same base, or on main, changes or reserves a path of this PR.
   # Rules and tests: tools/choques/choques.mjs.
   choques:
     if: github.event_name == 'pull_request'

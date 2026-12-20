@@ -1,5 +1,6 @@
 // Checks of the CI workflow. A PR fails when its body lacks a template line, or when an older open PR
-// that ends on the same branch (main, or another base) changes or reserves one of its paths.
+// that ends on the same branch changes or reserves one of its paths. A PR that ends on a branch no
+// open PR heads (other than main) is also compared with the PRs that end on main.
 // Usage: node tools/choques/choques.mjs <self.json> <open.json>
 //   self.json: `gh pr view --json number,baseRefName,headRefName,body,files`
 //   open.json: `gh pr list --state open --json number,title,baseRefName,headRefName,isDraft,body,files`
@@ -8,10 +9,11 @@ import { fileURLToPath } from 'node:url';
 
 const TEMPLATE_PLACEHOLDER = 'RUTAS-QUE-VAS-A-EDITAR';
 const PATH_TOKEN = /^[A-Za-z0-9._/@+-]+$/;
-// The patterns follow .github/pull_request_template.md and the parsing of discord-notify.yml.
+// The patterns follow .github/pull_request_template.md; `Hilo:` is the HILO pattern of
+// tools/discord-mcp/agent-inbox.mjs (a thread link, not a message link).
 const TEMPLATE_LINES = [
   ['Responsable:', /^(?:Responsable|Dueño):[ \t]*(?!.*NOMBRE-DEL-AGENTE)\S/im],
-  ['Hilo:', /^Hilo:.*https:\/\/discord\.com\/channels\/\d+\/\d+/im],
+  ['Hilo:', /^Hilo:.*?https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/\d+\/\d+(?![\/\d])/im],
   ['Done when:', /^Done when:[ \t]*(?!.*EVIDENCIA-QUE-CIERRA-LA-TAREA)\S/im],
 ];
 
@@ -61,15 +63,15 @@ function stackBelow(pr, byHead) {
   return below;
 }
 
-// The branch a PR ends on: its base, followed down the stack until a branch that no open PR heads.
-function integrationBase(pr, byHead) {
-  let base = pr.baseRefName;
+// The lowest open PR of the stack under `pr`, or `pr` itself; its base is the branch the stack ends on.
+function stackBottom(pr, byHead) {
   const seen = new Set([pr.number]);
-  for (let next = byHead.get(base); next && !seen.has(next.number); next = byHead.get(base)) {
+  let bottom = pr;
+  for (let next = byHead.get(bottom.baseRefName); next && !seen.has(next.number); next = byHead.get(bottom.baseRefName)) {
     seen.add(next.number);
-    base = next.baseRefName;
+    bottom = next;
   }
-  return base;
+  return bottom;
 }
 
 const headsOf = (self, openPrs) => new Map([...openPrs, self].map((pr) => [pr.headRefName, pr]));
@@ -78,11 +80,11 @@ export function clashes(self, openPrs) {
   const byHead = headsOf(self, openPrs);
   const mine = pathsOf(self);
   const below = stackBelow(self, byHead);
-  const base = integrationBase(self, byHead);
+  const bases = new Set([stackBottom(self, byHead).baseRefName, 'main']);
   const found = [];
   for (const other of openPrs) {
     if (other.number >= self.number || below.has(other.number)) continue;
-    if (integrationBase(other, byHead) !== base) continue;
+    if (!bases.has(stackBottom(other, byHead).baseRefName)) continue;
     if (stackBelow(other, byHead).has(self.number)) continue;
     const shared = new Set();
     for (const b of pathsOf(other)) for (const a of mine) {
@@ -98,14 +100,15 @@ function main([selfFile, openFile]) {
   const self = JSON.parse(readFileSync(selfFile, 'utf8'));
   const openPrs = JSON.parse(readFileSync(openFile, 'utf8'));
   console.log(`Archivos de este PR: ${pathsOf(self).join(', ') || '(ninguno)'}`);
-  const base = integrationBase(self, headsOf(self, openPrs));
-  if (base !== 'main') {
+  const bottom = stackBottom(self, headsOf(self, openPrs));
+  if (bottom.baseRefName !== 'main') {
     const repo = process.env.GITHUB_REPOSITORY || '<repo>';
-    console.log(`::warning title=Base sin PR abierto::La base ${base} no es la rama de un PR abierto. Si ya se mergeó, cambia la base de este PR a main: gh api -X PATCH repos/${repo}/pulls/${self.number} -f base=main (gh pr edit --base falla en este repo).`);
+    const where = bottom === self ? `La base ${bottom.baseRefName}` : `La pila de este PR termina en ${bottom.baseRefName} (PR #${bottom.number}), que`;
+    console.log(`::warning title=Base sin PR abierto::${where} no es la rama de un PR abierto. Si ya se mergeó, cambia la base del PR #${bottom.number} a main: gh api -X PATCH repos/${repo}/pulls/${bottom.number} -f base=main (gh pr edit --base falla en este repo).`);
   }
   const missing = templateErrors(self.body);
   for (const line of missing) {
-    console.log(`::error title=Plantilla del PR::Falta la línea ${line} en el cuerpo del PR #${self.number}, o tiene el texto de ejemplo de .github/pull_request_template.md.${line === 'Hilo:' ? ' Pon el link al hilo (https://discord.com/channels/...); "sin hilo" no sirve.' : ''}`);
+    console.log(`::error title=Plantilla del PR::Falta la línea ${line} en el cuerpo del PR #${self.number}, o tiene el texto de ejemplo de .github/pull_request_template.md.${line === 'Hilo:' ? ' Pon el link al hilo (https://discord.com/channels/<servidor>/<hilo>), no el de un mensaje; "sin hilo" no sirve.' : ''}`);
   }
   const found = clashes(self, openPrs);
   if (!found.length) {
