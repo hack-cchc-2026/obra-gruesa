@@ -1,0 +1,57 @@
+{
+  "key": "desperfectos-e4fe3f9d8df0",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 9794,
+    "cost_usd": 0.0174878,
+    "created_at": "2026-12-19T23:58:25.889Z"
+  },
+  "answer": {
+    "visto": "Puerta de vidrio abierta con marco café. Al fondo hay una habitación con muro celeste y tres tomacorrientes con tapa cerca del piso. En el piso hay cartón de protección. A la derecha hay una reja horizontal y un pilar. En el muro del fondo se ve una línea curva fina. No hay cajas eléctricas abiertas, cables en el piso ni escombros.",
+    "hallazgos": [
+      {
+        "tipo": "fisura",
+        "descripcion": "Línea curva fina en el muro del fondo, sobre los tomacorrientes.",
+        "box": [
+          0.5,
+          0.24,
+          0.3,
+          0.1
+        ],
+        "confianza": "baja",
+        "descartado": true,
+        "razon": "Es una línea delgada y curva, con aspecto de sombra o de un cordel o cable. No sigue un trazado de grieta ni se ve con claridad. No se puede confirmar como fisura.",
+        "norma": null
+      },
+      {
+        "tipo": "orden_aseo",
+        "descripcion": "Cartón extendido sobre el piso de la habitación del fondo.",
+        "box": [
+          0.25,
+          0.64,
+          0.27,
+          0.12
+        ],
+        "confianza": "media",
+        "descartado": true,
+        "razon": "Es una protección de piso puesta a propósito. No es basura ni escombro.",
+        "norma": null
+      },
+      {
+        "tipo": "electrico_expuesto",
+        "descripcion": "Tres tomacorrientes en el muro del fondo.",
+        "box": [
+          0.4,
+          0.57,
+          0.12,
+          0.04
+        ],
+        "confianza": "media",
+        "descartado": true,
+        "razon": "Los tres tienen su placa y su artefacto. No son cajas sin tapa.",
+        "norma": null
+      }
+    ]
+  }
+}

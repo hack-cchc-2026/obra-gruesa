@@ -1,7 +1,8 @@
-// Recorridos: three tabs for the day. Programa (the Gantt with today's stamps), Avances del día (read
-// the walkthrough, then accept or reject each change) and Resumen (the plano by progress, accept the
-// update). Everything on screen comes from /api/estado and the SSE stream /api/eventos; the OT's
-// accept or reject decisions live only in this page.
+// Recorridos: four tabs for the day. Programa (the Gantt with today's stamps), Fuentes (video, WhatsApp
+// and documents, mounted from fuentes.js), Revisiones pendientes (one card per reported change: accept,
+// reject or leave por revisar) and Resumen (the plano by progress, accept the update). Everything on
+// screen comes from /api/estado, /api/fuentes and the SSE stream /api/eventos; the OT's decisions live
+// only in this page.
 
 /* ---------- Icons (24×24 stroke, same set as the maqueta) ---------- */
 const ICON_PATHS = {
@@ -78,14 +79,16 @@ const STATUS = {
   listo: { label: "Listo", kc: "var(--green)", ink: "var(--green-ink)" },
 };
 const ZONE = {
-  terminado: { label: "Terminado" },
-  en_curso: { label: "En curso" },
-  sin_empezar: { label: "Sin empezar o sin avance visto" },
-  atrasado: { label: "Atrasado" },
+  terminado: { label: "Terminado", color: "#6edf9e" },
+  en_curso: { label: "En curso", color: "#8bbcff" },
+  sin_empezar: { label: "Sin empezar o sin avance visto", color: "#a2aebd" },
+  atrasado: { label: "Atrasado", color: "#ff8378" },
+  por_revisar: { label: "Por revisar", color: "#c9a7ff" },
 };
 const TABS = [
   { id: "programa", label: "Programa", icon: "gantt" },
-  { id: "avances", label: "Avances del día", icon: "camera" },
+  { id: "fuentes", label: "Fuentes", icon: "doc" },
+  { id: "revisiones", label: "Revisiones pendientes", icon: "camera" },
   { id: "resumen", label: "Resumen", icon: "plan" },
 ];
 // Furnished bedrooms only count as the state of their frente; their frames are never highlighted.
@@ -108,19 +111,74 @@ function reviewChanges(changes, planItems = []) {
     .sort((a, b) => REVIEW_RANK[a.verdict] - REVIEW_RANK[b.verdict] || (a.after?.frame_t ?? Infinity) - (b.after?.frame_t ?? Infinity));
 }
 
-// The plan update with the OT's rejections taken out: a partida whose evidence was all rejected keeps
-// its row but loses its stamp.
-function effectivePlan(pu, decisions = {}) {
+// Partidas reported only by the other sources (WhatsApp, fotos) also become cards. If the walkthrough saw
+// the partida without a change worth reviewing, that change is the card; otherwise a card made from the
+// evidencias, with no frames. Needs the signal rules of recomendar.js.
+function reviewCards(changes, planItems, evidencias = [], evidenceSignal) {
+  const list = reviewChanges(changes, planItems);
+  if (!evidenceSignal) return list;
+  const covered = new Set(list.filter((c) => c.kind === "partida").map((c) => c.item_id));
+  const extra = [...new Set(evidencias.map((e) => e.item_id))].filter((id) => id && !covered.has(id)).map((id) => {
+    const seen = (changes || []).find((c) => c.kind === "partida" && c.item_id === id && c.verdict !== "no_visto" && !BEDROOM_FRONTS.has(c.front_id));
+    if (seen) return seen;
+    const top = evidencias.filter((e) => e.item_id === id).sort((a, b) => (b.confianza ?? 0) - (a.confianza ?? 0))[0];
+    const signal = evidenceSignal(top);
+    return {
+      id: `fuentes-${id}`, kind: "partida", source: "fuentes", item_id: id, front_id: item(id)?.front_id,
+      verdict: { terminado: "avance", avance: "avance", problema: "retroceso", sin_avance: "sin_cambio" }[signal],
+      to: { terminado: "terminado", avance: "en_curso" }[signal] ?? null, before: null, after: null,
+    };
+  });
+  return [...list, ...extra];
+}
+
+// Same mark table as lib/aplicar.mjs, for a partida whose state today comes from an accepted report.
+const REPORT_MARKS = {
+  debia_terminar: { terminado: "cumplido", en_curso: "no_cumplido" },
+  en_ventana: { terminado: "adelantado", en_curso: "en_plazo" },
+  futura: { terminado: "adelantado", en_curso: "adelantado" },
+};
+const REPORT_PROGRESS = { terminado: 100, en_curso: 50 };
+const planWindowOf = ({ start, end } = {}, today) => (end <= today ? "debia_terminar" : start <= today ? "en_ventana" : "futura");
+
+// A card made only from the other sources (WhatsApp, fotos) changes the program as the OT decides it:
+// accepted, its state sets today's stamp, as a video reading would; left por revisar, the partida keeps
+// its previous state and shows as por revisar; rejected, nothing changes.
+function applyReports(items, reports, decisions, itemOf, today) {
+  const byItem = new Map(items.map((i) => [i.id, i]));
+  for (const c of reports) {
+    const decision = decisions[c.id];
+    const { rejected, por_revisar, ...prev } = byItem.get(c.item_id) || {};
+    const it = itemOf(c.item_id) || {};
+    const base = { evidence_change_ids: [], reported_progress: it.reported_progress ?? null, ...prev, id: c.item_id };
+    if (decision === "aceptado" && c.to in REPORT_PROGRESS) {
+      const window = base.window ?? planWindowOf(it, today);
+      const seen = REPORT_PROGRESS[c.to];
+      const gap = base.reported_progress === null ? null : seen - base.reported_progress;
+      const discrepancy = gap === null ? null : gap <= -40 ? "sobre_informado" : gap >= 40 ? "sub_informado" : null;
+      byItem.set(c.item_id, { ...base, window, seen_state: c.to, seen_progress: seen, mark: REPORT_MARKS[window]?.[c.to] ?? null, gap, discrepancy, report_id: c.id });
+    } else if (decision === "por_revisar") {
+      byItem.set(c.item_id, { ...base, mark: null, seen_progress: null, gap: null, discrepancy: null, por_revisar: true });
+    }
+  }
+  return [...byItem.values()];
+}
+
+// The plan update with the OT's decisions applied: a partida whose evidence was all rejected or left por
+// revisar keeps its row and its previous state, without today's stamp. Reports are the cards made only
+// from the other sources (see applyReports).
+function effectivePlan(pu, decisions = {}, reports = [], itemOf = (id) => item(id), today = S.obra?.today) {
   if (!pu) return null;
-  const rejected = (id) => decisions[id] === "rechazado";
-  const items = pu.items.map((i) => (i.evidence_change_ids?.length && i.evidence_change_ids.every(rejected)
-    ? { ...i, mark: null, seen_progress: null, gap: null, discrepancy: null, rejected: true }
+  const out = (id) => decisions[id] === "rechazado" || decisions[id] === "por_revisar";
+  const fromVideo = pu.items.map((i) => (i.evidence_change_ids?.length && i.evidence_change_ids.every(out)
+    ? { ...i, mark: null, seen_progress: null, gap: null, discrepancy: null, ...(i.evidence_change_ids.some((id) => decisions[id] === "por_revisar") ? { por_revisar: true } : { rejected: true }) }
     : i));
+  const items = reports.length ? applyReports(fromVideo, reports, decisions, itemOf, today) : fromVideo;
   return {
     ...pu,
     items,
-    constraints: pu.constraints.filter((c) => !rejected(c.evidence_change_id)),
-    unplanned: pu.unplanned.filter((u) => !rejected(u.change_id)),
+    constraints: pu.constraints.filter((c) => !out(c.evidence_change_id)),
+    unplanned: pu.unplanned.filter((u) => !out(u.change_id)),
   };
 }
 
@@ -130,6 +188,7 @@ function planGroups(planItems) {
 
 // Color of a frente on the summary plano after today's decisions.
 function zoneStatus(frontId, { changes = [], planItems = [], decisions = {}, frontOfItem }) {
+  if (changes.some((c) => c.front_id === frontId && decisions[c.id] === "por_revisar")) return "por_revisar";
   if (planItems.some((i) => frontOfItem(i.id) === frontId && isLate(i))) return "atrasado";
   const states = changes
     .filter((c) => c.front_id === frontId && c.kind !== "restriccion" && decisions[c.id] !== "rechazado")
@@ -148,26 +207,43 @@ const S = {
   seguimiento: [], aceptado: null,
   decisions: {}, reviewIdx: 0, deciding: false,
   synced: false, tab: "programa", phone: null, entered: {},
-  upload: null,
+  upload: null, fuentes: { fuentes: [], evidencias: [], planificacion: null },
 };
+// recomendar.js: recommend, planningComments and the signal rules. Loaded in init().
+let R = null;
 let byId = {};
 const front = (id) => byId.fronts[id];
 const item = (id) => byId.items[id];
 const actor = (id) => byId.actors[id];
 const constraint = (id) => byId.constraints[id];
 const change = (id) => S.changes?.find((c) => c.id === id);
-const plan = () => effectivePlan(S.plan_update, S.decisions);
-const planItem = (id) => plan()?.items.find((i) => i.id === id);
+const programPlan = () => effectivePlan(S.plan_update, S.decisions, reviewList().filter((c) => c.source === "fuentes"));
+const planItem = (id) => programPlan()?.items.find((i) => i.id === id);
 const reviewReady = () => Boolean(S.changes && S.plan_update);
-const reviewList = () => reviewChanges(S.changes, S.plan_update?.items);
-const dayChanges = () => {
-  const review = new Set(reviewList().map((c) => c.id));
-  return (S.changes || []).filter((c) => review.has(c.id) || (BEDROOM_FRONTS.has(c.front_id) && c.verdict !== "no_visto"));
+const fuente = (id) => S.fuentes.fuentes.find((f) => f.id === id);
+// Evidencias with the fuente that sent them, so a card can name it.
+const evidencias = () => S.fuentes.evidencias.map((e) => {
+  const f = fuente(e.fuente_id);
+  return { ...e, tipo: f?.tipo, formato: f?.formato, titulo: f?.titulo, recibido_at: f?.recibido_at, simulado: f?.simulado };
+});
+const reviewList = () => reviewCards(S.changes, S.plan_update?.items, evidencias(), R?.evidenceSignal);
+const cardEvidence = (c) => (c.kind === "partida" ? evidencias().filter((e) => e.item_id === c.item_id) : []);
+// The strongest report on a partida, with who sent it: "WhatsApp de Jorge (capataz)".
+const reportOf = (itemId) => {
+  const e = evidencias().filter((x) => x.item_id === itemId).sort((a, b) => (b.confianza ?? 0) - (a.confianza ?? 0))[0];
+  return e && { ...e, from: e.tipo === "foto" ? "la foto de obra" : (e.titulo || "otra fuente").replace(" · ", " de ") };
 };
-const zoneOf = (id) => zoneStatus(id, { changes: S.changes || [], planItems: plan()?.items || [], decisions: S.decisions, frontOfItem: (i) => item(i)?.front_id });
+const recommendationOf = (c) => R?.recommend(c.source === "fuentes" ? null : c, cardEvidence(c));
+const planningList = () => R?.planningComments(S.fuentes.planificacion, S.changes, S.fuentes.evidencias) || [];
+const dayChanges = () => {
+  const list = reviewList();
+  const review = new Set(list.map((c) => c.id));
+  return [...list, ...(S.changes || []).filter((c) => !review.has(c.id) && BEDROOM_FRONTS.has(c.front_id) && c.verdict !== "no_visto")];
+};
+const zoneOf = (id) => zoneStatus(id, { changes: [...(S.changes || []), ...reviewList().filter((c) => c.source === "fuentes")], planItems: programPlan()?.items || [], decisions: S.decisions, frontOfItem: (i) => item(i)?.front_id });
 
 /* ---------- Marks: corners drawn with stroke-dashoffset, pulsing outline, dim outside, callout ---------- */
-function marksHtml(box, w, h, { label, sub, anim = true, align = "left" } = {}) {
+function marksHtml(box, w, h, { label, sub, anim = true, align = "left", relative = false } = {}) {
   if (!box) return "";
   const m = 0.012;
   const x = clamp(box[0] - m, 0, 1) * w + 3, y = clamp(box[1] - m, 0, 1) * h + 3;
@@ -184,8 +260,9 @@ function marksHtml(box, w, h, { label, sub, anim = true, align = "left" } = {}) 
   </svg>`;
   if (label) {
     const above = y > 70;
-    const pos = above ? `bottom:${h - y + 10}px` : `top:${y + 12}px`;
-    const side = align === "right" ? `right:${clamp(w - x - bw + (above ? 0 : 12), 8, w * 0.14)}px;text-align:right` : `left:${clamp(x + (above ? 0 : 12), 8, w * 0.14)}px`;
+    const length = (n, span) => relative ? `${n / span * 100}%` : `${n}px`;
+    const pos = above ? `bottom:${length(h - y + 10, h)}` : `top:${length(y + 12, h)}`;
+    const side = align === "right" ? `right:${length(clamp(w - x - bw + (above ? 0 : 12), 8, w * 0.14), w)};text-align:right` : `left:${length(clamp(x + (above ? 0 : 12), 8, w * 0.14), w)}`;
     html += `<div class="callout ${anim ? "anim" : ""}" style="${pos};${side}"><b>${esc(label)}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</div>`;
   }
   return html;
@@ -215,9 +292,9 @@ const KIND_WORD = { partida: "Partida", restriccion: "Restricción", fuera_de_pr
 
 /* ---------- Plano of the nine frentes (schematic from the maqueta radar, not to scale) ---------- */
 const FLOORS = [
-  { name: "1er piso", x: 0, y: 0.9, w: 14, h: 12 },
-  { name: "Lote de oficinas", x: 15, y: 0.9, w: 7, h: 12 },
-  { name: "2º piso", x: 0, y: 14.5, w: 12.5, h: 12 },
+  { name: "1er piso", w: 14, h: 12 },
+  { name: "Oficinas", w: 7, h: 12 },
+  { name: "2º piso", w: 12.5, h: 12 },
 ];
 const ROOMS = [
   { f: 0, x: 0, y: 0, w: 7, h: 6.5 }, { f: 0, x: 7, y: 0, w: 7, h: 4.5 },
@@ -232,48 +309,186 @@ const ROOMS = [
   { f: 2, x: 6.6, y: 9, w: 1.9, h: 3 },
   { f: 2, id: "F04", x: 8.5, y: 5, w: 4, h: 2.6 }, { f: 2, x: 8.5, y: 7.6, w: 4, h: 4.4, void: true },
 ];
-function roomLabel(r) {
-  const name = front(r.id).name;
-  const words = name.split(" ");
-  if (r.w < 5 && words.length > 1 && !r.vertical) return [words[0], words.slice(1).join(" ")];
-  return [name];
+const PLAN_STATUS = {
+  bloqueado: { priority: 6, color: "#ff8378" },
+  pendiente: { priority: 5, color: "#ffba65" },
+  sin_empezar: { priority: 4, color: "#ffba65" },
+  en_curso: { priority: 3, color: "#8bbcff" },
+  cumplida: { priority: 2, color: "#6edf9e" },
+  terminado: { priority: 2, color: "#6edf9e" },
+  no_visto: { priority: 1, color: "#a2aebd" },
+};
+const plan = { view: "2d", nav: "orbit", level: 0, selected: "F01", scene: null, loading: false, evidenceButton: null };
+const planRooms = () => ROOMS.filter((r) => r.f === plan.level);
+
+// Before the review the plan shows the walkthrough readings; after it, the zone of each frente.
+function planStatus(id, states = S.front_states) {
+  if (reviewReady()) return ZONE[zoneOf(id)];
+  let status = "no_visto";
+  for (const reading of states || []) {
+    if (reading.front_id === id && PLAN_STATUS[reading.state]?.priority > PLAN_STATUS[status].priority) status = reading.state;
+  }
+  const base = PLAN_STATUS[status];
+  if (!states) return S.frontHits.has(id)
+    ? { label: "Leyendo", color: "#8bbcff" }
+    : { label: "Sin lectura", color: base.color };
+  return { label: STATE_LABEL[status], color: base.color };
 }
-// `key` keeps the pattern ids of each plano apart: a pattern inside a hidden tab does not paint.
-function planoSvg(cls = () => "", { labels = true, key = "p", focusable = false } = {}) {
-  let s = `<svg viewBox="-0.3 -0.2 22.6 26.9" xmlns="http://www.w3.org/2000/svg" style="--hatch:url(#${key}-hatch);--hatch-red:url(#${key}-hatch-red);--void:url(#${key}-void);--glow:url(#${key}-glow)">
-    <defs>
-      <pattern id="${key}-hatch" width="0.45" height="0.45" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.45" height="0.45" fill="#1b1d21"/><line x1="0" y1="0" x2="0" y2="0.45" stroke="#3b3f46" stroke-width="0.14"/></pattern>
-      <pattern id="${key}-hatch-red" width="0.45" height="0.45" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="0.45" height="0.45" fill="#2a1715"/><line x1="0" y1="0" x2="0" y2="0.45" stroke="#7a2d27" stroke-width="0.16"/></pattern>
-      <pattern id="${key}-void" width="0.3" height="0.3" patternUnits="userSpaceOnUse"><rect width="0.3" height="0.3" fill="#0f1012"/><circle cx="0.15" cy="0.15" r="0.03" fill="#2c2f35"/></pattern>
-      <filter id="${key}-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0.25" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    </defs>`;
-  for (const fl of FLOORS) {
-    s += `<text class="fl" x="${fl.x}" y="${fl.y - 0.45}">${fl.name}</text><rect class="slab" x="${fl.x - 0.2}" y="${fl.y - 0.2}" width="${fl.w + 0.4}" height="${fl.h + 0.4}" rx="0.25"/>`;
-  }
-  for (const r of ROOMS) {
-    const fl = FLOORS[r.f];
-    const x = fl.x + r.x + 0.06, y = fl.y + r.y + 0.06, w = r.w - 0.12, h = r.h - 0.12;
-    const c = r.id ? `f ${cls(r.id)}` : r.void ? "void" : "neutral";
-    const focus = r.id && focusable ? ` tabindex="0" aria-label="${esc(front(r.id).name)}"` : "";
-    s += `<g data-front="${r.id || ""}"${focus}><rect class="room ${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="0.18"/>`;
-    if (r.stairs) {
-      s += `<g class="stairs">`;
-      for (let yy = y + 0.4; yy < y + h - 0.2; yy += 0.42) s += `<line x1="${x + 0.25}" x2="${x + w - 0.25}" y1="${yy}" y2="${yy}"/>`;
-      s += `</g>`;
-    }
-    if (r.id && labels) {
+function planEvidence(reading) {
+  return !BEDROOM_FRONTS.has(reading.front_id) && reading.state !== "no_visto" && reading.frame && Number.isFinite(reading.frame_t);
+}
+function planLabelLines(r) {
+  const name = front(r.id).name;
+  if (r.stairs) return [name];
+  const split = name.lastIndexOf(" ", 14);
+  return name.length > 14 && split > 0 ? [name.slice(0, split), name.slice(split + 1)] : [name];
+}
+function planoSvg() {
+  const { w, h } = FLOORS[plan.level];
+  const margin = 0.65;
+  return `<svg viewBox="${-margin} ${-margin} ${w + 2 * margin} ${h + 2 * margin}" aria-label="${FLOORS[plan.level].name}, plano esquemático">
+    <defs><pattern id="plan-hatch" width=".32" height=".32" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V.32" stroke="#506074" stroke-width=".05"/></pattern></defs>
+    ${planRooms().map((r) => {
+      const { x, y, w, h, id } = r;
       const cx = x + w / 2, cy = y + h / 2;
-      if (r.vertical) s += `<text x="${cx}" y="${cy}" transform="rotate(-90 ${cx} ${cy})" style="paint-order:stroke;stroke:#141518;stroke-width:0.22">${r.upper ? "Escalera" : front(r.id).name}</text>`;
-      else {
-        const lines = roomLabel(r);
-        lines.forEach((ln, i) => (s += `<text x="${cx}" y="${cy + (i - (lines.length - 1) / 2) * 0.78}">${esc(ln)}</text>`));
-      }
-    } else if (r.void && labels) {
-      s += `<text x="${x + w / 2}" y="${y + h / 2}" style="fill:#5a5650;font-size:0.5px">vacío doble altura</text>`;
-    }
-    s += `</g>`;
+      const status = id && planStatus(id);
+      const label = id ? planLabelLines(r) : r.void ? ["Vacío"] : [];
+      const attrs = id ? `data-plan-front="${id}" role="button" tabindex="0" aria-pressed="${plan.selected === id}" aria-label="${esc(front(id).name)}, ${status.label}" style="--room-tone:${status.color}"` : "";
+      const stairs = r.stairs ? Array.from({ length: 10 }, (_, i) => `<path class="plan-tread" d="M${x + .18} ${y + (i + 1) * h / 11}h${w - .36}"/>`).join("") : "";
+      return `<g ${attrs}><rect class="plan-room ${r.void ? "plan-void" : ""}" x="${x + .06}" y="${y + .06}" width="${w - .12}" height="${h - .12}"/>${stairs}
+        <g ${r.vertical ? `transform="rotate(-90 ${cx} ${cy})"` : ""}>
+          ${id ? `<circle class="plan-dot" cx="${cx}" cy="${cy - .53}" r=".115"/>` : ""}
+          ${label.map((line, i) => `<text x="${cx}" y="${cy + .12 + i * .55}">${esc(line)}</text>`).join("")}
+        </g></g>`;
+    }).join("")}
+  </svg>`;
+}
+function renderPlanDetail() {
+  const detail = $("#plan-detail");
+  const selected = front(plan.selected);
+  const { color, label } = planStatus(plan.selected);
+  const readings = (S.front_states || []).filter((reading) => reading.front_id === plan.selected);
+  const decisions = reviewReady() ? frontDecisionLines(plan.selected) : [];
+  detail.innerHTML = `<div class="plan-detail-head"><div><span class="plan-kicker">Frente</span><h3>${esc(selected.name)}</h3></div>
+    <span class="plan-badge" style="--room-tone:${color}">${label}</span></div>
+    ${decisions.length ? `<ul class="plan-decisions">${decisions.join("")}</ul>` : ""}
+    ${BEDROOM_FRONTS.has(plan.selected) ? `<p>${icon("bed", 14)} Dormitorio amoblado: solo el estado del frente, sin cuadros</p>` : ""}
+    ${readings.length ? `<ul>${readings.map((reading, idx) => {
+      const name = constraint(reading.constraint_id)?.description || item(reading.item_id)?.name || (reading.kind === "fuera_de_programa" ? "Fuera de programa" : "Estado del frente");
+      const state = PLAN_STATUS[reading.state];
+      return `<li><div><b>${esc(name)}</b><small style="color:${state?.color || "inherit"}">${STATE_LABEL[reading.state] || "Sin estado"}</small></div>
+        ${planEvidence(reading) ? `<button type="button" data-plan-evidence="${idx}">Ver ${mmss(reading.frame_t)}</button>` : ""}</li>`;
+    }).join("")}</ul>` : `<p>${S.front_states ? "No hay observaciones de este frente." : "El estado aparece al terminar la lectura del recorrido."}</p>`}`;
+}
+function updatePlanReadings() {
+  const seen = [...S.frontHits].filter((id) => (S.front_states || S.obs).some((o) => o.front_id === id && o.state !== "no_visto")).length;
+  $("#plan-sum").textContent = `${seen} de ${S.obra.fronts.length} frentes vistos`;
+  for (const g of $$("#plano-2d [data-plan-front]")) {
+    const { label, color } = planStatus(g.dataset.planFront);
+    g.style.setProperty("--room-tone", color);
+    g.setAttribute("aria-label", `${front(g.dataset.planFront).name}, ${label}`);
   }
-  return s + `</svg>`;
+  plan.scene?.update();
+  renderPlanDetail();
+}
+function closePlanMedia() {
+  const media = $("#plan-media");
+  media.hidden = true;
+  media.replaceChildren();
+}
+function selectPlanFront(id) {
+  const changed = plan.selected !== id;
+  plan.selected = id;
+  for (const g of $$("#plano-2d [data-plan-front]")) g.setAttribute("aria-pressed", String(g.dataset.planFront === id));
+  plan.scene?.update();
+  if (changed) {
+    closePlanMedia();
+    renderPlanDetail();
+  }
+}
+function showPlanEvidence(trigger) {
+  const idx = Number(trigger.dataset.planEvidence);
+  const reading = S.front_states?.filter((o) => o.front_id === plan.selected)[idx];
+  if (!reading || !planEvidence(reading) || !S.run) return;
+  const media = $("#plan-media");
+  plan.evidenceButton = trigger;
+  media.hidden = false;
+  media.innerHTML = `<div class="plan-detail-head"><h3>Evidencia · ${mmss(reading.frame_t)}</h3><button type="button" data-plan-close>Cerrar</button></div>
+    <p>${esc(observationText(reading.observed))}</p><div class="plan-evidence">
+      <img alt="Cuadro del recorrido a los ${mmss(reading.frame_t)}" src="${frameUrl(S.run.id, reading.frame)}">
+    </div>`;
+  media.scrollIntoView({ block: "nearest" });
+  $("[data-plan-close]", media).focus({ preventScroll: true });
+}
+function showPlanLevel(level) {
+  plan.level = level;
+  if (!planRooms().some((r) => r.id === plan.selected)) plan.selected = planRooms().find((r) => r.id).id;
+  $("#plano-2d").innerHTML = planoSvg();
+  for (const button of $$("[data-plan-level]")) button.setAttribute("aria-pressed", String(Number(button.dataset.planLevel) === level));
+  plan.scene?.setLevel(FLOORS[level], planRooms());
+  closePlanMedia();
+  renderPlanDetail();
+}
+async function showPlanView(view) {
+  plan.view = view;
+  for (const button of $$("[data-plan-view]")) button.setAttribute("aria-pressed", String(button.dataset.planView === view));
+  $("#plano-2d").hidden = view !== "2d";
+  $("#plan-3d").hidden = view !== "3d";
+  if (view === "3d" && !plan.scene && !plan.loading) {
+    plan.loading = true;
+    try {
+      const { createPlanScene } = await import("./plan-scene.js");
+      plan.scene = createPlanScene($("#plan-scene"), {
+        select: selectPlanFront,
+        selected: () => plan.selected,
+        label: (id) => front(id).name,
+        status: planStatus,
+      });
+      plan.scene.setLevel(FLOORS[plan.level], planRooms());
+      plan.scene.setMode(plan.nav);
+      $(".plan-nav").hidden = false;
+    } catch (error) {
+      console.warn("No se pudo abrir el plano 3D", error);
+      $("#plan-hint").textContent = "No se pudo abrir el 3D. Puedes revisar los frentes en el plano 2D.";
+      $(".plan-nav").hidden = $(".plan-move").hidden = true;
+    } finally {
+      plan.loading = false;
+    }
+  }
+  plan.scene?.setVisible(plan.view === "3d");
+}
+function initPlan() {
+  $("#plan-levels").innerHTML = [0, 2, 1].map((i) => `<button type="button" data-plan-level="${i}">${FLOORS[i].name}</button>`).join("");
+  $(".plan-wrap").addEventListener("click", (event) => {
+    const target = event.target.closest("[data-plan-view],[data-plan-level],[data-plan-front],[data-plan-nav],[data-plan-evidence],[data-plan-close],[data-move]");
+    if (!target) return;
+    if (target.dataset.planView) showPlanView(target.dataset.planView);
+    else if (target.dataset.planLevel) showPlanLevel(Number(target.dataset.planLevel));
+    else if (target.dataset.planFront) selectPlanFront(target.dataset.planFront);
+    else if (target.dataset.planEvidence !== undefined) showPlanEvidence(target);
+    else if (target.dataset.move) plan.scene?.step(target.dataset.move);
+    else if (target.dataset.planClose !== undefined) {
+      closePlanMedia();
+      plan.evidenceButton?.focus({ preventScroll: true });
+      if (window.matchMedia("(min-width: 961px)").matches) $(".plan-wrap").scrollTop = 0;
+      else plan.evidenceButton?.scrollIntoView({ block: "nearest" });
+    }
+    else if (target.dataset.planNav) {
+      plan.nav = target.dataset.planNav;
+      for (const button of $$("[data-plan-nav]")) button.setAttribute("aria-pressed", String(button === target));
+      $(".plan-move").hidden = plan.nav !== "walk";
+      $("#plan-hint").textContent = plan.nav === "walk" ? "Arrastra para mirar · Flechas o WASD para caminar" : "Arrastra para girar · Rueda para acercar";
+      plan.scene?.setMode(plan.nav);
+      if (plan.nav === "walk") $("#plan-scene canvas")?.focus({ preventScroll: true });
+    }
+  });
+  $("#plano-2d").addEventListener("keydown", (event) => {
+    if (event.target.dataset.planFront && ["Enter", " "].includes(event.key)) {
+      event.preventDefault();
+      selectPlanFront(event.target.dataset.planFront);
+    }
+  });
+  showPlanLevel(plan.level);
 }
 
 /* ---------- Tabs ---------- */
@@ -281,12 +496,17 @@ function tabStatus(id) {
   if (id === "programa") {
     if (!S.plan_update) return { s: "", t: "sin recorrido de hoy" };
     if (S.aceptado) return { s: "done", t: "actualizado" };
-    const n = planGroups(plan().items).late.length;
+    const n = planGroups(programPlan().items).late.length;
     return { s: n ? "warn" : "", t: n ? plural(n, "atrasada", "atrasadas") : "sin atrasos" };
   }
-  if (id === "avances") {
-    if (!S.run && !S.loading) return { s: "", t: "sube el video" };
-    if (!reviewReady()) return { s: "live", t: S.extracted ? `leyendo ${S.readIdx} de ${S.frames.length}` : `cortando · ${S.frames.length} cuadros` };
+  if (id === "fuentes") {
+    const n = S.fuentes.fuentes.length + (S.run && !S.fuentes.fuentes.some((f) => f.tipo === "video") ? 1 : 0);
+    return { s: n ? "done" : "", t: n ? plural(n, "fuente", "fuentes") : "agrega el video" };
+  }
+  if (id === "revisiones") {
+    const mode = revisionesMode();
+    if (mode === "empty") return { s: "", t: "sin fuentes" };
+    if (mode === "reading") return { s: "live", t: S.extracted ? `leyendo ${S.readIdx} de ${S.frames.length}` : `cortando · ${S.frames.length} cuadros` };
     const list = reviewList();
     const done = list.filter((c) => S.decisions[c.id]).length;
     return { s: done >= list.length ? "done" : "live", t: `${done} de ${list.length} revisados` };
@@ -298,7 +518,7 @@ function renderTabbar() {
   $("#tabbar").innerHTML = TABS.map((t) => {
     const st = tabStatus(t.id);
     const on = S.tab === t.id;
-    return `<button class="tabb ${st.s} ${on ? "on" : ""}" role="tab" id="tab-${t.id}" aria-selected="${on}" aria-controls="v-${t.id}" data-tab="${t.id}">
+    return `<button class="tabb ${st.s} ${on ? "on" : ""}" role="tab" id="tabb-${t.id}" aria-selected="${on}" aria-controls="v-${t.id}" data-tab="${t.id}">
       <span class="ti">${st.s === "done" ? icon("check", 18) : icon(t.icon, 18)}</span><span class="tt"><b>${t.label}</b><small>${esc(st.t)}</small></span></button>`;
   }).join("");
 }
@@ -306,7 +526,6 @@ function showTab(id) {
   S.tab = id;
   for (const t of TABS) $(`#v-${t.id}`).hidden = t.id !== id;
   $("#stamp-pop").hidden = true;
-  $("#zone-tip").hidden = true;
   if (location.hash !== `#${id}`) history.replaceState(null, "", `#${id}`);
   renderTabbar();
   renderView();
@@ -318,12 +537,12 @@ function renderView() {
     if (animate) S.entered.gantt = key;
     renderGantt(animate);
     renderSide();
-  } else if (S.tab === "avances") {
-    renderAvances(true);
-  } else renderSummary();
+  } else if (S.tab === "revisiones") {
+    renderRevisiones(true);
+  } else if (S.tab === "resumen") renderSummary();
 }
 
-/* ---------- Avances del día: load and read the walkthrough ---------- */
+/* ---------- Revisiones pendientes: load and read the walkthrough ---------- */
 function setLoad(stateCls, { file, bar, msg, small } = {}) {
   $("#load").className = `load ${stateCls}`;
   if (file !== undefined) $("#busy-file").innerHTML = file;
@@ -333,7 +552,7 @@ function setLoad(stateCls, { file, bar, msg, small } = {}) {
 function startLoading(file) {
   S.loading = true;
   setLoad("busy", { file, bar: 0, msg: "Preparando", small: "" });
-  if (S.tab !== "avances") showTab("avances"); else renderAvances(false);
+  if (S.tab !== "revisiones") showTab("revisiones"); else renderRevisiones(false);
 }
 function uploadFile(file) {
   if (!file) return;
@@ -416,8 +635,9 @@ function onLote({ frames, observaciones }, live) {
     const i = S.frames.findIndex((f) => f.t === o.frame_t);
     $(`.m-tile[data-i="${i}"]`)?.classList.add("hit");
     addObs(o, live);
-    hitFront(o.front_id, live);
+    S.frontHits.add(o.front_id);
   }
+  updatePlanReadings();
   updateReadCounts();
   setLoad("busy reading", { bar: S.frames.length ? (100 * S.readIdx) / S.frames.length : 0, msg: "Leyendo cada cuadro", small: `${S.readIdx} de ${S.frames.length}` });
   const best = observaciones.filter((o) => o.box && !BEDROOM_FRONTS.has(o.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
@@ -441,26 +661,6 @@ function addObs(o, live) {
     <div class="obs-text"><b>${esc(what)}</b> · ${esc(observationText(o.observed))}</div></div></div>`);
   while (feed.children.length > 4) feed.lastElementChild.remove();
 }
-function hitFront(id, live) {
-  S.frontHits.add(id);
-  for (const g of $$(`#plano-leer g[data-front="${id}"]`)) {
-    const rect = g.querySelector("rect");
-    rect.classList.remove("seen", "unseen");
-    rect.classList.add(live ? "hit" : "seen");
-    if (live) {
-      const ping = rect.cloneNode();
-      ping.setAttribute("class", "ping");
-      g.appendChild(ping);
-      setTimeout(() => ping.remove(), 1300);
-      setTimeout(() => { rect.classList.remove("hit"); rect.classList.add("seen"); }, 1400);
-    }
-  }
-  updatePlanSum();
-}
-function updatePlanSum() {
-  const seen = [...S.frontHits].filter((id) => S.obs.some((o) => o.front_id === id && o.state !== "no_visto")).length;
-  $("#plan-sum").innerHTML = `<b>${seen}</b> de 9 frentes vistos${S.front_states ? ` · <b>${9 - seen}</b> sin ver` : ""}`;
-}
 function updateReadCounts() {
   $("#read-count").textContent = S.frames.length ? `${S.readIdx} de ${S.frames.length} leídos` : "";
   $("#obs-count").textContent = S.obs.length ? `${S.obs.length} observaciones` : "";
@@ -469,16 +669,7 @@ function onListo() {
   clearInterval(scanTimer);
   $$(".m-tile").forEach((t) => { t.classList.remove("reading"); t.classList.add("read"); });
   S.readIdx = S.frames.length;
-  const seenIds = new Set(S.front_states.filter((s) => s.state !== "no_visto").map((s) => s.front_id));
-  for (const g of $$("#plano-leer g[data-front]")) {
-    const id = g.dataset.front;
-    if (!id) continue;
-    const rect = g.querySelector("rect");
-    rect.classList.remove("hit");
-    rect.classList.toggle("seen", seenIds.has(id));
-    rect.classList.toggle("unseen", !seenIds.has(id));
-  }
-  S.frontHits = seenIds;
+  S.frontHits = new Set(S.front_states.filter((s) => s.state !== "no_visto").map((s) => s.front_id));
   const best = S.front_states.filter((s) => s.box && s.frame && !BEDROOM_FRONTS.has(s.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
   $("#scanner").className = "scanner ready";
   $("#scan-state").textContent = `Lectura lista · ${S.front_states.length} estados`;
@@ -486,33 +677,89 @@ function onListo() {
   if (best) scanShow(best.frame_t, best);
   setLoad("busy done", { bar: 100, msg: `${icon("check", 22)}Lectura lista`, small: "comparando con el recorrido anterior" });
   updateReadCounts();
-  updatePlanSum();
+  updatePlanReadings();
 }
 
-/* ---------- Avances del día: one card per change, accept or reject ---------- */
-function avancesMode() {
-  if (reviewReady()) return S.reviewIdx >= reviewList().length ? "done" : "review";
-  return S.run || S.loading ? "reading" : "empty";
+/* ---------- Revisiones pendientes: one card per change, accept, reject or leave por revisar ---------- */
+const OPTION = {
+  aceptar: { label: "Aceptar", decision: "aceptado" },
+  rechazar: { label: "Rechazar", decision: "rechazado" },
+  por_revisar: { label: "Por revisar", decision: "por_revisar" },
+};
+const DECIDED = {
+  aceptado: { icon: "check", stamp: "Aceptado", was: "Ya aceptado", fly: "fly-right" },
+  rechazado: { icon: "x", stamp: "Rechazado", was: "Ya rechazado", fly: "fly-left" },
+  por_revisar: { icon: "clock", stamp: "Por revisar", was: "Quedó por revisar", fly: "fly-down" },
+};
+const CASO_TEXT = {
+  con_avance: "Estaba en la planificación de hoy y hay evidencia de avance.",
+  sin_informacion: "Estaba en la planificación de hoy y ninguna fuente informa nada.",
+  sin_avance: "Estaba en la planificación de hoy, pero las fuentes dicen que no avanzó o retrocedió.",
+  fuera_de_plan: "Avanzó sin estar en la planificación de hoy.",
+};
+// Before the walkthrough is read, cards can still come from the other sources alone.
+function revisionesMode() {
+  const list = reviewList();
+  if (!reviewReady() && (S.run || S.loading)) return "reading";
+  if (!reviewReady() && !list.length) return "empty";
+  return S.reviewIdx >= list.length ? "done" : "review";
 }
-function renderAvances(animate) {
-  const mode = avancesMode();
+const cardTitle = (c) => (c.item_id ? item(c.item_id).name : changeTitle(c));
+function renderRevisiones(animate) {
+  const mode = revisionesMode();
   $("#av-empty").hidden = mode !== "empty";
   $("#av-reading").hidden = mode !== "reading";
   $("#av-review").hidden = mode !== "review";
   $("#av-done").hidden = mode !== "done";
   const list = reviewList();
   $("#av-sub").textContent = {
-    empty: "Sube el recorrido de hoy: el agente lo lee y lo compara con el anterior",
-    reading: "El modelo lee cada cuadro con los frentes, partidas y restricciones de la obra",
-    review: `${dayLabel(S.prev.date, true)} contra hoy, ${dayLabel(S.obra.today, true)}. Acepta o rechaza cada cambio que vio el agente`,
-    done: "Revisaste los cambios del recorrido de hoy",
-  }[mode];
-  $("#pips").innerHTML = reviewReady() ? list.map((c, i) => {
+    empty: () => "Agrega el video del recorrido o los mensajes de la obra en Fuentes",
+    reading: () => "El modelo lee cada cuadro con los frentes, partidas y restricciones de la obra",
+    review: () => `${reviewReady() ? `${dayLabel(S.prev.date, true)} contra hoy, ${dayLabel(S.obra.today, true)}. ` : ""}Acepta, rechaza o deja por revisar cada cambio que informan las fuentes`,
+    done: () => "Revisaste los cambios de hoy",
+  }[mode]();
+  $("#pips").innerHTML = mode === "review" || mode === "done" ? list.map((c, i) => {
     const d = S.decisions[c.id];
-    return `<button class="pip ${d || ""} ${i === S.reviewIdx ? "on" : ""}" data-pip="${i}" aria-label="Cambio ${i + 1}: ${d || "sin revisar"}">${d === "aceptado" ? icon("check", 14) : d === "rechazado" ? icon("x", 14) : i + 1}</button>`;
+    const glyph = d ? (d === "por_revisar" ? "?" : icon(DECIDED[d].icon, 14)) : i + 1;
+    return `<button class="pip ${d || ""} ${i === S.reviewIdx ? "on" : ""}" data-pip="${i}" aria-label="Cambio ${i + 1}: ${d ? DECIDED[d].stamp.toLowerCase() : "sin revisar"}">${glyph}</button>`;
   }).join("") : "";
   if (mode === "review") renderReviewCard(animate);
   if (mode === "done") renderDayClose();
+}
+// One short line per source: which source, when, and where in it.
+function sourceLines(c) {
+  const lines = [];
+  if (c.after?.frame) {
+    const at = receivedAt(S.run?.file);
+    lines.push(`<li>${icon("video", 18)}<span>Video · recorrido de hoy${at ? ` ${at}` : ""} · cuadro ${mmss(c.after.frame_t)}</span></li>`);
+  }
+  for (const e of cardEvidence(c)) {
+    const ico = e.tipo === "whatsapp" ? "whatsapp" : e.tipo === "foto" ? "camera" : "doc";
+    lines.push(`<li>${icon(ico, 18)}<span>${esc(e.titulo || "Fuente sin nombre")}${e.recibido_at ? ` ${clockOf(e.recibido_at)}` : ""}${e.simulado ? ' <em class="sim-tag">Simulado</em>' : ""}</span></li>`);
+  }
+  const pi = programItemOf(c);
+  const reported = pi ? pi.reported_progress : c.item_id ? item(c.item_id)?.reported_progress : null;
+  if (reported !== null && reported !== undefined) lines.push(`<li>${icon("doc", 18)}<span>Programa · avance informado ${reported} %</span></li>`);
+  return lines;
+}
+const programItemOf = (c) => S.plan_update?.items.find((i) => i.evidence_change_ids.includes(c.id)) || (c.source === "fuentes" ? S.plan_update?.items.find((i) => i.id === c.item_id) : null);
+function recommendationHtml(rec) {
+  if (!rec) return "";
+  return `<div class="rv-rec ${rec.opcion}"><small>Recomendación del agente: <b>${OPTION[rec.opcion].label}</b></small><p>${esc(rec.motivo)}</p><span class="rv-rule">Regla fija sobre las fuentes, no un modelo. Tú decides.</span></div>`;
+}
+function planningNote(c) {
+  const note = c.kind === "partida" && planningList().find((p) => p.item_id === c.item_id);
+  if (!note) return "";
+  return `<div class="rv-notes"><small>Comentarios</small><p>${CASO_TEXT[note.caso]}</p>${note.meta ? `<p class="rv-meta">Meta del día: ${esc(note.meta)}</p>` : ""}</div>`;
+}
+// Planned (or progressed) partidas that no card covers: reported at the end of the deck and in Resumen.
+function planningLeftoversHtml() {
+  const carded = new Set(reviewList().filter((c) => c.kind === "partida").map((c) => c.item_id));
+  const rest = planningList().filter((p) => !carded.has(p.item_id));
+  if (!rest.length) return "";
+  const source = fuente(S.fuentes.planificacion.fuente_id);
+  return `<section class="plan-notes"><div class="panel-h"><b>Comentarios de la planificación</b><span>${esc(source?.titulo || "Planificación del día")}</span></div>
+    <ul>${rest.map((p) => `<li class="${p.caso}"><b>${esc(item(p.item_id)?.name || "Partida sin nombre")}</b><span>${CASO_TEXT[p.caso]}</span>${p.meta ? `<small>Meta del día: ${esc(p.meta)}</small>` : ""}</li>`).join("")}</ul></section>`;
 }
 function renderReviewCard(animate) {
   const list = reviewList();
@@ -521,14 +768,19 @@ function renderReviewCard(animate) {
   const wipe = $("#wipe");
   const W = wipe.clientWidth || 320, H = wipe.clientHeight || 569;
   const hasFrames = Boolean(c.before?.frame || c.after?.frame);
+  const evs = cardEvidence(c);
+  const photo = !hasFrames && evs.find((e) => e.media);
   wipe.classList.toggle("no-frames", !hasFrames);
+  wipe.classList.toggle("source-only", !hasFrames);
   wipe.style.setProperty("--mc", v.color);
   const before = changeLabel(c, "before"), after = changeLabel(c, "after");
   $("#wipe-before").innerHTML = hasFrames ? shotHtml(c.before, W, H, { color: "#d9d3c3", label: before.label, anim: animate, frontId: c.front_id }) : "";
   $("#wipe-after").innerHTML = hasFrames
     ? shotHtml(c.after, W, H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id, align: "right" })
-    : '<div class="wipe-empty">Sin cuadros públicos para comparar</div>';
-  $("#wipe-tag-l").textContent = `${dayLabel(S.prev.date)} · antes`;
+    : photo
+      ? `<div class="shot photo" style="width:${W}px;height:${H}px"><img src="${esc(photo.media)}" alt="Foto de ${esc(photo.titulo || "la fuente")}" draggable="false"><span class="photo-tag">${esc(photo.titulo || "Foto")}</span></div>`
+      : `<div class="wipe-empty">${c.source === "fuentes" ? "No se vio en el recorrido de hoy: solo lo informan otras fuentes" : "Sin cuadros públicos para comparar"}</div>`;
+  if (S.prev) $("#wipe-tag-l").textContent = `${dayLabel(S.prev.date)} · antes`;
   $("#wipe-tag-r").textContent = `Hoy ${dayLabel(S.obra.today)}`;
   if (animate && hasFrames) {
     wipe.classList.remove("glide");
@@ -536,28 +788,24 @@ function renderReviewCard(animate) {
     requestAnimationFrame(() => requestAnimationFrame(() => { wipe.classList.add("glide"); wipe.style.setProperty("--split", "42%"); }));
   } else wipe.style.setProperty("--split", "42%");
 
-  const sources = [];
-  if (c.after?.frame) {
-    const at = receivedAt(S.run?.file);
-    sources.push(`<li>${icon("camera", 18)}<span>Cámara · recorrido de hoy${at ? `, recibido a las ${at}` : ""} · cuadro ${mmss(c.after.frame_t)}</span></li>`);
-  }
-  const pi = S.plan_update.items.find((i) => i.evidence_change_ids.includes(c.id));
-  if (pi && pi.reported_progress !== null && pi.reported_progress !== undefined) {
-    sources.push(`<li>${icon("doc", 18)}<span>Programa simulado · avance informado ${pi.reported_progress} %</span></li>`);
-  }
+  const rec = recommendationOf(c);
+  const sources = sourceLines(c);
   const d = S.decisions[c.id];
+  const said = c.source === "fuentes" ? evs.find((e) => e.texto) : null;
   $("#rv-head").innerHTML = `
     <div class="rv-top"><span class="verdict ${c.verdict}">${c.verdict === "fuera_de_programa" ? icon("star", 18) : ""}${v.label}</span><span class="of"><b>${S.reviewIdx + 1}</b> de ${list.length}</span></div>
-    <h2 class="cd-title">${esc(changeTitle(c))}</h2>
-    <div class="cd-sub">${KIND_WORD[c.kind]} · ${esc(front(c.front_id).name)}${c.item_id && c.kind === "restriccion" ? ` · para ${esc(item(c.item_id).name.toLowerCase())}` : ""}</div>`;
+    <h2 class="cd-title">${esc(cardTitle(c))}</h2>
+    <div class="cd-sub">${c.kind === "restriccion" ? `Restricción: ${esc(constraint(c.constraint_id)?.description || "sin nombre")}` : KIND_WORD[c.kind]} · ${esc(front(c.front_id)?.name || "Frente sin nombre")}</div>`;
   $("#rv-body").innerHTML = `
-    <div class="transition" style="--mc:${v.color}"><span class="st">${STATE_LABEL[c.from] || c.from}</span><span class="arrow">${icon("arrowRight", 26)}</span><span class="st to">${STATE_LABEL[c.to] || c.to}</span></div>
-    <p class="rv-obs"><small>Hoy se ve</small>${esc(observationText(c.observed_after))}</p>
+    ${recommendationHtml(rec)}
+    ${said ? `<p class="rv-obs"><small>Dice el mensaje</small>${esc(said.texto)}</p>` : c.source === "fuentes" ? "" : `<p class="rv-obs"><small>Hoy se ve</small>${esc(observationText(c.observed_after))}</p>`}
     ${impactHtml(c)}
-    ${sources.length ? `<ul class="sources">${sources.join("")}</ul>` : ""}
-    ${d ? `<div class="rv-was ${d}">${icon(d === "aceptado" ? "check" : "x", 16)}Ya ${d}: puedes cambiarlo</div>` : ""}`;
+    ${sources.length ? `<div class="sources-wrap"><small>Fuentes</small><ul class="sources">${sources.join("")}</ul></div>` : ""}
+    ${planningNote(c)}
+    ${d ? `<div class="rv-was ${d}">${icon(DECIDED[d].icon, 16)}${DECIDED[d].was}: puedes cambiarlo</div>` : ""}`;
+  for (const btn of $$(".rv-btn")) btn.classList.toggle("rec", OPTION[rec?.opcion]?.decision === btn.dataset.decision);
   const card = $("#rv-card");
-  card.classList.remove("fly-left", "fly-right", "enter");
+  card.classList.remove("fly-left", "fly-right", "fly-down", "enter");
   $(".rv-stamp", card)?.remove();
   if (animate) { void card.offsetWidth; card.classList.add("enter"); }
 }
@@ -565,7 +813,7 @@ function renderReviewCard(animate) {
 function impactHtml(c) {
   const pu = S.plan_update;
   if (!pu) return "";
-  const pi = pu.items.find((i) => i.evidence_change_ids.includes(c.id));
+  const pi = programItemOf(c);
   if (pi) {
     const m = MARK[pi.mark];
     const due = { debia_terminar: "debía terminar hoy", en_ventana: "está en su ventana", futura: `estaba programada para el ${dayLabel(item(pi.id).start)}` }[pi.window];
@@ -578,33 +826,37 @@ function impactHtml(c) {
   return "";
 }
 async function decide(decision) {
-  if (S.deciding || avancesMode() !== "review") return;
+  if (S.deciding || revisionesMode() !== "review") return;
   S.deciding = true;
   const c = reviewList()[S.reviewIdx];
   S.decisions[c.id] = decision;
   const card = $("#rv-card");
-  card.insertAdjacentHTML("beforeend", `<div class="rv-stamp ${decision}">${icon(decision === "aceptado" ? "check" : "x", 34)}${decision === "aceptado" ? "Aceptado" : "Rechazado"}</div>`);
+  card.insertAdjacentHTML("beforeend", `<div class="rv-stamp ${decision}">${icon(DECIDED[decision].icon, 34)}${DECIDED[decision].stamp}</div>`);
   await sleep(380);
-  card.classList.add(decision === "aceptado" ? "fly-right" : "fly-left");
+  card.classList.add(DECIDED[decision].fly);
   await sleep(330);
-  S.reviewIdx++;
+  const list = reviewList();
+  const next = list.findIndex((x, i) => i > S.reviewIdx && !S.decisions[x.id]);
+  S.reviewIdx = next < 0 ? list.length : next;
   S.deciding = false;
-  renderAvances(true);
+  renderRevisiones(true);
   renderTabbar();
 }
 function renderDayClose() {
   const list = reviewList();
   const n = (d) => list.filter((c) => S.decisions[c.id] === d).length;
-  const pending = list.length - n("aceptado") - n("rechazado");
+  const pending = list.length - n("aceptado") - n("rechazado") - n("por_revisar");
   $("#av-done").innerHTML = `<div class="close-card">
     <span class="close-ico">${icon("check", 34)}</span>
     <h2>Cierre del día</h2>
-    <p>Revisaste ${plural(list.length, "cambio", "cambios")} del recorrido de hoy. Lo rechazado no entra al programa.</p>
+    <p>Revisaste ${plural(list.length, "cambio", "cambios")} de hoy. Lo rechazado no entra al programa y lo que queda por revisar mantiene su estado anterior.</p>
     <div class="close-counts">
       <div class="cc yes"><b>${n("aceptado")}</b><span>${icon("check", 18)}${n("aceptado") === 1 ? "aceptado" : "aceptados"}</span></div>
       <div class="cc no"><b>${n("rechazado")}</b><span>${icon("x", 18)}${n("rechazado") === 1 ? "rechazado" : "rechazados"}</span></div>
+      <div class="cc rev"><b>${n("por_revisar")}</b><span>${icon("clock", 18)}por revisar</span></div>
       ${pending ? `<div class="cc"><b>${pending}</b><span>sin revisar</span></div>` : ""}
     </div>
+    ${planningLeftoversHtml()}
     <button class="btn primary big" data-tab="resumen">Ver resumen${icon("arrowRight", 22)}</button>
     <button class="link-btn" id="rv-again">Revisar de nuevo</button>
   </div>`;
@@ -634,7 +886,7 @@ function renderGantt(animate) {
   renderPlanStatus();
   const W = el.clientWidth, H = el.clientHeight;
   const LW = Math.min(W < 1100 ? (innerWidth < 640 ? 190 : 290) : 400, Math.floor(W / 2));
-  const pu = plan();
+  const pu = programPlan();
   const dw = (W - LW) / n;
   const rows = items.length + (pu?.unplanned.length || 0);
   const rh = Math.min(48, Math.floor((H - 54) / Math.max(rows, 1)));
@@ -666,13 +918,13 @@ function renderGantt(animate) {
     const x0 = Math.max(fullX0, LW), x1 = Math.min(fullX1, W);
     const libs = (pu?.constraints || []).filter((c) => constraint(c.id)?.item_id === it.id);
     const rejTitle = pi?.rejected ? ` title="Rechazado por la OT: la lectura de hoy no cuenta en el programa"` : "";
-    const unstamped = !pi || MARK[pi.mark] ? "" : pi.rejected ? '<i class="g-unstamped rej">rechazado por la OT</i>' : '<i class="g-unstamped">(sin sello)</i>';
-    h += `<div class="g-row ${dev ? "dev" : ""} ${pi?.rejected ? "rej" : ""}" style="top:${top}px;height:${rh}px"${rejTitle}><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id).name)} · ${esc(actor(it.responsible_id).name)}</span>${unstamped}</div></div>`;
+    const unstamped = !pi || MARK[pi.mark] ? "" : pi.rejected ? '<i class="g-unstamped rej">rechazado por la OT</i>' : pi.por_revisar ? '<i class="g-unstamped rev">por revisar</i>' : '<i class="g-unstamped">(sin sello)</i>';
+    h += `<div class="g-row ${dev ? "dev" : ""} ${pi?.rejected ? "rej" : ""} ${pi?.por_revisar ? "rev" : ""}" style="top:${top}px;height:${rh}px"${rejTitle}><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id).name)} · ${esc(actor(it.responsible_id).name)}</span>${unstamped}</div></div>`;
     h += `<div class="g-bar ${fullX0 < LW ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px"${rejTitle}>`;
-    if (pi && !pi.rejected && pi.seen_progress !== null) {
+    if (pi && !pi.rejected && !pi.por_revisar && pi.seen_progress !== null) {
       const sx = fullX0 + (pi.seen_progress / 100) * (fullX1 - fullX0) - x0;
       h += `<div class="g-seen" data-w="${Math.max(0, Math.min(sx, x1 - x0 - 4))}" style="--sc:${SEEN_FILL[pi.mark] || "var(--blue)"};width:${animate ? 0 : Math.max(0, Math.min(sx, x1 - x0 - 4))}px"></div>`;
-    } else if (pi && !pi.rejected) {
+    } else if (pi && !pi.rejected && !pi.por_revisar) {
       h += `<div class="g-seen dashed" style="width:100%"></div>`;
     }
     const rep = pi?.reported_progress ?? it.reported_progress;
@@ -692,7 +944,8 @@ function renderGantt(animate) {
       let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
-      else if (!pi.rejected && pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
+      else if (!pi.rejected && !pi.por_revisar && pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
+      if (pi.report_id) tail += `<span class="disc src">${icon("check", 13)}según ${esc(reportOf(it.id)?.from || "otra fuente")}, aceptado por la OT</span>`;
       if (tail) h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
     }
     if (libs.length) {
@@ -720,7 +973,7 @@ function renderGantt(animate) {
   }
 }
 function renderKpis() {
-  const pu = plan();
+  const pu = programPlan();
   if (!pu) {
     $("#kpis").innerHTML = `<div class="kpi empty">${icon("clock", 20)}<span>Programa de la obra, sin sellos: falta leer el recorrido de hoy</span></div>`;
     return;
@@ -728,13 +981,15 @@ function renderKpis() {
   const count = (m) => pu.items.filter((i) => i.mark === m).length;
   const disc = pu.items.filter((i) => i.discrepancy).length;
   const rej = pu.items.filter((i) => i.rejected).length;
+  const rev = reviewList().filter((c) => S.decisions[c.id] === "por_revisar").length;
   const k = [
     ["cumplido", count("cumplido")], ["no_cumplido", count("no_cumplido")], ["sin_evidencia", count("sin_evidencia")],
     ["adelantado", count("adelantado")], ["fuera_de_programa", pu.unplanned.length],
   ];
   $("#kpis").innerHTML = k.map(([m, n]) => `<div class="kpi"><span class="kpi-st" style="--sc:${MARK[m].color}" data-m="${m}">${MARK[m].glyph}</span><b>${n}</b><span>${MARK[m].word}</span></div>`).join("")
     + `<div class="kpi warn"><b>${disc}</b><span>no calza con lo informado</span></div>`
-    + (rej ? `<div class="kpi rej"><b>${rej}</b><span>rechazadas por la OT</span></div>` : "");
+    + (rej ? `<div class="kpi rej"><b>${rej}</b><span>rechazadas por la OT</span></div>` : "")
+    + (rev ? `<div class="kpi rev"><b>${rev}</b><span>por revisar</span></div>` : "");
 }
 function renderPlanStatus() {
   const el = $("#plan-status");
@@ -749,26 +1004,38 @@ function showStampPop(btn) {
   const [kind, id] = btn.dataset.ref.split(":");
   const pop = $("#stamp-pop");
   let c, title, text, extra = "";
+  let reportId = null;
   if (kind === "item") {
     const pi = planItem(id), it = item(id);
-    c = change(pi.evidence_change_ids[0]);
+    const report = pi.report_id && reportOf(id);
+    reportId = pi.report_id || null;
+    c = report ? null : change(pi.evidence_change_ids[0]);
     title = it.name;
-    text = c ? observationText(c.observed_after) : "";
+    text = report ? `"${report.texto}"` : c ? observationText(c.observed_after) : "";
     const rep = pi.reported_progress;
-    extra = `Informado ${rep ?? "—"} % · visto ${pi.seen_progress === null ? "sin cuadro" : pi.seen_progress + " %"} (${STATE_LABEL[pi.seen_state].toLowerCase()})`;
+    extra = report
+      ? `Informado ${rep ?? "—"} % · ${STATE_LABEL[pi.seen_state].toLowerCase()} según ${report.from}`
+      : `Informado ${rep ?? "—"} % · visto ${pi.seen_progress === null ? "sin cuadro" : pi.seen_progress + " %"} (${STATE_LABEL[pi.seen_state].toLowerCase()})`;
   } else {
     c = change(id);
     title = `Piso nuevo en el ${front(c.front_id).name.replace("Hall", "hall")}`;
     text = S.plan_update.unplanned.find((u) => u.change_id === id)?.question || observationText(c.observed_after);
   }
-  const d = c && S.decisions[c.id];
+  const d = reportId ? S.decisions[reportId] : c && S.decisions[c.id];
   const m = MARK[btn.classList[1]];
   const narrow = innerWidth < 640;
-  pop.innerHTML = `${shotHtml(c?.after, narrow ? 110 : 180, narrow ? 196 : 320, { color: c ? VERDICT[c.verdict].color : "#fff", anim: true, frontId: c?.front_id })}
-    <div class="pop-body"><span class="verdict ${c?.verdict || "no_visto"}" style="height:32px;font-size:15px">${m.glyph} ${m.word}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>
+  const w = narrow ? 110 : 180, h = narrow ? 196 : 320;
+  const media = reportId && reportOf(id)?.media;
+  const shot = media
+    ? `<div class="shot" style="width:${w}px;height:${h}px"><img src="${esc(media)}" alt="" draggable="false"></div>`
+    : shotHtml(c?.after, w, h, { color: c ? VERDICT[c.verdict].color : "#fff", anim: true, frontId: c?.front_id });
+  const foot = c?.after ? `Cuadro ${mmss(c.after.frame_t)} del recorrido de hoy · confianza ${confWord(c.confidence)}`
+    : reportId ? "Sin cuadro del recorrido: lo respalda el reporte que aceptó la OT · simulado" : "Sin cuadro: se pide una foto";
+  pop.innerHTML = `${shot}
+    <div class="pop-body"><span class="verdict ${c?.verdict || (reportId ? "avance" : "no_visto")}" style="height:32px;font-size:15px">${m.glyph} ${m.word}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>
     ${extra ? `<p style="color:var(--ink)">${esc(extra)}</p>` : ""}
     ${d === "aceptado" ? `<p class="pop-ok">${icon("check", 15)}Aceptado por la OT</p>` : ""}
-    <small>${c?.after ? `Cuadro ${mmss(c.after.frame_t)} del recorrido de hoy · confianza ${confWord(c.confidence)}` : "Sin cuadro: se pide una foto"}</small></div>`;
+    <small>${foot}</small></div>`;
   const r = btn.getBoundingClientRect();
   pop.hidden = false;
   const ph = pop.offsetHeight, pw = pop.offsetWidth;
@@ -795,11 +1062,11 @@ function renderSide() {
       <span class="cta-ico">${icon("video", 34)}</span>
       <h3>${busy ? "Leyendo el recorrido de hoy" : "Falta el recorrido de hoy"}</h3>
       <p>${busy ? `${S.readIdx} de ${S.frames.length || "…"} cuadros leídos. Los sellos aparecen en la Gantt cuando termina.` : "La Gantt muestra el programa sin sellos. Sube el video del recorrido para ver qué se cumplió y qué se atrasó."}</p>
-      <button class="btn primary" data-tab="avances">${busy ? "Ver la lectura" : "Cargar el recorrido de hoy"}${icon("arrowRight", 20)}</button>
+      <button class="btn primary" data-tab="${busy ? "revisiones" : "fuentes"}">${busy ? "Ver la lectura" : "Cargar el recorrido de hoy"}${icon("arrowRight", 20)}</button>
     </div>`;
     return;
   }
-  const { late, onTrack } = planGroups(plan().items);
+  const { late, onTrack } = planGroups(programPlan().items);
   const row = (pi) => {
     const m = MARK[pi.mark], it = item(pi.id);
     return `<div class="sl-row"><span class="mini-st ${pi.mark}" style="--sc:${m.color}">${m.glyph}</span><div><b>${esc(it.name)}</b><small>${esc(front(it.front_id).name)} · ${m.word}</small></div></div>`;
@@ -818,7 +1085,9 @@ function renderSide() {
       : `<button class="aviso-btn" data-wa="${target.id}">${icon("whatsapp", 20)}<span>Seguir<small>a ${esc(who)}</small></span></button>`;
     return `<div class="aviso" style="--kc:${st.kc};--kc-ink:${st.ink}"><div class="av-main"><span class="av-st"><i></i>${st.label}</span><b>${esc(item(m.item_id).name)}</b><small>${esc(sub)}</small></div>${btn}</div>`;
   });
+  const review = reviewList().filter((c) => S.decisions[c.id] === "por_revisar");
   el.innerHTML = `
+    ${review.length ? `<section class="sl rev"><h3><span class="sl-dot"></span>Por revisar<b>${review.length}</b></h3>${review.map((c) => `<div class="sl-row"><span class="mini-st rev">?</span><div><b>${esc(cardTitle(c))}</b><small>${esc(front(c.front_id)?.name || "")} · mantiene su estado anterior</small></div></div>`).join("")}</section>` : ""}
     <section class="sl late"><h3><span class="sl-dot"></span>Atrasado<b>${late.length}</b></h3>${late.length ? late.map(row).join("") : `<p class="sl-empty">Nada atrasado según el recorrido</p>`}</section>
     <section class="sl ok"><h3><span class="sl-dot"></span>Al día<b>${onTrack.length}</b></h3>${onTrack.map(row).join("")}</section>
     <section class="sl avisos"><h3>${icon("whatsapp", 18)}Avisos para hoy<b>${av.length}</b></h3>${av.length ? av.join("") : `<p class="sl-empty">${S.manana ? "Sin riesgos para mañana" : "Calculando los riesgos de mañana"}</p>`}<p class="sl-note">Mensajes simulados para la demo · nada se envía sin tu toque</p></section>`;
@@ -905,26 +1174,24 @@ async function simulateReply() {
 }
 
 /* ---------- Resumen: the plano by progress and the acceptance ---------- */
-const decisionOf = (c) => (BEDROOM_FRONTS.has(c.front_id) ? "frente" : S.decisions[c.id] || "pendiente");
+const decisionOf = (c) => S.decisions[c.id] || (BEDROOM_FRONTS.has(c.front_id) ? "frente" : "pendiente");
 const DECISION = {
   aceptado: { glyph: icon("check", 16), word: "aceptado" },
   rechazado: { glyph: icon("x", 16), word: "rechazado" },
+  por_revisar: { glyph: "?", word: "por revisar" },
   pendiente: { glyph: "·", word: "sin revisar" },
   frente: { glyph: icon("bed", 16), word: "estado del frente" },
 };
 function renderSummary() {
   const side = $("#sum-side");
+  updatePlanReadings();
   if (!reviewReady()) {
-    $("#plano-sum").innerHTML = planoSvg(() => "dim", { key: "s" });
     $("#sum-legend").innerHTML = "";
-    side.innerHTML = `<div class="cta"><span class="cta-ico">${icon("plan", 34)}</span><h3>El resumen aparece después de revisar</h3><p>Primero el agente lee el recorrido de hoy y tú aceptas o rechazas cada avance.</p><button class="btn primary" data-tab="avances">Ir a Avances del día${icon("arrowRight", 20)}</button></div>`;
+    side.innerHTML = `<div class="cta"><span class="cta-ico">${icon("plan", 34)}</span><h3>El resumen aparece después de revisar</h3><p>Primero el agente lee el recorrido de hoy y tú aceptas, rechazas o dejas por revisar cada avance.</p><button class="btn primary" data-tab="revisiones">Ir a Revisiones pendientes${icon("arrowRight", 20)}</button></div>`;
     return;
   }
-  const zones = Object.fromEntries(Object.keys(byId.fronts).map((id) => [id, zoneOf(id)]));
-  $("#plano-sum").innerHTML = planoSvg((id) => `z-${zones[id]}`, { key: "s", focusable: true });
-  const count = (z) => Object.values(zones).filter((v) => v === z).length;
-  $("#sum-legend").innerHTML = Object.entries(ZONE).map(([z, { label }]) => `<span><i class="lg z-${z}"></i>${label}<b>${count(z)}</b></span>`).join("")
-    + `<span class="lg-note">Pasa o toca un frente para ver sus cambios</span>`;
+  const zones = Object.keys(byId.fronts).map(zoneOf);
+  $("#sum-legend").innerHTML = Object.entries(ZONE).map(([z, { label, color }]) => `<span><i class="lg" style="--room-tone:${color}"></i>${label}<b>${zones.filter((v) => v === z).length}</b></span>`).join("");
   const list = dayChanges();
   const n = (d) => list.filter((c) => decisionOf(c) === d).length;
   const rows = list.map((c) => {
@@ -935,23 +1202,22 @@ function renderSummary() {
     <div class="sum-counts">
       <div class="cc yes"><b>${n("aceptado")}</b><span>${icon("check", 16)}aceptados</span></div>
       <div class="cc no"><b>${n("rechazado")}</b><span>${icon("x", 16)}rechazados</span></div>
+      <div class="cc rev"><b>${n("por_revisar")}</b><span>${icon("clock", 16)}por revisar</span></div>
       <div class="cc"><b>${n("pendiente")}</b><span>sin revisar</span></div>
     </div>
     <div class="panel-h"><b>Cambios del día</b><span>${plural(list.length, "cambio", "cambios")}</span></div>
     <div class="dc-list">${rows}</div>
+    ${planningLeftoversHtml()}
     ${S.aceptado
       ? `<div class="acc-done">${icon("check", 26)}<div>Programa actualizado<small>Aceptado por ${esc(actor(S.aceptado.accepted_by).name)} (OT) a las ${clockOf(S.aceptado.accepted_at)}</small></div></div>`
-      : `<button class="btn primary big" id="accept-btn">${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
+      : `<button class="btn primary big" id="accept-btn">${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra y lo que queda por revisar mantiene su estado anterior. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
 }
-function showZoneTip(g) {
-  const id = g.dataset.front;
-  if (!id || !reviewReady()) return;
-  const tip = $("#zone-tip");
-  const z = zoneOf(id);
+// The day's decisions on one frente, for the plan detail once the review is ready.
+function frontDecisionLines(id) {
   const cs = dayChanges().filter((c) => c.front_id === id);
-  const late = plan().items.filter((pi) => item(pi.id).front_id === id && isLate(pi));
+  const late = programPlan().items.filter((pi) => item(pi.id).front_id === id && isLate(pi));
   const lateOf = (c) => late.find((pi) => pi.evidence_change_ids.includes(c.id));
-  const lines = [
+  return [
     ...late.filter((pi) => !cs.some((c) => pi.evidence_change_ids.includes(c.id)))
       .map((pi) => `<li class="late"><i>${MARK[pi.mark].glyph}</i><span>${esc(item(pi.id).name)}</span><em>${MARK[pi.mark].word}</em></li>`),
     ...cs.map((c) => {
@@ -959,16 +1225,6 @@ function showZoneTip(g) {
       return `<li class="${d}"><i>${DECISION[d].glyph}</i><span>${esc(changeTitle(c))}${pi ? `<small>${MARK[pi.mark].word}</small>` : ""}</span><em>${DECISION[d].word}</em></li>`;
     }),
   ];
-  tip.innerHTML = `<div class="zt-head"><b>${esc(front(id).name)}</b><span class="zt-st z-${z}">${ZONE[z].label}</span></div>
-    ${lines.length ? `<ul>${lines.join("")}</ul>` : `<p>Sin cambios vistos hoy</p>`}
-    ${BEDROOM_FRONTS.has(id) ? `<p class="zt-note">${icon("bed", 14)}Dormitorio amoblado: solo el estado del frente, sin cuadros</p>` : ""}`;
-  tip.hidden = false;
-  const box = $(".sum-plan").getBoundingClientRect(), r = g.getBoundingClientRect();
-  const tw = tip.offsetWidth, th = tip.offsetHeight;
-  const right = r.right - box.left + 12;
-  const left = right + tw <= box.width ? right : clamp(r.left - box.left - tw - 12, 0, Math.max(0, box.width - tw));
-  tip.style.left = `${left}px`;
-  tip.style.top = `${clamp(r.top - box.top + r.height / 2 - th / 2, 0, Math.max(0, box.height - th))}px`;
 }
 async function acceptPlan() {
   $("#accept-btn").disabled = true;
@@ -991,9 +1247,37 @@ function resetRun() {
   $("#scan-img").removeAttribute("src");
   $("#scan-marks").innerHTML = "";
   $("#scan-t").textContent = $("#scan-batch").textContent = "";
-  $("#plano-leer").innerHTML = planoSvg(() => "", { key: "l" }) + `<div class="plan-sum" id="plan-sum"></div>`;
+  closePlanMedia();
+  updatePlanReadings();
   closePhone();
   updateReadCounts();
+}
+
+// The review starts at the first card without a decision.
+function focusFirstOpen() {
+  const list = reviewList();
+  const i = list.findIndex((c) => !S.decisions[c.id]);
+  S.reviewIdx = i < 0 ? list.length : i;
+}
+function setFuentes(payload) {
+  S.fuentes = { fuentes: payload?.fuentes || [], evidencias: payload?.evidencias || [], planificacion: payload?.planificacion || null };
+  if (S.reviewIdx >= reviewList().length) focusFirstOpen();
+  renderTabbar();
+  if (S.tab === "revisiones") renderRevisiones(false);
+  else if (S.tab !== "fuentes") renderView();
+}
+async function mountSources() {
+  try {
+    const { mountFuentes } = await import("./fuentes.js");
+    mountFuentes($("#tab-fuentes"), { onVideo: uploadFile, onVideoEjemplo: useExample, onCambio: setFuentes });
+  } catch (error) {
+    console.warn("Fuentes muestra solo el video: no se pudo cargar fuentes.js", error);
+    $("#fuentes-video").hidden = false;
+    return;
+  }
+  const r = await fetch("/api/fuentes");
+  if (r.ok) setFuentes(await r.json());
+  else failure("No se pudieron leer las fuentes de hoy. Revisa que el servidor siga corriendo.");
 }
 
 const HANDLERS = {
@@ -1004,7 +1288,7 @@ const HANDLERS = {
       S.loading = true;
       setLoad("busy cutting", { file: `<b>${d.id === "r2" ? "Recorrido de ejemplo" : esc(d.file)}</b><span>${d.id === "r2" ? "video 2, cuadros ya cortados" : ""}</span>`, bar: 0, msg: "Cortando en cuadros", small: "" });
     }
-    if (S.tab === "avances") renderAvances(false);
+    if (S.tab === "revisiones") renderRevisiones(false);
   },
   "frames.extraido": (d, live) => {
     S.frames.push({ t: d.t, file: d.file });
@@ -1041,6 +1325,7 @@ const HANDLERS = {
   },
   "plan.propuesto": (d, live) => {
     S.plan_update = d.plan_update;
+    focusFirstOpen();
     $("#mode-aplicar").hidden = d.simulado !== true;
     if (live) renderView();
     renderTabbar();
@@ -1050,12 +1335,14 @@ const HANDLERS = {
     if (live && S.tab === "programa") renderSide();
     renderTabbar();
   },
-  error: (d) => { failure(d.mensaje); S.loading = false; setLoad(""); if (S.tab === "avances") renderAvances(false); },
+  fuentes: (d) => setFuentes(d),
+  error: (d) => { failure(d.mensaje); S.loading = false; setLoad(""); if (S.tab === "revisiones") renderRevisiones(false); },
 };
 
 function connect() {
   const es = new EventSource("/api/eventos");
-  for (const [name, fn] of Object.entries(HANDLERS)) es.addEventListener(name, (e) => fn(JSON.parse(e.data), S.synced));
+  // The native "error" event of a dropped connection has no data; only the server's events do.
+  for (const [name, fn] of Object.entries(HANDLERS)) es.addEventListener(name, (e) => { if (e.data) fn(JSON.parse(e.data), S.synced); });
   es.addEventListener("sync", () => {
     S.synced = true;
     if (S.run && !S.front_states && S.extracted) startBatchScan();
@@ -1081,6 +1368,13 @@ async function init() {
   $("#today-label").textContent = dayLabel(st.obra.today, true);
   $("#mode-leer").hidden = st.modulos["leer.mjs"] !== "fixtures";
   $("#prev-meta").textContent = `Se compara con el recorrido anterior: ${dayLabel(S.prev.date, true)} · ${S.prev.frames.length} cuadros · ${mmss(S.prev.frames.at(-1).t + 2)} min`;
+  try {
+    R = await import("./recomendar.js");
+  } catch (error) {
+    console.error("No se pudo cargar recomendar.js", error);
+    failure("No se pudieron cargar las recomendaciones del agente: las tarjetas salen sin recomendación.");
+  }
+  initPlan();
   resetRun();
   S.seguimiento = st.seguimiento || [];
   S.aceptado = st.aceptado;
@@ -1094,15 +1388,14 @@ async function init() {
   $("#ejemplo").addEventListener("click", useExample);
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],#rv-yes,#rv-no,#rv-again,#ph-send,#ph-reply,#ph-next,#accept-btn");
+    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],[data-decision],#rv-again,#ph-send,#ph-reply,#ph-next,#accept-btn");
     if (!t) return;
     if (t.dataset.tab) showTab(t.dataset.tab);
-    else if (t.dataset.pip) { S.reviewIdx = Number(t.dataset.pip); renderAvances(true); }
+    else if (t.dataset.pip) { S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); }
     else if (t.dataset.wa) followCard(t.dataset.wa);
     else if (t.dataset.close !== undefined) closePhone();
-    else if (t.id === "rv-yes") decide("aceptado");
-    else if (t.id === "rv-no") decide("rechazado");
-    else if (t.id === "rv-again") { S.reviewIdx = 0; renderAvances(true); }
+    else if (t.dataset.decision) decide(t.dataset.decision);
+    else if (t.id === "rv-again") { S.reviewIdx = 0; renderRevisiones(true); }
     else if (t.id === "ph-send") sendPhone();
     else if (t.id === "ph-reply") simulateReply();
     else if (t.id === "ph-next") { S.phone.idx++; renderPhone(); }
@@ -1112,23 +1405,20 @@ async function init() {
   $("#gantt").addEventListener("pointerout", (e) => { if (e.target.closest(".stamp")) $("#stamp-pop").hidden = true; });
   $("#gantt").addEventListener("focusin", (e) => { const s = e.target.closest(".stamp"); if (s) showStampPop(s); });
   $("#gantt").addEventListener("focusout", () => ($("#stamp-pop").hidden = true));
-  const planoSum = $("#plano-sum");
-  planoSum.addEventListener("pointerover", (e) => { const g = e.target.closest("g[data-front]"); if (g?.dataset.front) showZoneTip(g); });
-  planoSum.addEventListener("pointerleave", () => ($("#zone-tip").hidden = true));
-  planoSum.addEventListener("focusin", (e) => { const g = e.target.closest("g[data-front]"); if (g) showZoneTip(g); });
-  planoSum.addEventListener("focusout", () => ($("#zone-tip").hidden = true));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S.phone) return closePhone();
-    if (S.tab !== "avances" || S.phone || e.target.matches("textarea, input")) return;
+    if (S.tab !== "revisiones" || S.phone || e.target.matches("textarea, input")) return;
     if (e.key === "ArrowRight") decide("aceptado");
     if (e.key === "ArrowLeft") decide("rechazado");
+    if (e.key === "ArrowDown" && revisionesMode() === "review") { e.preventDefault(); decide("por_revisar"); }
   });
   addEventListener("resize", () => {
     if (S.tab === "programa") renderGantt(false);
-    if (S.tab === "avances" && avancesMode() === "review") renderReviewCard(false);
+    if (S.tab === "revisiones" && revisionesMode() === "review") renderReviewCard(false);
   });
   const fromHash = location.hash.slice(1);
   showTab(TABS.some((t) => t.id === fromHash) ? fromHash : "programa");
   connect();
+  mountSources();
 }
 init();

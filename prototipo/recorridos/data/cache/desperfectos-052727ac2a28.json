@@ -1,0 +1,85 @@
+{
+  "key": "desperfectos-052727ac2a28",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 8738,
+    "cost_usd": 0.0198798,
+    "created_at": "2026-12-19T23:58:34.629Z"
+  },
+  "answer": {
+    "visto": "Vano de puerta con marco café y vidrio esmerilado. Al fondo hay un recinto con muros pintados, material cubierto con plástico y diarios en el piso. A la izquierda se ven cajas eléctricas abiertas en el muro, y otras al fondo. En la esquina inferior izquierda hay tarros de pintura.",
+    "hallazgos": [
+      {
+        "tipo": "electrico_expuesto",
+        "descripcion": "Tres cajas eléctricas sin tapa ni artefacto en el muro del costado, con cables a la vista.",
+        "box": [
+          0.24,
+          0.32,
+          0.17,
+          0.08
+        ],
+        "confianza": "media",
+        "descartado": false,
+        "razon": "Se ven huecos con mecanismos y cables sin placa. Están vistos a través del vidrio esmerilado, así que no se puede confirmar el detalle.",
+        "norma": null
+      },
+      {
+        "tipo": "electrico_expuesto",
+        "descripcion": "Dos o tres cajas eléctricas sin tapa en el muro del fondo.",
+        "box": [
+          0.65,
+          0.42,
+          0.1,
+          0.05
+        ],
+        "confianza": "baja",
+        "descartado": false,
+        "razon": "Se ven aberturas pequeñas y oscuras en el muro, pero están lejos y no se distinguen bien.",
+        "norma": null
+      },
+      {
+        "tipo": "orden_aseo",
+        "descripcion": "Tarros de pintura en el piso, en la esquina inferior izquierda.",
+        "box": [
+          0,
+          0.82,
+          0.28,
+          0.18
+        ],
+        "confianza": "baja",
+        "descartado": true,
+        "razon": "Es material de obra apoyado junto a la entrada, sin escombros ni basura esparcida. No es un desperfecto claro.",
+        "norma": null
+      },
+      {
+        "tipo": "orden_aseo",
+        "descripcion": "Diarios extendidos en el piso y material envuelto en plástico al fondo.",
+        "box": [
+          0.35,
+          0.7,
+          0.35,
+          0.28
+        ],
+        "confianza": "alta",
+        "descartado": true,
+        "razon": "Son protecciones puestas a propósito para pintar o cuidar el piso y el material. No son basura.",
+        "norma": null
+      },
+      {
+        "tipo": "fisura",
+        "descripcion": "Pequeña mancha oscura en el vidrio esmerilado, abajo a la izquierda.",
+        "box": [
+          0.23,
+          0.63,
+          0.07,
+          0.04
+        ],
+        "confianza": "baja",
+        "descartado": true,
+        "razon": "Parece un orificio o una marca, pero está en el vidrio o en su reflejo, no en un muro. No es una grieta.",
+        "norma": null
+      }
+    ]
+  }
+}

@@ -5,6 +5,65 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("the plan keeps mixed readings and only links permitted walkthrough evidence", () => {
+  const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
+  const readings = JSON.parse(readFileSync(new URL("../data/lectura/front_states.r2.json", import.meta.url), "utf8"));
+  const detail = {};
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, obra, readings,
+    document: { querySelectorAll: () => [], querySelector: () => detail },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    byId = Object.fromEntries(["fronts", "items", "constraints"].map((key) => [key, Object.fromEntries(obra[key].map((row) => [row.id, row]))]));
+    S.front_states = readings;
+    plan.selected = "F03";
+    renderPlanDetail();
+  `, context);
+  assert.match(detail.innerHTML, /data-plan-evidence="0">Ver 0:36/);
+  assert.match(detail.innerHTML, /Terminado/);
+  assert.match(detail.innerHTML, /Sin empezar/);
+  assert.match(detail.innerHTML, /Cumplida/);
+  assert.equal(runInContext('planStatus("F03").label', context), "Sin empezar");
+  runInContext('plan.selected = "F07"; renderPlanDetail();', context);
+  assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
+  assert.match(detail.innerHTML, /Cumplida/);
+  runInContext('plan.selected = "F09"; renderPlanDetail();', context);
+  assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
+  assert.match(detail.innerHTML, /No visto/);
+});
+
+test("uploaded walkthrough evidence opens only the cited frame", () => {
+  const media = { scrollIntoView() {} };
+  const evidence = { append() {} };
+  const file = { size: 100, name: "recorrido.mp4" };
+  const xhr = { upload: {}, status: 202, responseText: '{"id":"sub-test"}', open() {}, send() { this.onload(); } };
+  const context = createContext({
+    URLSearchParams, location: { search: "", hash: "" }, history: { replaceState() {} }, file,
+    URL: { createObjectURL: () => "blob:uploaded" },
+    XMLHttpRequest: function () { return xhr; },
+    document: {
+      createElement: () => ({}),
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        "#plan-media": media, ".plan-evidence": evidence, "[data-plan-close]": { focus() {} },
+        "#busy-bar": { style: {} },
+      })[selector] || {},
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  media.querySelector = context.document.querySelector;
+  runInContext(app, context);
+  runInContext(`
+    uploadFile(file);
+    S.run = { id: "sub-test" };
+    S.front_states = [{ front_id: "F01", state: "terminado", observed: "", frame: "t002.jpg", frame_t: 2 }];
+    showPlanEvidence({ dataset: { planEvidence: "0" } });
+  `, context);
+  assert.match(media.innerHTML, /<img [^>]*src="\/api\/recorridos\/sub-test\/frames\/t002\.jpg"/);
+});
+
 function pageContext(extra = {}) {
   const elements = new Map();
   const context = createContext({
@@ -169,4 +228,82 @@ test("the follow-up draft measures its height after the phone is shown", () => {
 
   frame();
   assert.equal(input.style.height, "152px");
+});
+
+test("partidas reported only by other sources become cards, without frames for bedrooms", async () => {
+  const lib = await import("../lib/recomendar.mjs");
+  const { context, run } = pageContext({ LIB: lib });
+  runInContext(`
+    R = LIB;
+    byId = { items: { P05: { front_id: "F07" }, P06: { front_id: "F09" }, P04: { front_id: "F05" }, P14: { front_id: "F01" } } };
+  `, context);
+  const cards = run(`reviewCards([
+    { id: "C04", kind: "partida", item_id: "P04", front_id: "F05", verdict: "avance", to: "terminado", after: { frame_t: 72 } },
+    { id: "C08", kind: "partida", item_id: "P14", front_id: "F01", verdict: "sin_cambio", to: "en_curso", after: { frame_t: 0 } },
+    { id: "C10", kind: "partida", item_id: "P06", front_id: "F09", verdict: "no_visto", to: "no_visto" },
+  ], [], [
+    { item_id: "P04", dice: "terminado", confianza: 0.75 },
+    { item_id: "P14", dice: "avance", confianza: 0.6 },
+    { item_id: "P06", dice: "terminado", confianza: 0.75, media: "x.svg" },
+    { item_id: "P05", dice: "avance", confianza: 0.35 },
+  ], R.evidenceSignal).map((c) => [c.id, c.verdict, c.after ? "frames" : "none"])`);
+  assert.deepEqual(cards, [
+    ["C04", "avance", "frames"],
+    ["C08", "sin_cambio", "frames"],
+    ["fuentes-P06", "avance", "none"],
+    ["fuentes-P05", "avance", "none"],
+  ]);
+});
+
+test("a change left por revisar keeps the partida's previous state and colors its frente", () => {
+  const { context, run } = pageContext();
+  const pu = run(`effectivePlan({
+    items: [{ id: "P01", mark: "cumplido", seen_progress: 100, evidence_change_ids: ["C1"] }, { id: "P03", mark: "en_plazo", seen_progress: 50, evidence_change_ids: ["C2", "C3"] }],
+    constraints: [{ id: "R01", evidence_change_id: "C4" }], unplanned: [{ change_id: "C5" }],
+  }, { C1: "por_revisar", C2: "rechazado", C3: "por_revisar", C4: "por_revisar", C5: "por_revisar" })`);
+  assert.equal(pu.items[0].mark, null);
+  assert.equal(pu.items[0].por_revisar, true);
+  assert.equal(pu.items[0].rejected, undefined);
+  assert.equal(pu.items[1].por_revisar, true);
+  assert.deepEqual(pu.constraints, []);
+  assert.deepEqual(pu.unplanned, []);
+  runInContext(`var zoneData = { changes: [{ id: "C1", front_id: "F03", kind: "partida", to: "terminado" }], planItems: [], decisions: { C1: "por_revisar" }, frontOfItem: () => null };`, context);
+  assert.equal(run(`zoneStatus("F03", zoneData)`), "por_revisar");
+});
+
+test("an accepted report from the other sources sets the stamp; por revisar and rejected do not", () => {
+  const { run } = pageContext();
+  const pu = run(`effectivePlan({
+    items: [{ id: "P06", window: "debia_terminar", seen_state: "no_visto", seen_progress: null, mark: "sin_evidencia", evidence_change_ids: ["C14"], reported_progress: 90 }],
+    constraints: [], unplanned: [],
+  }, { "fuentes-P06": "aceptado", "fuentes-P05": "por_revisar", "fuentes-P09": "rechazado", "fuentes-P04": "aceptado" }, [
+    { id: "fuentes-P06", source: "fuentes", item_id: "P06", to: "terminado" },
+    { id: "fuentes-P05", source: "fuentes", item_id: "P05", to: "en_curso" },
+    { id: "fuentes-P09", source: "fuentes", item_id: "P09", to: "en_curso" },
+    { id: "fuentes-P04", source: "fuentes", item_id: "P04", to: "en_curso" },
+  ], (id) => ({
+    P05: { start: "2026-12-21", end: "2026-12-22", reported_progress: 0 },
+    P09: { start: "2026-12-29", end: "2026-12-30", reported_progress: 0 },
+    P04: { start: "2026-12-20", end: "2026-12-23", reported_progress: 0 },
+  })[id], "2026-12-21")`);
+  const byId = Object.fromEntries(pu.items.map((i) => [i.id, i]));
+  assert.equal(byId.P06.mark, "cumplido");
+  assert.equal(byId.P06.seen_progress, 100);
+  assert.equal(byId.P06.report_id, "fuentes-P06");
+  assert.deepEqual(byId.P06.evidence_change_ids, ["C14"]);
+  assert.equal(byId.P04.mark, "en_plazo");
+  assert.equal(byId.P04.window, "en_ventana");
+  assert.equal(byId.P04.discrepancy, "sub_informado");
+  assert.equal(byId.P05.mark, null);
+  assert.equal(byId.P05.por_revisar, true);
+  assert.equal(byId.P09, undefined);
+  assert.equal(run(`planGroups(${JSON.stringify(pu.items)}).late.length`), 0);
+});
+
+test("a dropped event stream without data does not break the page", () => {
+  const listeners = {};
+  function EventSource() { return { addEventListener: (name, fn) => { listeners[name] = fn; } }; }
+  const { context } = pageContext({ EventSource });
+  runInContext("connect()", context);
+  assert.doesNotThrow(() => listeners.error({}));
 });

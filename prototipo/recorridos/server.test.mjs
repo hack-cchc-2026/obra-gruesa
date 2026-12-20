@@ -21,3 +21,85 @@ test("the server listens on IPv4 loopback by default, not a wildcard address", {
   }
   assert.fail("The server exited before it started listening");
 });
+
+async function startServer(t) {
+  const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: "0" };
+  delete env.HOST;
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], { env, stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => child.kill());
+  for await (const line of createInterface({ input: child.stdout })) {
+    const m = line.match(/^Recorridos en (\S+)/);
+    if (m) return m[1];
+  }
+  throw new Error("The server exited before it started listening");
+}
+
+function sseEvents(body) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  return {
+    close: () => reader.cancel(),
+    async next(name) {
+      for (;;) {
+        const cut = buffer.indexOf("\n\n");
+        if (cut >= 0) {
+          const block = buffer.slice(0, cut);
+          buffer = buffer.slice(cut + 2);
+          if (block.match(/^event: (.+)$/m)?.[1] === name) return JSON.parse(block.match(/^data: (.*)$/m)[1]);
+          continue;
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error(`The stream closed before the ${name} event`);
+        buffer += decoder.decode(value, { stream: true });
+      }
+    },
+  };
+}
+
+test("the fuentes routes load, add, stream and clear the sources", { timeout: 15000 }, async (t) => {
+  const base = await startServer(t);
+  const json = async (path, init) => {
+    const res = await fetch(base + path, init);
+    return { status: res.status, body: await res.json() };
+  };
+
+  assert.deepEqual((await json("/api/fuentes")).body, { fuentes: [], evidencias: [], planificacion: null });
+
+  const stream = await fetch(base + "/api/eventos");
+  const events = sseEvents(stream.body);
+  t.after(() => events.close());
+  assert.deepEqual((await events.next("fuentes")).fuentes, []);
+
+  const ejemplo = await json("/api/fuentes/ejemplo", { method: "POST" });
+  assert.equal(ejemplo.status, 200);
+  assert.ok(ejemplo.body.evidencias.length > 0 && ejemplo.body.planificacion);
+  assert.deepEqual(await events.next("fuentes"), ejemplo.body);
+
+  const media = await fetch(base + ejemplo.body.fuentes.find((f) => f.media).media);
+  assert.equal(media.headers.get("content-type"), "image/svg+xml");
+
+  const foto = await json("/api/fuentes?nombre=IMG_2041.jpg", { method: "POST", body: new Uint8Array([1, 2, 3]) });
+  assert.ok(foto.body.fuentes.some((f) => f.tipo === "foto" && f.archivo === "IMG_2041.jpg"));
+  const plano = await json("/api/fuentes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tipo: "plano", nombre: "A-03.pdf" }) });
+  assert.ok(plano.body.fuentes.some((f) => f.tipo === "plano" && f.archivo === "A-03.pdf"));
+  assert.equal((await json("/api/fuentes?nombre=hoy.mp4", { method: "POST", body: "x" })).status, 400);
+  assert.equal((await json("/api/fuentes?nombre=IMG.jpg", { method: "POST" })).status, 400);
+
+  await json("/api/recorridos/ejemplo", { method: "POST" });
+  let conVideo;
+  do conVideo = await events.next("fuentes");
+  while (!conVideo.fuentes.some((f) => f.tipo === "video"));
+  assert.deepEqual(conVideo.fuentes.filter((f) => f.tipo === "video").map((f) => [f.id, f.simulado]), [["video-r2", false]]);
+
+  const vacio = await json("/api/fuentes", { method: "DELETE" });
+  assert.deepEqual(vacio.body, { fuentes: [], evidencias: [], planificacion: null });
+});
+
+test("the server serves the shared recommendation rules as a browser module", { timeout: 10000 }, async (t) => {
+  const base = await startServer(t);
+  const res = await fetch(new URL("/recomendar.js", base));
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type"), /^text\/javascript/);
+  assert.match(await res.text(), /export function recommend\(/);
+});

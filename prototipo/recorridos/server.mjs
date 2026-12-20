@@ -7,23 +7,27 @@ import path from "node:path";
 import { pipeline as streamPipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
+import { emptyFuentes, FuenteInvalida, loadEjemplo, withEjemplo, withUpload, withVideo } from "./lib/fuentes.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
 const WEB = path.join(ROOT, "web");
+const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
+const FUENTES = path.join(DATA, "fixtures", "fuentes");
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
 const COMMITTED = new Set(["r1", "r2"]);
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
 
 const readJson = async (file) => JSON.parse(await fsp.readFile(file, "utf8"));
 const obra = await readJson(path.join(DATA, "obra.json"));
 const r1 = await readJson(path.join(DATA, "recorridos", "r1", "meta.json"));
 const r2 = await readJson(path.join(DATA, "recorridos", "r2", "meta.json"));
 const { modules, sources } = await loadModules();
+const ejemploFuentes = await loadEjemplo(FUENTES);
 for (const [file, source] of Object.entries(sources)) {
   console.log(`[pipeline] lib/${file}: ${source === "real" ? "módulo real" : "stand-in con data/fixtures"}`);
 }
@@ -43,6 +47,12 @@ function freshState() {
 }
 
 const clients = new Set();
+let fuentes = emptyFuentes();
+function setFuentes(next) {
+  fuentes = next;
+  for (const res of clients) res.write(`event: fuentes\ndata: ${JSON.stringify(fuentes)}\n\n`);
+}
+
 function emit(event, data) {
   const entry = { event, data };
   state.log.push(entry);
@@ -58,6 +68,7 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
   state = { ...freshState(), run: walkthrough, running: true };
   state.recorridos.push(walkthrough);
   for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
+  setFuentes(withVideo(fuentes, walkthrough));
   runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit, paceMs: PACE_MS, modules, sources })
     .catch((e) => console.error("[pipeline]", e))
     .finally(() => (state.running = false));
@@ -93,6 +104,9 @@ function stamp() {
 }
 
 const routes = [
+  ["GET", /^\/vendor\/(three\.(?:module|core)\.js)$/, (req, res, url, [file]) =>
+    serveFile(res, path.join(THREE, file))],
+
   ["GET", /^\/api\/estado$/, (req, res) =>
     send(res, 200, {
       obra,
@@ -109,6 +123,7 @@ const routes = [
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write("retry: 2000\n\n");
     for (const { event, data } of state.log) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    res.write(`event: fuentes\ndata: ${JSON.stringify(fuentes)}\n\n`);
     res.write("event: sync\ndata: {}\n\n");
     clients.add(res);
     const ping = setInterval(() => res.write(": ping\n\n"), 15000);
@@ -142,6 +157,43 @@ const routes = [
   ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/frames\/(t\d{3}\.jpg)$/, (req, res, url, [id, file]) =>
     serveFile(res, path.join(framesDirFor(id), file), "public, max-age=3600")],
 
+  // The browser and the node tests share one copy of the recommendation rules. Served from lib/
+  // instead of a symlink in web/, which git checks out as a plain text file on Windows.
+  ["GET", /^\/recomendar\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "recomendar.mjs"))],
+
+  ["GET", /^\/api\/fuentes$/, (req, res) => send(res, 200, fuentes)],
+
+  ["POST", /^\/api\/fuentes\/ejemplo$/, (req, res) => {
+    setFuentes(withEjemplo(fuentes, ejemploFuentes));
+    send(res, 200, fuentes);
+  }],
+
+  ["POST", /^\/api\/fuentes$/, async (req, res, url) => {
+    let input;
+    if (String(req.headers["content-type"]).startsWith("application/json")) {
+      input = await readBody(req);
+    } else {
+      let size = 0;
+      for await (const chunk of req) size += chunk.length;
+      if (!size) return send(res, 400, { mensaje: "El archivo llegó vacío." });
+      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined };
+    }
+    try {
+      setFuentes(withUpload(fuentes, input, { ejemplo: ejemploFuentes }));
+    } catch (e) {
+      if (e instanceof FuenteInvalida) return send(res, 400, { mensaje: e.message });
+      throw e;
+    }
+    send(res, 200, fuentes);
+  }],
+
+  ["DELETE", /^\/api\/fuentes$/, (req, res) => {
+    setFuentes(emptyFuentes());
+    send(res, 200, fuentes);
+  }],
+
+  ["GET", /^\/api\/fuentes\/media\/([a-z0-9-]+\.svg)$/, (req, res, url, [file]) => serveFile(res, path.join(FUENTES, "media", file))],
+
   ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
     if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });
     const aceptado = { accepted_at: new Date().toISOString(), accepted_by: "A01", walkthrough_id: state.run.id, plan_update: state.plan_update, changes: state.changes };
@@ -172,6 +224,7 @@ const routes = [
     if (state.running) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
     state = freshState();
     for (const c of clients) c.write(`event: reinicio\ndata: {}\n\n`);
+    setFuentes(emptyFuentes());
     send(res, 200, {});
   }],
 ];
