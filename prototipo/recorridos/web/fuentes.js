@@ -1,5 +1,5 @@
-// Fuentes tab: upload any information source, load the simulated set, read the simulated WhatsApp
-// chat and list what is loaded. Server contract: GET/POST/DELETE /api/fuentes, POST
+// Fuentes tab: three actions in a row. Add files (or the simulated set), see what is loaded, and add
+// the WhatsApp contacts that connect the work chat (simulated, kept only in sessionStorage). Server contract: GET/POST/DELETE /api/fuentes, POST
 // /api/fuentes/ejemplo and the SSE event `fuentes` with the whole payload.
 
 const TIPOS = [
@@ -20,9 +20,29 @@ const TZ = "America/Santiago";
 const hora = (iso) => new Intl.DateTimeFormat("es-CL", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 const dia = (iso) => new Intl.DateTimeFormat("es-CL", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, "");
 const cuando = (iso) => `${dia(iso)} · ${hora(iso)}`;
-const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 const VIDEO = /\.(mp4|mov|m4v|webm)$/i;
+const svg = (d) => `<svg class="fz-big-ico" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONO = {
+  agregar: svg('<path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'),
+  cargadas: svg('<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'),
+  contactos: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>'),
+};
+
+// Contacts never leave the browser: no request, no log, gone when the demo tab closes.
+const CONTACTOS = "recorridos.contactos";
+export function cleanPhone(raw) {
+  const text = String(raw ?? "").trim();
+  if (!/^\+?[\d\s().-]+$/.test(text)) return null;
+  const digits = text.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15 ? (text.startsWith("+") ? "+" : "") + digits : null;
+}
+function readContacts() {
+  try { return JSON.parse(sessionStorage.getItem(CONTACTOS)) || []; } catch { return []; }
+}
+function saveContacts(list) {
+  try { sessionStorage.setItem(CONTACTOS, JSON.stringify(list)); } catch { /* private mode: they last until reload */ }
+}
 
 function ensureStyles() {
   if (document.querySelector("link[data-fuentes-css]")) return;
@@ -44,6 +64,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
   ensureStyles();
   let data = { fuentes: [], evidencias: [], planificacion: null };
   let obra = { items: [], actors: [] };
+  let contacts = readContacts();
   const item = (id) => obra.items.find((i) => i.id === id);
   const persona = (id) => obra.actors.find((a) => a.id === id);
 
@@ -52,15 +73,21 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     <header class="fz-head">
       <div>
         <h1>Fuentes de información</h1>
-        <p>Lo que llega de la obra: el video del recorrido, el WhatsApp del equipo, documentos y la planificación del día. El agente cruza todo para recomendar qué avances aceptar.</p>
+        <p>Lo que llega de la obra: el video del recorrido, fotos, documentos y los mensajes del equipo. El agente cruza todo para recomendar qué avances aceptar.</p>
       </div>
       <span class="fz-sim">Simulado: todo salvo el video</span>
     </header>
 
-    <section class="fz-card fz-upload" aria-labelledby="fz-up-t">
-      <h2 id="fz-up-t">Agregar una fuente</h2>
+    <div class="fz-menu" role="group" aria-label="Fuentes">
+      <button type="button" class="fz-big" data-open="agregar" aria-controls="fz-p-agregar">${ICONO.agregar}<span><b>Agregar archivos</b><small>Video, fotos o documentos</small></span></button>
+      <button type="button" class="fz-big" data-open="cargadas" aria-controls="fz-p-cargadas">${ICONO.cargadas}<span><b>Ver fuentes cargadas</b><small data-count>Ninguna todavía</small></span></button>
+      <button type="button" class="fz-big" data-open="contactos" aria-controls="fz-p-contactos">${ICONO.contactos}<span><b>Agregar contactos</b><small data-ccount>Para conectar el WhatsApp</small></span></button>
+    </div>
+    <p class="fz-status" data-status role="status" aria-live="polite"></p>
+
+    <section class="fz-card" id="fz-p-agregar" data-panel="agregar" aria-label="Agregar archivos">
       <div class="fz-drop" data-drop>
-        <p><b>Arrastra aquí un archivo</b><span>Video (.mp4, .mov), chat de WhatsApp (.txt, .zip), planificación, foto (.jpg, .png), orden de compra o plano (.pdf), carta Gantt (.xlsx, .csv)</span></p>
+        <p><b>Arrastra aquí un archivo</b><span>Video (.mp4, .mov), foto (.jpg, .png), planificación, orden de compra o plano (.pdf), carta Gantt (.xlsx, .csv) o el chat exportado de WhatsApp (.txt, .zip)</span></p>
         <div class="fz-row">
           <label class="fz-field">Tipo de fuente
             <select data-tipo>
@@ -74,22 +101,25 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
       </div>
       <div class="fz-row fz-actions">
         <button type="button" class="fz-btn ghost" data-ejemplo>Cargar fuentes de ejemplo</button>
-        <button type="button" class="fz-btn ghost" data-wsp>Simular chat de WhatsApp</button>
-        <button type="button" class="fz-btn quiet" data-vaciar>Vaciar fuentes</button>
       </div>
-      <p class="fz-status" data-status role="status" aria-live="polite"></p>
     </section>
 
-    <div class="fz-grid">
-      <section class="fz-card" aria-labelledby="fz-list-t">
-        <div class="fz-card-h"><h2 id="fz-list-t">Fuentes cargadas</h2><span data-count></span></div>
-        <div data-list></div>
-      </section>
-      <section class="fz-card fz-chat-card" aria-labelledby="fz-chat-t">
-        <div class="fz-card-h"><h2 id="fz-chat-t">Chat de WhatsApp</h2><span class="fz-sim">Chat simulado</span></div>
-        <div data-chat></div>
-      </section>
-    </div>`;
+    <section class="fz-card" id="fz-p-cargadas" data-panel="cargadas" aria-labelledby="fz-list-t" hidden>
+      <div class="fz-card-h"><h2 id="fz-list-t">Fuentes cargadas</h2><button type="button" class="fz-btn quiet" data-vaciar>Vaciar fuentes</button></div>
+      <div data-list></div>
+    </section>
+
+    <section class="fz-card" id="fz-p-contactos" data-panel="contactos" aria-labelledby="fz-con-t" hidden>
+      <div class="fz-card-h"><h2 id="fz-con-t">Contactos de WhatsApp</h2><span class="fz-sim">Simulado: no se envía nada</span></div>
+      <p class="fz-note">Agrega a quienes escriben por WhatsApp para conectar el chat de la obra. Sus mensajes llegan como fuentes de las revisiones. Los números quedan solo en este navegador mientras dure la demo.</p>
+      <div class="fz-who" data-autores></div>
+      <form class="fz-row fz-contact-form" data-contacto novalidate>
+        <label class="fz-field">Nombre<input name="nombre" maxlength="60" autocomplete="off" required></label>
+        <label class="fz-field">Teléfono<input name="telefono" type="tel" inputmode="tel" maxlength="20" placeholder="+56 9 1234 5678" autocomplete="off" required></label>
+        <button type="submit" class="fz-btn primary">Agregar contacto</button>
+      </form>
+      <ul class="fz-contacts" data-contactos></ul>
+    </section>`;
 
   const $ = (sel) => rootEl.querySelector(sel);
   const fileInput = $("[data-file]");
@@ -124,45 +154,29 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
 
   function renderList() {
     const groups = TIPOS.map(([tipo, nombre]) => [nombre, data.fuentes.filter((f) => f.tipo === tipo).sort((a, b) => a.recibido_at.localeCompare(b.recibido_at))]).filter(([, list]) => list.length);
-    $("[data-count]").textContent = data.fuentes.length ? `${data.fuentes.length} ${data.fuentes.length === 1 ? "fuente" : "fuentes"}` : "";
+    $("[data-count]").textContent = data.fuentes.length ? `${data.fuentes.length} ${data.fuentes.length === 1 ? "fuente cargada" : "fuentes cargadas"}` : "Ninguna todavía";
     $("[data-list]").innerHTML = groups.length
       ? groups.map(([nombre, list]) => `<h3 class="fz-group">${nombre} <span>${list.length}</span></h3><ul class="fz-srcs">${list.map(sourceHtml).join("")}</ul>`).join("")
       : `<p class="fz-empty">Todavía no hay fuentes. Sube un archivo o carga las fuentes de ejemplo.</p>`;
   }
 
-  function bubbleHtml(f) {
-    const who = persona(f.autor_id);
-    const evs = data.evidencias.filter((e) => e.fuente_id === f.id);
-    let body = "";
-    if (f.formato === "foto") body = `<img class="fz-photo" src="${esc(f.media)}" alt="Foto simulada enviada por ${esc(who?.name ?? "el equipo")}">`;
-    if (f.formato === "audio") {
-      body = `<div class="fz-audio" aria-label="Audio de ${mmss(f.duracion_s ?? 0)}"><span class="fz-play" aria-hidden="true"></span><span class="fz-wave" aria-hidden="true"></span><small>${mmss(f.duracion_s ?? 0)}</small></div>
-        <p class="fz-transcript"><span>Transcripción simulada</span>${esc(f.transcripcion)}</p>`;
-    }
-    if (f.texto) body += `<p>${esc(f.texto)}</p>`;
-    const link = evs.map((e) => `<span class="${MALO.has(e.dice) ? "bad" : ""}">${esc(item(e.item_id)?.name ?? "Partida sin nombre")} · ${DICE[e.dice] ?? e.dice}${e.avance_pct != null ? ` ${e.avance_pct} %` : ""}</span>`).join("");
-    return `<li class="fz-bub">
-      <b class="fz-who c-${esc(f.autor_id)}">${esc(who?.name ?? "Equipo")} <small>${esc(who?.role ?? "")}</small></b>
-      ${body}
-      <time datetime="${esc(f.recibido_at)}">${hora(f.recibido_at)}</time>
-      ${link ? `<div class="fz-link"><small>El agente lo asocia a</small>${link}</div>` : ""}
-    </li>`;
+  // WhatsApp authors already in the sources: tapping one fills the name.
+  function renderContacts() {
+    const autores = [...new Set(data.fuentes.filter((f) => f.tipo === "whatsapp" && f.autor_id).map((f) => f.autor_id))].map(persona).filter(Boolean);
+    const known = new Set(contacts.map((c) => c.nombre.toLowerCase()));
+    const pending = autores.filter((p) => !known.has(p.name.toLowerCase()));
+    $("[data-autores]").innerHTML = pending.length
+      ? `<small>Escriben en el chat de la obra</small>${pending.map((p) => `<button type="button" class="fz-chip" data-autor="${esc(p.name)}">${esc(p.name)} · ${esc(p.role)}</button>`).join("")}`
+      : "";
+    $("[data-contactos]").innerHTML = contacts.length
+      ? contacts.map((c, i) => `<li><span class="fz-avatar" aria-hidden="true">${esc(c.nombre.slice(0, 1).toUpperCase())}</span><div><b>${esc(c.nombre)}</b><small>${esc(c.telefono)} · chat conectado (simulado)</small></div><button type="button" class="fz-btn quiet" data-quitar="${i}" aria-label="Quitar a ${esc(c.nombre)}">Quitar</button></li>`).join("")
+      : `<li class="fz-empty">Sin contactos todavía.</li>`;
+    $("[data-ccount]").textContent = contacts.length ? `${contacts.length} ${contacts.length === 1 ? "contacto conectado" : "contactos conectados"}` : "Para conectar el WhatsApp";
   }
 
-  function renderChat() {
-    const msgs = data.fuentes.filter((f) => f.tipo === "whatsapp").sort((a, b) => a.recibido_at.localeCompare(b.recibido_at));
-    if (!msgs.length) {
-      $("[data-chat]").innerHTML = `<p class="fz-empty">Sin mensajes. Usa “Simular chat de WhatsApp” o sube el chat exportado (.txt o .zip).</p>`;
-      return;
-    }
-    let day = "";
-    const rows = msgs.map((f) => {
-      const d = dia(f.recibido_at);
-      const pill = d !== day ? `<li class="fz-day">${d}</li>` : "";
-      day = d;
-      return pill + bubbleHtml(f);
-    });
-    $("[data-chat]").innerHTML = `<div class="fz-phone"><div class="fz-phone-h"><b>${esc(msgs[0].chat ?? "Chat de la obra")}</b><small>${msgs.length} mensajes</small></div><ol class="fz-msgs">${rows.join("")}</ol></div>`;
+  function open(name) {
+    for (const btn of rootEl.querySelectorAll("[data-open]")) btn.setAttribute("aria-pressed", String(btn.dataset.open === name));
+    for (const panel of rootEl.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== name;
   }
 
   let last = "";
@@ -172,7 +186,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     last = key;
     data = next;
     renderList();
-    renderChat();
+    renderContacts();
     onCambio?.(data);
   }
 
@@ -218,16 +232,43 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
   $("[data-ejemplo]").addEventListener("click", (e) => action(e.currentTarget, async () => {
     apply(await call("/api/fuentes/ejemplo", { method: "POST" }));
     await onVideoEjemplo?.();
-  }, "Fuentes de ejemplo cargadas: WhatsApp, planificación, documentos y el recorrido de ejemplo."));
-  $("[data-wsp]").addEventListener("click", (e) => action(e.currentTarget, async () => {
-    apply(await call("/api/fuentes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tipo: "whatsapp", nombre: "chat-terreno-simulado.txt" }) }));
-  }, "Chat de WhatsApp simulado cargado."));
+  }, "Fuentes de ejemplo cargadas: mensajes de WhatsApp, planificación, documentos y el recorrido de ejemplo."));
   $("[data-vaciar]").addEventListener("click", (e) => action(e.currentTarget, async () => {
     apply(await call("/api/fuentes", { method: "DELETE" }));
   }, "Fuentes vaciadas."));
 
+  for (const btn of rootEl.querySelectorAll("[data-open]")) btn.addEventListener("click", () => open(btn.dataset.open));
+  const form = $("[data-contacto]");
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nombre = form.nombre.value.trim().slice(0, 60);
+    const telefono = cleanPhone(form.telefono.value);
+    if (!nombre) return status("Falta el nombre del contacto.", "err");
+    if (!telefono) return status("El teléfono necesita entre 8 y 15 dígitos, por ejemplo +56 9 1234 5678.", "err");
+    contacts = [...contacts.filter((c) => c.telefono !== telefono), { nombre, telefono }];
+    saveContacts(contacts);
+    form.reset();
+    renderContacts();
+    status(`${nombre} quedó conectado al chat de la obra (simulado: no se envía nada).`, "ok");
+  });
+  $("[data-autores]").addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-autor]");
+    if (!chip) return;
+    form.nombre.value = chip.dataset.autor;
+    form.telefono.focus();
+  });
+  $("[data-contactos]").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-quitar]");
+    if (!btn) return;
+    const [gone] = contacts.splice(Number(btn.dataset.quitar), 1);
+    saveContacts(contacts);
+    renderContacts();
+    status(`Se quitó a ${gone.nombre}.`, "ok");
+  });
+
+  open("agregar");
   renderList();
-  renderChat();
+  renderContacts();
   (async () => {
     try {
       const estado = await call("/api/estado");

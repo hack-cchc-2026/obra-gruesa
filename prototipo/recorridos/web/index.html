@@ -28,7 +28,10 @@
         <span class="test-mode" id="mode-aplicar" hidden>Salida de prueba hecha a mano</span>
         <div class="plan-status" id="plan-status" hidden></div>
       </header>
-      <div class="kpis" id="kpis"></div>
+      <div class="prog-bar">
+        <div class="kpis" id="kpis"></div>
+        <button type="button" class="btn ghost gantt-mode" id="gantt-mode" aria-pressed="false">Más detalle</button>
+      </div>
       <div class="prog-grid">
         <div class="gantt-scroll"><div class="gantt" id="gantt"></div></div>
         <aside class="side" id="side"></aside>
@@ -58,6 +61,7 @@
         <span class="test-mode" id="mode-leer" hidden>Lectura de prueba: salida esperada hecha a mano</span>
         <span class="test-mode" id="mode-cache" hidden>lectura desde caché</span>
         <span class="test-mode" id="mode-comparar" hidden>Salida de prueba hecha a mano</span>
+        <button type="button" class="btn primary auto-btn" id="rv-auto" hidden><span data-icon="spark" data-size="20"></span>Aplicar lo recomendado</button>
         <div class="pips" id="pips"></div>
       </header>
 
@@ -92,6 +96,10 @@
       </div>
 
       <div class="av-review" id="av-review" hidden>
+        <div class="auto-bar" id="rv-auto-bar" role="status" aria-live="polite" hidden>
+          <span class="auto-dot" data-icon="spark" data-size="18"></span><b id="rv-auto-text">El agente aplica lo recomendado</b>
+          <button type="button" class="btn ghost" id="rv-auto-stop">Detener</button>
+        </div>
         <article class="rv-card" id="rv-card">
           <div class="rv-shot">
             <div class="wipe" id="wipe">
@@ -114,6 +122,7 @@
       </div>
 
       <div class="av-done" id="av-done" hidden></div>
+      <div class="agent-cursor" id="agent-cursor" aria-hidden="true" hidden><span data-icon="spark" data-size="16"></span>Agente</div>
     </section>
 
     <section class="view" id="v-manana" role="tabpanel" aria-labelledby="tabb-manana" hidden></section>
