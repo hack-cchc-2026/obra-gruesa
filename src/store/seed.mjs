@@ -102,6 +102,8 @@ export function buildSeed() {
       now: SCENE.start, scene_step: 1, date: SCENE.date, tomorrow: SCENE.tomorrow,
       obra: { name: "Obra Clorinda", subtitle: "Remodelación, terminaciones" },
       owner_id: "A01", simulated: true,
+      // Simulado: the obra already issued respaldos 01 to 06, so the next adicional is N° 07.
+      next_respaldo: 7,
     },
     fronts, actors, workers, constraints, commitments, program_reference,
     program_items: [], site_updates: [], messages, findings: [], calls: [],

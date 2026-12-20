@@ -5,6 +5,7 @@ import { basename, dirname, join, extname, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createStore } from "../store/store.mjs";
 import { buildSeed, PHOTO_DIR } from "../store/seed.mjs";
+import { bindStore } from "../llamada/servicio.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..");
@@ -26,12 +27,16 @@ const PAGES = [
   { prefix: "/manana", dir: "manana" },
   { prefix: "/panel", dir: "panel" },
   { prefix: "/wsp", dir: "wsp" },
+  { prefix: "/llamada/qr", dir: "llamada-qr" },
   { prefix: "/llamada", dir: "llamada" },
   { prefix: "/reporte", dir: "reporte" },
+  { prefix: "/avisos", dir: "avisos" },
 ];
 
-export async function start({ port = PORT, store = createStore(), reset = false } = {}) {
-  const routes = await loadRoutes();
+export async function start({ port = PORT, host: hostOption, store = createStore(), reset = false } = {}) {
+  if (!store.meta().now) store.replace(buildSeed());
+  bindStore(store);
+  const routes = await loadRoutes(store);
 
   const server = createServer(async (req, res) => {
     try {
@@ -66,7 +71,7 @@ export async function start({ port = PORT, store = createStore(), reset = false 
     }
   });
 
-  const host = reset ? "127.0.0.1" : process.env.HOST || "127.0.0.1";
+  const host = hostOption || (reset ? "127.0.0.1" : process.env.HOST || "127.0.0.1");
   server.listen(port, host);
   await once(server, "listening");
   try {
@@ -93,12 +98,13 @@ function prepareScene(store, reset) {
   }
 }
 
-async function loadRoutes() {
+async function loadRoutes(store) {
   const dir = join(HERE, "routes");
   const files = readdirSync(dir).filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs")).sort();
   const all = [];
   for (const f of files) {
     const mod = await import(pathToFileURL(join(dir, f)).href);
+    await mod.init?.(store);
     for (const r of mod.routes || []) all.push({ ...r, file: f, parts: r.path.split("/").filter(Boolean) });
   }
   all.push({ method: "GET", path: "/media/fotos/:file", parts: ["media", "fotos", ":file"],
@@ -151,7 +157,7 @@ function redirect(res, to) {
   res.end();
 }
 
-function loadEnv(file) {
+export function loadEnv(file) {
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);

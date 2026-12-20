@@ -30,7 +30,7 @@ export function auditInput(state) {
 
 // Without auditoria/reglas.mjs the hand-written example cards stand in, flagged `simulado` so the
 // screen says so.
-async function reviewTomorrow(input) {
+export async function reviewTomorrow(input) {
   let rules;
   try {
     rules = await import(RULES_URL.href);
@@ -97,7 +97,7 @@ export async function runAudit(store) {
   return { simulado, cards: fresh };
 }
 
-function sendAction(store, card, text) {
+export function sendAction(store, card, text) {
   const meta = store.meta();
   const to = store.get("actors", card.action.to_id);
   const message = store.insert("messages", {
@@ -112,6 +112,15 @@ function sendAction(store, card, text) {
     }],
   });
   return { finding, message };
+}
+
+export function decideFinding(store, card, { verdict, note, by = store.meta().owner_id }) {
+  const at = store.now();
+  return store.update("findings", card.id, {
+    state: verdict,
+    decision: { by, at, verdict, note },
+    history: [...(card.history || []), { at, text: `${verdict === "descartada" ? "Descartada" : "Resuelta"}${note ? `: ${note}` : ""}` }],
+  });
 }
 
 export const routes = [
@@ -144,13 +153,7 @@ export const routes = [
       const note = typeof ctx.body?.note === "string" ? ctx.body.note.trim() : "";
       if (!VERDICTS.includes(verdict)) return ctx.send(400, { error: "verdict debe ser descartada o resuelta" });
       if (verdict === "descartada" && !note) return ctx.send(400, { error: "Para descartar, escribe una nota" });
-      const at = ctx.store.now();
-      const finding = ctx.store.update("findings", card.id, {
-        state: verdict,
-        decision: { by: ctx.store.meta().owner_id, at, verdict, note },
-        history: [...(card.history || []), { at, text: `${verdict === "descartada" ? "Descartada" : "Resuelta"}${note ? `: ${note}` : ""}` }],
-      });
-      ctx.send(200, { finding });
+      ctx.send(200, { finding: decideFinding(ctx.store, card, { verdict, note }) });
     },
   },
 ];
