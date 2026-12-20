@@ -264,6 +264,60 @@ test("a failed background save leaves the server available", { timeout: 10000 },
   assert.ok(day.plan_update && day.manana.length);
 });
 
+test("the first offered program can be accepted and restored immediately", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  let child;
+  const base = await startServer(t, { stateFile, pace: "300", onChild: (process) => { child = process; } });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  const post = (route, body) => fetch(base + route, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
+  const { plan_update } = await events.next("plan.propuesto");
+  assert.equal((await post("/api/revision/decision", { id: "C02", decision: "aceptado" })).status, 200);
+  assert.equal((await post("/api/plan/aceptar", { plan_aceptado: plan_update, decisiones: { C02: "aceptado" } })).status, 200);
+  const exited = once(child, "exit");
+  await events.close();
+  child.kill();
+  await exited;
+  const restarted = await startServer(t, { stateFile });
+  const day = await fetch(restarted + "/api/estado").then((res) => res.json());
+  assert.deepEqual(day.decisiones, { C02: "aceptado" });
+  assert.deepEqual(day.plan_aceptado, plan_update);
+  assert.ok(day.manana.length);
+});
+
+test("starting a replacement recorrido drops the old video and its reviews after restart", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  let child;
+  const base = await startServer(t, { stateFile, onChild: (process) => { child = process; } });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  const post = (route) => fetch(base + route, { method: "POST" });
+  assert.equal((await post("/api/fuentes/ejemplo")).status, 200);
+  assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
+  await events.next("manana.listo");
+  let reviews;
+  do {
+    reviews = await fetch(base + "/api/revisiones").then((res) => res.json());
+  } while (reviews.pendientes);
+  assert.ok(reviews.revisiones.some((r) => r.change_id === "C02"));
+  const exited = once(child, "exit");
+  await events.close();
+  child.kill();
+  await exited;
+  const replacement = await startServer(t, { stateFile, pace: "1000", onChild: (process) => { child = process; } });
+  assert.equal((await fetch(replacement + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  const interrupted = once(child, "exit");
+  child.kill();
+  await interrupted;
+  const restarted = await startServer(t, { stateFile });
+  const fuentes = await fetch(restarted + "/api/fuentes").then((res) => res.json());
+  const { revisiones } = await fetch(restarted + "/api/revisiones").then((res) => res.json());
+  assert.ok(fuentes.fuentes.some((f) => f.tipo === "whatsapp"));
+  assert.ok(!fuentes.fuentes.some((f) => f.tipo === "video"));
+  assert.ok(!revisiones.some((r) => r.change_id));
+});
+
 test("reconstructions are optional and belong to one walkthrough", { timeout: 5000 }, async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "recorridos-modelos-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

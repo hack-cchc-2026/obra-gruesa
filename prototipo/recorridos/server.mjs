@@ -76,13 +76,13 @@ try {
   if (error.code !== "ENOENT") throw error;
 }
 
-function saveDay(next = state) {
+function saveDay(next = state, nextFuentes = fuentes, reviews = orquestador.snapshot()) {
   const temporary = `${STATE_FILE}.tmp`;
-  const incomplete = next.run && !next.manana;
+  const incomplete = next.run && !next.plan_update;
   const committed = {
-    state: incomplete ? freshState() : next,
-    fuentes: incomplete ? { ...fuentes, fuentes: fuentes.fuentes.filter((f) => f.id !== `video-${next.run.id}`) } : fuentes,
-    reviews: orquestador.snapshot(),
+    state: incomplete ? { ...freshState(), decisiones: next.decisiones } : next,
+    fuentes: incomplete ? { ...nextFuentes, fuentes: nextFuentes.fuentes.filter((f) => f.tipo !== "video") } : nextFuentes,
+    reviews,
   };
   fs.writeFileSync(temporary, JSON.stringify(committed));
   fs.renameSync(temporary, STATE_FILE);
@@ -98,35 +98,54 @@ function setFuentes(next) {
   for (const res of clients) res.write(`event: fuentes\ndata: ${JSON.stringify(fuentes)}\n\n`);
 }
 
+function publish(event, data) {
+  for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
 function emit(event, data) {
-  const entry = { event, data };
-  state.log.push(entry);
+  state.log.push({ event, data });
   if (event === "lectura.listo") state.front_states = data.front_states;
   if (event === "comparacion.listo") state.changes = data.changes;
-  if (event === "plan.propuesto") state.plan_update = data.plan_update;
-  if (event === "manana.listo") state.manana = data.manana;
   if (event === "revisiones.actualizadas") saveDay();
-  for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  publish(event, data);
 }
 
 async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrough }) {
   walkthrough.frames_dir = framesDir || outDir;
-  saveDay(freshState());
+  const inputs = { ...fuentes, fuentes: fuentes.fuentes.filter((f) => f.tipo !== "video") };
+  const reviews = orquestador.sinRecorrido();
+  saveDay(freshState(), inputs, reviews);
+  orquestador.restore(reviews);
   state = { ...state, run: walkthrough, running: true };
   state.recorridos.push(walkthrough);
   for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
-  setFuentes(withVideo(fuentes, walkthrough));
+  setFuentes(withVideo(inputs, walkthrough));
   const fuente = fuentes.fuentes.find((f) => f.id === `video-${walkthrough.id}`);
+  let proposed;
   const pipelineEmit = (event, data) => {
+    if (event === "plan.propuesto") {
+      proposed = data;
+      return;
+    }
+    if (event === "manana.listo") {
+      state.plan_update = proposed.plan_update;
+      state.manana = data.manana;
+      state.running = false;
+      state.log.push({ event: "plan.propuesto", data: proposed }, { event, data });
+      try { saveDay(); } catch (e) { console.error("[pipeline]", e); }
+      publish("plan.propuesto", proposed);
+      publish(event, data);
+      videoAgent(event, data, walkthrough, fuente);
+      return;
+    }
     emit(event, data);
     videoAgent(event, data, walkthrough, fuente);
   };
   runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit: pipelineEmit, paceMs: PACE_MS, modules, sources })
-    .finally(() => {
+    .catch((e) => {
       state.running = false;
-      saveDay();
-    })
-    .catch((e) => console.error("[pipeline]", e));
+      console.error("[pipeline]", e);
+    });
 }
 
 // The walkthrough pipeline is the video agent: its steps go to the agents' log, and the changes it
