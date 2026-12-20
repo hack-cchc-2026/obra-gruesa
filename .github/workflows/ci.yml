@@ -48,5 +48,8 @@ jobs:
         run: |
           gh pr view "$PR" -R "$REPO" --json number,baseRefName,baseRefOid,headRefName,body,files > "$RUNNER_TEMP/self.json"
           gh pr list -R "$REPO" --state open --limit 200 --json number,title,baseRefName,baseRefOid,headRefName,isDraft,body,files > "$RUNNER_TEMP/open.json"
-          gh pr list -R "$REPO" --state merged --limit 1000 --json headRefName,headRefOid,baseRefName > "$RUNNER_TEMP/merged.json"
+          gh pr list -R "$REPO" --state merged --limit 1000 --json headRefName,headRefOid,baseRefName > "$RUNNER_TEMP/merged.json" || {
+            echo "::warning::No se pudieron consultar los PRs mergeados. Los avisos sobre la rama base pueden ser incompletos."
+            echo '[]' > "$RUNNER_TEMP/merged.json"
+          }
           node tools/choques/choques.mjs "$RUNNER_TEMP/self.json" "$RUNNER_TEMP/open.json" "$RUNNER_TEMP/merged.json"

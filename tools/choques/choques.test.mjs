@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clashes, declaredPaths, templateErrors } from './choques.mjs';
@@ -190,4 +190,42 @@ test('importing the module with an argv[1] that is not a file does not throw', (
   const url = new URL('./choques.mjs', import.meta.url).href;
   const out = execFileSync(process.execPath, ['-e', `import(${JSON.stringify(url)}).then((m) => console.log(m.templateErrors('').length))`, 'x'], { encoding: 'utf8' });
   assert.equal(out.trim(), '3');
+});
+
+test('CI tolerates only a failed merged lookup and still checks paths', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'choques-ci-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const workflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const step = workflow.match(/^ +gh pr view [\s\S]*?^ +node tools\/choques\/choques\.mjs .*$/m)[0];
+  const mock = `
+    gh() {
+      case "$*" in
+        *"pr view"*) echo "$SELF" ;;
+        *"--state open"*) echo "$OPEN"; [ "$FAIL" != open ] ;;
+        *"--state merged"*) echo "$MERGED"; [ "$FAIL" != merged ] ;;
+        *) return 2 ;;
+      esac
+    }
+  `;
+  const run = (FAIL, open = []) => spawnSync('bash', ['-e', '-c', mock + step], {
+    cwd: new URL('../../', import.meta.url), encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH, RUNNER_TEMP: dir, FAIL, PR: '81', REPO: 'test/repo',
+      SELF: JSON.stringify(pr(81, { body: filled, files: ['x.md'] })),
+      OPEN: JSON.stringify(open), MERGED: JSON.stringify(MERGED),
+    },
+  });
+
+  const fallback = run('merged');
+  assert.equal(fallback.status, 0, fallback.stderr);
+  assert.match(fallback.stdout, /::warning/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'merged.json'), 'utf8')), []);
+  const clash = run('merged', [pr(44, { files: ['x.md'] })]);
+  assert.equal(clash.status, 1);
+  assert.match(clash.stdout, /::error.*#44/);
+  assert.equal(run('open').status, 1);
+  const success = run('');
+  assert.equal(success.status, 0, success.stderr);
+  assert.doesNotMatch(success.stdout, /::warning/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'merged.json'), 'utf8')), MERGED);
 });
