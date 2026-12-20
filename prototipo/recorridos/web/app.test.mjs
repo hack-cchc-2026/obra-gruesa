@@ -367,7 +367,16 @@ test("a changed live blocker does not inherit the previous blocker’s Gantt rep
     renderGantt();
   `, context);
   assert.doesNotMatch(gantt(), /g-followup answered|Hay una filtración/);
-  assert.match(gantt(), /g-followup .*Falta el protocolo/);
+  assert.match(gantt(), /g-followup .*Confirma el protocolo/);
+  runInContext(`
+    S.manana[0].follow.push({ to_id: "A3", text: "Envía una foto de la canalización" });
+    S.manana[0].reasons.push({ type: "sin_evidencia", text: "La canalización sigue pendiente" });
+    S.seguimiento = [{ manana_id: "M1", to_id: "A3", request: "Envía una foto de la canalización",
+      text: "Envía una foto de la canalización", reply: { simulated: true } }];
+    renderGantt();
+  `, context);
+  assert.match(gantt(), /g-followup .*canalización/);
+  assert.doesNotMatch(gantt(), /g-followup .*Falta el protocolo/);
 });
 
 test("future readings without a mark render without a stamp, in both views", () => {

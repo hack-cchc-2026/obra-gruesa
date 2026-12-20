@@ -1375,10 +1375,9 @@ function followupsFor(itemId) {
     const messages = target.follow.map((f) => msgFor(target, f)).filter(Boolean);
     if (!messages.length) return [];
     const responded = messages.length === target.follow.length && messages.every((m) => m.reply);
-    const first = target.reasons.find((r) => r.type !== "bloqueo_informado" || messages.some((m) => m.blocker === r.text));
+    const sentReasons = [...new Set(messages.map((m) => cleanText(m.blocker || m.text || m.request)).filter(Boolean))];
     const reason = !own ? `Depende de ${item(target.item_id).name.toLowerCase()}`
-      : !first ? item(target.item_id).name
-        : first.type === "doble_asignacion" ? headline({ ...target, reasons: [first] }) : cleanText(first.text);
+      : sentReasons.join(" · ") || headline(target);
     return [{ status: responded ? "Con respuesta" : "En espera", reason, responded }];
   });
 }
