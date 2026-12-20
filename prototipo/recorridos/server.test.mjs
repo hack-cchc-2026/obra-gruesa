@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -272,8 +272,13 @@ test("the first offered program can be accepted and restored immediately", { tim
   const post = (route, body) => fetch(base + route, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
+  assert.equal((await post("/api/fuentes/ejemplo")).status, 200);
   assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
   const { plan_update } = await events.next("plan.propuesto");
+  const snapshot = JSON.parse(await readFile(stateFile, "utf8"));
+  assert.deepEqual(snapshot.state.plan_update, plan_update);
+  assert.ok(snapshot.reviews.revisiones.some((r) => r.change_id === "C02"));
+  assert.ok(snapshot.reviews.revisiones.some((r) => !r.change_id));
   assert.equal((await post("/api/revision/decision", { id: "C02", decision: "aceptado" })).status, 200);
   assert.equal((await post("/api/plan/aceptar", { plan_aceptado: plan_update, decisiones: { C02: "aceptado" } })).status, 200);
   const exited = once(child, "exit");
@@ -285,6 +290,8 @@ test("the first offered program can be accepted and restored immediately", { tim
   assert.deepEqual(day.decisiones, { C02: "aceptado" });
   assert.deepEqual(day.plan_aceptado, plan_update);
   assert.ok(day.manana.length);
+  const { revisiones } = await fetch(restarted + "/api/revisiones").then((res) => res.json());
+  assert.deepEqual(revisiones, snapshot.reviews.revisiones);
 });
 
 test("starting a replacement recorrido drops the old video and its reviews after restart", { timeout: 10000 }, async (t) => {

@@ -82,7 +82,7 @@ function saveDay(next = state, nextFuentes = fuentes, reviews = orquestador.snap
   const committed = {
     state: incomplete ? { ...freshState(), decisiones: next.decisiones } : next,
     fuentes: incomplete ? { ...nextFuentes, fuentes: nextFuentes.fuentes.filter((f) => f.tipo !== "video") } : nextFuentes,
-    reviews,
+    reviews: incomplete && reviews.fuentes.some((f) => f.tipo === "video") ? orquestador.sinRecorrido() : reviews,
   };
   fs.writeFileSync(temporary, JSON.stringify(committed));
   fs.renameSync(temporary, STATE_FILE);
@@ -130,18 +130,29 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
       return;
     }
     if (event === "manana.listo") {
-      state.plan_update = proposed.plan_update;
-      state.manana = data.manana;
-      state.running = false;
-      state.log.push({ event: "plan.propuesto", data: proposed }, { event, data });
-      try { saveDay(); } catch (e) { console.error("[pipeline]", e); }
-      publish("plan.propuesto", proposed);
-      publish(event, data);
-      videoAgent(event, data, walkthrough, fuente);
+      const observaciones = observacionesDeVideo(state.changes, walkthrough);
+      estado.paso("video", `Entregué ${observaciones.length} observaciones al orquestador.`, fuente.id);
+      orquestador.onEntrega({
+        agente: "video", fuente, observaciones, cambios: state.changes,
+        contexto: { planItems: proposed.plan_update.items },
+      }, (reviews) => {
+        estado.estado("video", "listo", fuente.id);
+        state.plan_update = proposed.plan_update;
+        state.manana = data.manana;
+        state.running = false;
+        state.log.push({ event: "plan.propuesto", data: proposed }, { event, data }, { event: "revisiones.actualizadas", data: reviews });
+        try { saveDay(); } catch (e) { console.error("[pipeline]", e); }
+        publish("plan.propuesto", proposed);
+        publish(event, data);
+        publish("revisiones.actualizadas", reviews);
+      }).catch((e) => {
+        state.running = false;
+        console.error("[orquestador]", e);
+      });
       return;
     }
     emit(event, data);
-    videoAgent(event, data, walkthrough, fuente);
+    videoAgent(event, data, fuente);
   };
   runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit: pipelineEmit, paceMs: PACE_MS, modules, sources })
     .catch((e) => {
@@ -151,9 +162,8 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
   return true;
 }
 
-// The walkthrough pipeline is the video agent: its steps go to the agents' log, and the changes it
-// found reach the orchestrator once the program update is ready.
-function videoAgent(event, data, walkthrough, fuente) {
+// The walkthrough pipeline is the video agent: its steps go to the agents' log.
+function videoAgent(event, data, fuente) {
   if (event === "recorrido.creado") {
     estado.archivos("video", [fuente]);
     estado.estado("video", "trabajando", fuente.id);
@@ -161,12 +171,6 @@ function videoAgent(event, data, walkthrough, fuente) {
   if (event === "lectura.lote") estado.paso("video", `Leí ${data.frames.length} cuadros: ${data.observaciones.length} observaciones.`, fuente.id);
   if (event === "comparacion.listo") estado.paso("video", `Comparé con el recorrido anterior: ${data.changes.length} cambios.`, fuente.id);
   if (event === "error") estado.estado("video", "error", fuente.id);
-  if (event !== "manana.listo") return;
-  const observaciones = observacionesDeVideo(state.changes, walkthrough);
-  estado.paso("video", `Entregué ${observaciones.length} observaciones al orquestador.`, fuente.id);
-  estado.estado("video", "listo", fuente.id);
-  orquestador.onEntrega({ agente: "video", fuente, observaciones, cambios: state.changes })
-    .catch((e) => console.error("[orquestador]", e));
 }
 
 const agentCtx = (tipo, fuente_id) => ({ obra, ask, now: () => new Date(), paso: (texto) => estado.paso(tipo, texto, fuente_id) });
