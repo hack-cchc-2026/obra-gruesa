@@ -186,7 +186,20 @@ test("a different WhatsApp blocker needs its own follow-up and reply", { timeout
     assert.ok(risk.reasons.some((r) => r.type === "bloqueo_informado" && r.text.includes(texto)));
     return { manana_id: risk.id, to_id: risk.follow[0].to_id };
   }
+  const { manana } = await fetch(base + "/api/estado").then((r) => r.json());
+  const original = manana.find((card) => card.item_id === "P07");
+  const answeredOthers = [];
+  for (const to_id of ["A05", "A07"]) {
+    const request = { manana_id: original.id, to_id };
+    const { mensaje } = await (await post("/api/seguir", request)).json();
+    const { mensaje: replied } = await (await post(`/api/seguir/${mensaje.id}/respuesta`)).json();
+    assert.equal(replied.status, "respondido");
+    answeredOthers.push([request, replied]);
+  }
   const request = await report("Faltan placas para el cierre.");
+  for (const [other, replied] of answeredOthers) {
+    assert.deepEqual((await (await post("/api/seguir", other)).json()).mensaje, replied);
+  }
   const { mensaje: first } = await (await post("/api/seguir", request)).json();
   const { mensaje: answered } = await (await post(`/api/seguir/${first.id}/respuesta`)).json();
   assert.equal(answered.status, "respondido");

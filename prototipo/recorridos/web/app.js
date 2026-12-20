@@ -1347,7 +1347,7 @@ function showStampPop(btn) {
 // Internal ids such as (P03) or (R07) are dropped from texts a person reads.
 const cleanText = (t) => String(t || "").replace(/\s*\((?:[PRKMCA]\d{2}(?:,\s*)?)+\)/g, "").trim();
 const AVISO_ORDER = { en_riesgo: 0, confirmar: 1, depende: 2 };
-let reviewedRisks, reportedBlocker;
+let reviewedRisks, matchesFollowup;
 const tomorrowCards = () => S.plan_update && S.manana
   ? reviewedRisks({ obra: S.obra, changes: S.changes ?? [], plan: S.plan_update, risks: S.manana, decisions: S.decisions,
     observaciones: evidencias().filter((e) => e.tipo === "whatsapp" && e.simulado === false) })
@@ -1362,8 +1362,7 @@ function headline(m) {
   return cleanText(m.reasons[0].text.split(":")[0]);
 }
 const followTarget = (m, cards) => (m.follow.length ? m : cards.find((x) => x.id === m.blocked_by && x.follow.length));
-const msgFor = (risk, toId) => S.seguimiento.find((s) =>
-  s.manana_id === risk.id && s.to_id === toId && (s.blocker ?? null) === reportedBlocker(risk));
+const msgFor = (risk, follow) => S.seguimiento.find((s) => matchesFollowup(s, risk.id, follow));
 function followupsFor(itemId) {
   if (!S.seguimiento.length) return [];
   const risks = tomorrowCards();
@@ -1373,12 +1372,13 @@ function followupsFor(itemId) {
     const blocked = target.id === risk?.blocked_by || item(target.item_id).blocks_access && (!risk || target.blocked_by !== risk.id) && target.reasons.some((reason) =>
       reason.type === "acceso_bloqueado" && reason.refs.includes(itemId));
     if (!own && !blocked) return [];
-    const messages = target.follow.map((f) => msgFor(target, f.to_id)).filter(Boolean);
+    const messages = target.follow.map((f) => msgFor(target, f)).filter(Boolean);
     if (!messages.length) return [];
     const responded = messages.length === target.follow.length && messages.every((m) => m.reply);
-    const first = target.reasons[0];
+    const first = target.reasons.find((r) => r.type !== "bloqueo_informado" || messages.some((m) => m.blocker === r.text));
     const reason = !own ? `Depende de ${item(target.item_id).name.toLowerCase()}`
-      : first && first.type !== "doble_asignacion" ? cleanText(first.text) : headline(target);
+      : !first ? item(target.item_id).name
+        : first.type === "doble_asignacion" ? headline({ ...target, reasons: [first] }) : cleanText(first.text);
     return [{ status: responded ? "Con respuesta" : "En espera", reason, responded }];
   });
 }
@@ -1408,7 +1408,7 @@ function renderTomorrow() {
   const av = cards.filter((m) => m.status in AVISO_ORDER).sort((a, b) => AVISO_ORDER[a.status] - AVISO_ORDER[b.status]).map((m) => {
     const st = STATUS[m.status];
     const target = followTarget(m, cards);
-    const sent = target ? target.follow.map((f) => msgFor(target, f.to_id)).filter(Boolean) : [];
+    const sent = target ? target.follow.map((f) => msgFor(target, f)).filter(Boolean) : [];
     const allSent = target && sent.length >= target.follow.length;
     const replied = allSent && sent.every((msg) => msg.reply);
     const blocker = m.status === "depende" && cards.find((x) => x.id === m.blocked_by);
@@ -1431,7 +1431,8 @@ function renderTomorrow() {
 
 /* ---------- WhatsApp follow-up (phone sheet) ---------- */
 function openPhone(risk, idx) {
-  S.phone = { mananaId: risk.id, blocker: reportedBlocker(risk), idx };
+  const { to_id, text, blocker } = risk.follow[idx];
+  S.phone = { manana_id: risk.id, to_id, request: text, blocker, idx };
   $("#sheet").hidden = false;
   renderPhone();
 }
@@ -1443,15 +1444,15 @@ function closePhone() {
 function followCard(id) {
   const m = tomorrowCards().find((x) => x.id === id);
   if (!m?.follow.length) return;
-  const next = m.follow.findIndex((f) => !msgFor(m, f.to_id));
+  const next = m.follow.findIndex((f) => !msgFor(m, f));
   openPhone(m, next < 0 ? 0 : next);
 }
 function renderPhone(anim = true) {
   const el = $("#phone");
-  const m = tomorrowCards().find((x) => x.id === S.phone.mananaId);
+  const m = tomorrowCards().find((x) => x.id === S.phone.manana_id);
   const f = m.follow[S.phone.idx];
   const who = actor(f.to_id);
-  const msg = msgFor(m, f.to_id);
+  const msg = msgFor(m, f);
   let chat = `<span class="ph-day">Hoy</span><span class="ph-notice">Escrito por el agente desde el recorrido de hoy. Lo envías tú.</span>`;
   if (msg) {
     chat += `<div class="bub out">${esc(msg.text)}<span class="meta">${clockOf(msg.sent_at)} <span class="ticks ${anim ? "" : "read"}" id="ticks">${ticksSvg(!anim)}</span></span></div>`;
@@ -1476,11 +1477,11 @@ function renderPhone(anim = true) {
 }
 async function sendPhone() {
   const phone = S.phone;
-  const m = tomorrowCards().find((x) => x.id === phone.mananaId);
+  const m = tomorrowCards().find((x) => x.id === phone.manana_id);
   const f = m?.follow[phone.idx];
-  if (!f || reportedBlocker(m) !== phone.blocker) return closePhone();
+  if (!f || !matchesFollowup(phone, m.id, f)) return closePhone();
   $("#ph-send").disabled = true;
-  const r = await fetch("/api/seguir", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ manana_id: m.id, to_id: f.to_id, blocker: phone.blocker, decisiones: S.decisions, text: $("#ph-input")?.value }) });
+  const r = await fetch("/api/seguir", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ manana_id: m.id, to_id: f.to_id, blocker: phone.blocker, request: phone.request, decisiones: S.decisions, text: $("#ph-input")?.value }) });
   const body = await r.json();
   if (!r.ok) return failure(body.mensaje);
   S.seguimiento = [...S.seguimiento.filter((s) => s.id !== body.mensaje.id), body.mensaje];
@@ -1498,10 +1499,10 @@ async function sendPhone() {
 }
 async function simulateReply() {
   const phone = S.phone;
-  const m = tomorrowCards().find((x) => x.id === phone.mananaId);
+  const m = tomorrowCards().find((x) => x.id === phone.manana_id);
   const f = m?.follow[phone.idx];
-  const msg = f && msgFor(m, f.to_id);
-  if (!msg || reportedBlocker(m) !== phone.blocker) return closePhone();
+  const msg = f && matchesFollowup(phone, m.id, f) && msgFor(m, f);
+  if (!msg) return closePhone();
   $("#ph-reply").disabled = true;
   $("#ph-wait")?.remove();
   $("#ph-chat").insertAdjacentHTML("beforeend", `<span class="typing" id="typing"><i></i><i></i><i></i></span>`);
@@ -1798,8 +1799,10 @@ const HANDLERS = {
   "manana.listo": (d, live) => {
     S.manana = d.manana;
     if (live && S.phone) {
-      const risk = tomorrowCards().find((m) => m.id === S.phone.mananaId);
-      if (!risk?.follow[S.phone.idx] || reportedBlocker(risk) !== S.phone.blocker) closePhone();
+      const risk = tomorrowCards().find((m) => m.id === S.phone.manana_id);
+      const idx = risk?.follow.findIndex((f) => matchesFollowup(S.phone, risk.id, f));
+      if (!(idx >= 0)) closePhone();
+      else S.phone.idx = idx;
     }
     if (live && (S.tab === "manana" || S.tab === "programa")) renderView();
     renderTabbar();
@@ -1837,7 +1840,7 @@ function connect() {
 async function init() {
   $$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18)));
   const st = await (await fetch("/api/estado")).json();
-  [{ tomorrowView }, schedule, panel, ag, planDia, { reviewedRisks, reportedBlocker }] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js"), import("./plan-dia.js"), import("./manana-risks.js")]);
+  [{ tomorrowView }, schedule, panel, ag, planDia, { reviewedRisks, matchesFollowup }] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js"), import("./plan-dia.js"), import("./manana-risks.js")]);
   S.obra = st.obra;
   S.prev = st.recorridos.find((r) => r.id === "r1");
   S.modulos = st.modulos;
@@ -1885,7 +1888,10 @@ async function init() {
     else if (t.id === "gantt-mode") { S.ganttView = S.ganttView === "detalle" ? "principal" : "detalle"; renderGantt(true); }
     else if (t.id === "ph-send") sendPhone();
     else if (t.id === "ph-reply") simulateReply();
-    else if (t.id === "ph-next") { S.phone.idx++; renderPhone(); }
+    else if (t.id === "ph-next") {
+      const risk = tomorrowCards().find((m) => m.id === S.phone.manana_id);
+      if (risk?.follow[S.phone.idx + 1]) openPhone(risk, S.phone.idx + 1);
+    }
     else if (t.id === "accept-btn") acceptPlan();
   });
   $("#rv-body").addEventListener("click", e => {

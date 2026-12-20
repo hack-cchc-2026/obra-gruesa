@@ -15,7 +15,7 @@ import { cargarRegistro } from "./lib/agentes/registro.mjs";
 import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
 import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo, tarjetas } from "./lib/orquestador.mjs";
 import { validateVideo } from "./lib/frames.mjs";
-import { reportedBlocker, reviewedRisks, tomorrowRisks } from "./lib/manana.mjs";
+import { matchesFollowup, reviewedRisks, tomorrowRisks } from "./lib/manana.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -494,18 +494,18 @@ const routes = [
   }],
 
   ["POST", /^\/api\/seguir$/, async (req, res) => {
-    const { manana_id, to_id, text, decisiones, blocker: requestedBlocker } = await readBody(req);
+    const { manana_id, to_id, text, decisiones, blocker: requestedBlocker, request } = await readBody(req);
     const risks = reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana,
       decisions: cleanDecisions(decisiones ?? state.decisiones), observaciones: liveWhatsApp() });
     const risk = risks?.find((m) => m.id === manana_id);
     const follow = risk?.follow.find((f) => f.to_id === to_id);
     if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
-    const blocker = reportedBlocker(risk);
-    if (requestedBlocker !== undefined && requestedBlocker !== blocker)
+    const blocker = follow.blocker ?? null;
+    if ((requestedBlocker !== undefined && requestedBlocker !== blocker) || (request !== undefined && request !== follow.text))
       return send(res, 409, { mensaje: "Cambió el motivo del seguimiento. Revisa el aviso antes de enviarlo." });
-    const existing = state.seguimiento.find((m) => m.manana_id === manana_id && m.to_id === to_id && (m.blocker ?? null) === blocker);
+    const existing = state.seguimiento.find((m) => matchesFollowup(m, manana_id, follow));
     if (existing) return send(res, 200, { mensaje: existing });
-    const mensaje = { id: randomUUID(), manana_id, to_id, blocker, channel: follow.channel, text: typeof text === "string" && text.trim() ? text.trim() : follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
+    const mensaje = { id: randomUUID(), manana_id, to_id, blocker, request: follow.text, channel: follow.channel, text: typeof text === "string" && text.trim() ? text.trim() : follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
     saveDay({ ...state, seguimiento: [...state.seguimiento, mensaje] });
     send(res, 200, { mensaje });
   }],

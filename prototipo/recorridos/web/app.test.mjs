@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 
-import { reportedBlocker, reviewedRisks } from "../lib/manana.mjs";
+import { matchesFollowup, reviewedRisks } from "../lib/manana.mjs";
 import * as scheduleModule from "./holguras.js";
 import * as panelModule from "./fuentes-panel.js";
 import * as planDiaModule from "./plan-dia.js";
@@ -263,9 +263,9 @@ function pageContext(extra = {}) {
   context.panelModule = panelModule;
   context.planDiaModule = planDiaModule;
   context.reviewedRisksModule = reviewedRisks;
-  context.reportedBlockerModule = reportedBlocker;
+  context.matchesFollowupModule = matchesFollowup;
   runInContext(app, context);
-  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule; reviewedRisks = reviewedRisksModule; reportedBlocker = reportedBlockerModule", context);
+  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule; reviewedRisks = reviewedRisksModule; matchesFollowup = matchesFollowupModule", context);
   return { context, elements, run: (code) => JSON.parse(runInContext(`JSON.stringify(${code})`, context)) };
 }
 
@@ -344,7 +344,8 @@ test("a changed live blocker does not inherit the previous blocker’s Gantt rep
   const { context, elements } = pageContext();
   runInContext(`${GANTT_SETUP}
     const risk = { id: "M1", item_id: "I1", status: "en_riesgo",
-      reasons: [{ type: "bloqueo_informado", text: "Faltan placas", refs: ["wsp-1"] }], follow: [{ to_id: "A1" }] };
+      reasons: [{ type: "bloqueo_informado", text: "Faltan placas", refs: ["wsp-1"] }],
+      follow: [{ to_id: "A1", text: "¿Qué falta?", blocker: "Faltan placas" }] };
     S.manana = [risk];
     S.seguimiento = [{ manana_id: "M1", to_id: "A1", blocker: "Faltan placas", reply: { simulated: true } }];
     renderGantt();
@@ -355,9 +356,18 @@ test("a changed live blocker does not inherit the previous blocker’s Gantt rep
     S.tab = "programa";
     renderTabbar = () => {};
     HANDLERS["manana.listo"]({ manana: [{ ...risk,
+      follow: [{ ...risk.follow[0], blocker: "Hay una filtración" }],
       reasons: [{ type: "bloqueo_informado", text: "Hay una filtración", refs: ["wsp-2"] }] }] }, true);
   `, context);
   assert.doesNotMatch(gantt(), /g-followup/);
+  runInContext(`
+    S.manana[0].follow.push({ to_id: "A2", text: "Confirma el protocolo" });
+    S.manana[0].reasons.push({ type: "restriccion_pendiente", text: "Falta el protocolo" });
+    S.seguimiento.push({ manana_id: "M1", to_id: "A2", request: "Confirma el protocolo", reply: { simulated: true } });
+    renderGantt();
+  `, context);
+  assert.doesNotMatch(gantt(), /g-followup answered|Hay una filtración/);
+  assert.match(gantt(), /g-followup .*Falta el protocolo/);
 });
 
 test("future readings without a mark render without a stamp, in both views", () => {
@@ -560,10 +570,10 @@ test("the follow-up draft measures its height after the phone is shown", () => {
     requestAnimationFrame: (fn) => { frame = fn; },
   });
   runInContext(app, context);
-  context.reportedBlockerModule = reportedBlocker;
+  context.matchesFollowupModule = matchesFollowup;
   runInContext(`
-    reportedBlocker = reportedBlockerModule;
-    S.phone = { mananaId: "M1", idx: 0 };
+    matchesFollowup = matchesFollowupModule;
+    S.phone = { manana_id: "M1", idx: 0 };
     S.manana = [{ id: "M1", item_id: "I1", status: "en_riesgo", follow: [{ to_id: "A1", text: "Confirma el acceso" }] }];
     byId = { items: { I1: { name: "Pintura" } }, actors: { A1: { name: "Luis", role: "Capataz" } } };
     renderPhone();
