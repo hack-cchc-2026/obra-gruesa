@@ -1,0 +1,129 @@
+{
+  "key": "orquestador-3366adf5f18d",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 10394,
+    "cost_usd": 0.029210700000000003,
+    "created_at": "2026-12-20T07:49:13.186Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "fuentes-P01",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": null,
+          "a": "100"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El WhatsApp de Luis con foto y la foto de obra muestran la escalera sin el revestimiento viejo. La Gantt ya informa 100 %.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01",
+            "obs-gantt-gantt-clorinda-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida termina hoy según lo planificado y queda lista para la madera nueva."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P04",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "30",
+          "a": "100"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Jorge dice por WhatsApp que los tres focos están instalados y probados, pero solo en texto y sin foto. La Gantt dice 30 %, así que conviene confirmarlo.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p04",
+            "obs-gantt-gantt-clorinda-p04"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida parte hoy y Jorge reporta que ya terminó, antes de lo planificado. Falta respaldo con foto."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P03",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "30",
+          "a": "50"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Marcela cuenta en un audio que las puertas llevan solo la primera mano y la segunda se da mañana. Eso calza con subir de 30 % a 50 % y con el plazo hasta el 22.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p03",
+            "obs-gantt-gantt-clorinda-p03"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Hay avance parcial hoy. La segunda mano queda para mañana, dentro del plazo."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P06",
+        "item_id": "P06",
+        "titulo": "Canalización eléctrica oficina 7",
+        "cambio": {
+          "de": "90",
+          "a": "100"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Jorge informa con foto que la canalización está terminada y las cajas quedaron a la vista para el protocolo. La Gantt la tenía en 90 % y vence hoy.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p06",
+            "obs-gantt-gantt-clorinda-p06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Cierra en la fecha planificada. Falta el protocolo antes de cerrar el tabique."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "El WhatsApp de Luis y la foto de obra coinciden en que la escalera quedó sin revestimiento viejo, y la Gantt ya la tiene en 100 %.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p01",
+          "obs-foto-ev-foto-p01",
+          "obs-gantt-gantt-clorinda-p01"
+        ]
+      },
+      {
+        "texto": "Jorge dice que los focos del hall están terminados, pero la Gantt los tiene en 30 %. No hay foto que lo resuelva.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p04",
+          "obs-gantt-gantt-clorinda-p04"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "La escalera y la canalización de la oficina 7 quedan terminadas.",
+      "Las puertas del hall llevan una mano y la segunda se da mañana.",
+      "Los focos del hall necesitan una foto para confirmar que están terminados."
+    ]
+  }
+}

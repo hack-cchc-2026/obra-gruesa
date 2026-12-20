@@ -1,0 +1,47 @@
+{
+  "key": "orquestador-020cb333804c",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 5814,
+    "cost_usd": 0.0130067,
+    "created_at": "2026-12-20T07:49:02.791Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "fuentes-P01",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El WhatsApp de Luis, con foto, y la foto de obra de la escalera muestran los peldaños sin el revestimiento viejo. Ambas dicen que está terminado.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida termina hoy según el plan y las fuentes la muestran al 100%, así que va al día. La escalera queda lista para la madera nueva."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "El WhatsApp de Luis y la foto de obra coinciden en que la escalera está sin el revestimiento antiguo y lista para la madera nueva.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p01",
+          "obs-foto-ev-foto-p01"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "El retiro del revestimiento de la escalera está terminado y respaldado por foto.",
+      "La escalera queda lista para instalar la madera nueva."
+    ]
+  }
+}

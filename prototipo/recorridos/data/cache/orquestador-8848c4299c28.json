@@ -1,0 +1,50 @@
+{
+  "key": "orquestador-8848c4299c28",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 8569,
+    "cost_usd": 0.016810699999999998,
+    "created_at": "2026-12-20T07:50:21.326Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "C02",
+        "item_id": "P02",
+        "titulo": "Madera para peldaños en obra",
+        "cambio": {
+          "de": "pendiente",
+          "a": "cumplida"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "La orden de compra solo dice que la entrega era el sábado 20 de diciembre y no confirma que llegó. El video, con confianza baja, muestra una pila de tablas, pero es del 19, antes de esa fecha. Falta una foto o una confirmación de recepción.",
+          "observacion_ids": [
+            "obs-video-r2-C02",
+            "obs-orden_compra-oc-0412-p02"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "otro",
+            "texto": "La partida de revestimiento de escalera está planificada para partir el 22 de diciembre y necesita la madera en obra ese día. Hoy no hay avance, que es lo esperado. Conviene confirmar la recepción antes de que parta."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "La orden de compra programa la entrega de la madera para el sábado 20 de diciembre. El video con la pila de tablas es del 19 de diciembre, antes de esa fecha. No queda claro si las tablas del video son las de esta orden, y ese material sí podría ser otro. Hay que confirmar la recepción.",
+        "observacion_ids": [
+          "obs-video-r2-C02",
+          "obs-orden_compra-oc-0412-p02"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "La madera de los peldaños sigue sin una confirmación clara de recepción.",
+      "La partida de escalera parte el 22 de diciembre, así que conviene aclararlo antes."
+    ]
+  }
+}
