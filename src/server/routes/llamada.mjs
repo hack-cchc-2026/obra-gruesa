@@ -1,7 +1,7 @@
 // HTTP side of the llamadas (src/llamada/servicio.mjs). Any piece starts one with POST /api/llamadas;
 // the phone page answers, streams the transcript and runs client tools through the dispatcher.
 import { CONFIG, ElevenLabsError, conversationToken, phoneReady, realCallReady } from "../../llamada/agente.mjs";
-import { ACTIVE, CallError, dispatch, llamar } from "../../llamada/servicio.mjs";
+import { ACTIVE, CallError, cardActions, dispatch, llamar } from "../../llamada/servicio.mjs";
 import { EJEMPLOS } from "../../llamada/ejemplos.mjs";
 
 const WHO = ["agente", "persona"];
@@ -39,7 +39,7 @@ function cardInvocation(store, { finding_id, a, ensayo }) {
     : store.all("actors").find((x) => x.role === "jefe_de_obra")?.id;
   return {
     to_actor_id: to, motivo: "compromiso_en_riesgo", contexto: { finding_id: card.id },
-    acciones_permitidas: ["confirmar_accion", "descartar", "pedir_evidencia"], ensayo,
+    acciones_permitidas: cardActions(card), ensayo,
   };
 }
 

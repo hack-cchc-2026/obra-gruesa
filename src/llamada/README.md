@@ -16,11 +16,18 @@ const { llamada_id, transporte, simulado } = await llamar({
 });
 ```
 
+- `contexto.notas` (lista de frases) suma hechos que garantiza la pieza que llama. Por ejemplo, D6
+  puede pasar "si a las 13:00 el protocolo sigue pendiente, la torre vuelve a llamar" cuando su
+  vigilancia exista; sin esa nota, la torre no promete volver a llamar.
 - Por HTTP: `POST /api/llamadas` con ese cuerpo, o `{ finding_id }` para llamar por una carta (llama al
   jefe de obra; `llamar_desde_carta` en `agente.json` lo cambia a `responsable`).
 - Los hechos que dice la torre salen del estado al que apunta `contexto`. Ninguna frase de la llamada
   está escrita a mano por escenario.
-- Acciones (herramientas de cliente del agente, una por acción): `confirmar_accion(finding_id, option)`
+- Acciones (herramientas de cliente del agente, una por acción): `mover_partida(finding_id,
+  nueva_hora, option)` sale de las opciones de la carta (una opción con `action.kind: "mover_partida"`
+  o con texto "Mover ... a las HH:MM"); mueve el compromiso si existe en `state.commitments`, deja la
+  carta `resuelta` con "aprobado por el jefe de obra" y manda WhatsApp al capataz de la partida y al
+  responsable de la carta; `confirmar_accion(finding_id, option)`
   hace lo mismo que `POST /api/findings/:id/action`; `descartar(finding_id, nota)` lo mismo que
   `/decision`; `registrar_adicional(message_id)` escribe `state.adicionales`; `acusar_recibo(aviso_id)`
   marca `acuses[actor]` y `estado: "acusado"`; `reenviar(aviso_id)` manda el aviso por WhatsApp
@@ -47,7 +54,7 @@ const { llamada_id, transporte, simulado } = await llamar({
 1. Pon la llave en `src/.env` (gitignored): `ELEVENLABS_API_KEY=...`. El servidor carga `src/.env` al
    partir. La llave nunca sale del servidor: el navegador recibe solo un token WebRTC de corta vida, y
    solo mientras hay una llamada sonando o en curso.
-2. Crea el agente: `cd src && node llamada/crear-agente.mjs`. Crea las 5 herramientas de cliente y el
+2. Crea el agente: `cd src && node llamada/crear-agente.mjs`. Crea las 6 herramientas de cliente y el
    agente desde `agente.json`, y guarda sus ids en `src/.data/elevenlabs.json` (gitignored), donde el
    servidor los lee. Si se corre de nuevo, actualiza en vez de duplicar. Imprime solo los ids.
 3. Opcional: elige una voz chilena en la Voice Library de ElevenLabs, pon su id en `tts.voice_id` de

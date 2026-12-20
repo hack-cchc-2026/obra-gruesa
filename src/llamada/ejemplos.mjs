@@ -2,6 +2,7 @@
 // demo and the tests. They only pick rows of the state: the facts and the lines come from llamar().
 import { findAdicional } from "./agente.mjs";
 import { runAudit } from "../server/routes/manana.mjs";
+import { cardActions } from "./servicio.mjs";
 
 const jefeDeObra = (state) => state.actors.find((a) => a.role === "jefe_de_obra")?.id || null;
 
@@ -18,7 +19,7 @@ export const EJEMPLOS = {
       return {
         to_actor_id: jefeDeObra(store.snapshot()), motivo: "compromiso_en_riesgo",
         contexto: { finding_id: card.id, ...(card.face_evidence?.photo ? { foto: card.face_evidence.photo } : {}) },
-        acciones_permitidas: ["confirmar_accion", "descartar", "pedir_evidencia"],
+        acciones_permitidas: cardActions(card),
       };
     },
   },

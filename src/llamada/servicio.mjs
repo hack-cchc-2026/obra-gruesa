@@ -104,7 +104,77 @@ const sameId = (given, expected, what) => {
   if (given && given !== expected) fail(403, `Ese ${what} no es el de esta llamada`);
 };
 
+/**
+ * The card options that move the partida to another hour: an option with
+ * `action: { kind: "mover_partida", nueva_hora }`, or one whose text reads "Mover ... a las HH:MM".
+ */
+export function moveOptions(card) {
+  return (card?.options || []).map((o, i) => {
+    const hora = o.action?.kind === "mover_partida" ? o.action.nueva_hora : (/^mover\b.*\ba las (\d{1,2}:\d{2})/i.exec(o.text) || [])[1];
+    return hora ? { index: i, text: o.text, pro: o.pro, recommended: Boolean(o.recommended), nueva_hora: hora.padStart(5, "0") } : null;
+  }).filter(Boolean);
+}
+
+/** The actions a call about a card may offer: its options first, then its own WhatsApp. */
+export function cardActions(card) {
+  return [...(moveOptions(card).length ? ["mover_partida"] : []), "confirmar_accion", "descartar", "pedir_evidencia"];
+}
+
+function sendWhatsApp(store, to_id, text, finding_id) {
+  return store.insert("messages", {
+    chat_id: to_id, from_id: store.meta().owner_id, text, photo: null, audio: null, buttons: [],
+    reply_to: null, at: store.now(), status: "delivered", finding_id,
+  });
+}
+
 export const ACTIONS = {
+  mover_partida: {
+    decision: true,
+    offer: (ctx) => {
+      const c = ctx.finding;
+      const opt = moveOptions(c).sort((a, b) => b.recommended - a.recommended)[0];
+      if (!opt) return null;
+      return {
+        args: { finding_id: c.id, nueva_hora: opt.nueva_hora, option: opt.text }, boton: `Sí, a las ${opt.nueva_hora}`,
+        dice: "Dale, muévelo.", pregunta: "¿Lo muevo y les aviso?",
+        describe: `mover_partida(finding_id="${c.id}", nueva_hora="${opt.nueva_hora}", option="${opt.text}"): mover la partida a las ${opt.nueva_hora} y avisar por WhatsApp al capataz de la partida y a ${c.action ? c.action.label.replace(/^WhatsApp a /, "") : "su responsable"}`,
+      };
+    },
+    run: (store, call, args) => {
+      const card = store.get("findings", call.contexto.finding_id);
+      sameId(args.finding_id, card?.id, "carta");
+      if (card.state !== "pendiente") fail(409, "Esta carta ya se cerró");
+      const options = moveOptions(card);
+      const opt = options.find((o) => o.text === args.option || String(o.index) === String(args.option))
+        || options.find((o) => o.nueva_hora === args.nueva_hora) || null;
+      if (!opt || (args.nueva_hora && args.nueva_hora.padStart(5, "0") !== opt.nueva_hora)) fail(403, "Esa hora no es una de las opciones de la carta");
+      const state = store.snapshot();
+      const item = [...(state.program_items || []), ...(state.program_reference || [])].find((i) => i.id === card.item_id) || null;
+      const foreman = state.actors.find((a) => a.id === item?.foreman_id) || null;
+      const responsable = state.actors.find((a) => a.id === card.action?.to_id) || null;
+      const commitment = (state.commitments || []).find((k) => k.id === card.commitment_id) || null;
+      if (commitment) store.update("commitments", commitment.id, { hora_inicio: opt.nueva_hora, moved_from: commitment.hora_inicio });
+      const partida = lowerFirst(item?.name || "la partida");
+      const pending = (card.reasons || []).map((r) => lowerFirst(r.text)).join("; ");
+      const sent = [];
+      if (foreman) sent.push(sendWhatsApp(store, foreman.id, `${firstName(foreman)}, mañana ${partida} pasa a las ${opt.nueva_hora}. Lo aprobó el jefe de obra. En la mañana avanza en otro frente.`, card.id));
+      if (responsable && responsable.id !== foreman?.id) sent.push(sendWhatsApp(store, responsable.id, `${firstName(responsable)}, ${foreman ? firstName(foreman) : "la cuadrilla"} cierra ${partida} mañana a las ${opt.nueva_hora}. Antes de esa hora tiene que estar resuelto: ${pending}.`, card.id));
+      const fresh = store.get("findings", card.id);
+      store.update("findings", card.id, { moved: { commitment_id: card.commitment_id || null, nueva_hora: opt.nueva_hora, option: opt.text } });
+      decideFinding(store, { ...fresh, history: [...(fresh.history || []), ...sent.map((m) => ({ at: store.now(), text: `WhatsApp a ${state.actors.find((a) => a.id === m.chat_id)?.name}: ${m.text}` }))] }, {
+        verdict: "resuelta", note: `aprobado por el jefe de obra por llamada: ${opt.text}`, by: call.to_id,
+      });
+      const names = sent.map((m) => firstName(state.actors.find((a) => a.id === m.chat_id))).join(" y ");
+      return {
+        result: `${sentence(partida)} quedó a las ${opt.nueva_hora} y les avisé a ${names || "nadie"} por WhatsApp`,
+        outcome: {
+          estado: "confirmado", titulo: `Movida a las ${opt.nueva_hora}`, destacado: `Avisé a ${names} por WhatsApp`,
+          detalle: sentence(partida), finding_id: card.id, message_ids: sent.map((m) => m.id),
+        },
+      };
+    },
+  },
+
   confirmar_accion: {
     decision: true,
     offer: (ctx) => {
@@ -268,7 +338,7 @@ export const TRANSPORTS = {
 // --- the service ---------------------------------------------------------------------------
 
 /**
- * Starts a call. contexto: { finding_id?, adicional_message_id?, aviso_id?, foto? } points to
+ * Starts a call. contexto: { finding_id?, adicional_message_id?, aviso_id?, foto?, notas? } points to
  * rows of the state. acciones_permitidas: names in ACTIONS; the torre offers only those.
  */
 export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_permitidas = [], transporte = "webrtc", ensayo = false, to_number = null } = {}, store = boundStore) {
@@ -284,6 +354,8 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   if (!transport.ready()) throw new CallError(409, `El transporte ${transporte} no está habilitado en este servidor`);
 
   const ctx = await readContext(state, contexto);
+  // Facts the calling piece guarantees, e.g. D6: "si a las 13:00 el protocolo sigue pendiente, la torre vuelve a llamar".
+  const notes = Array.isArray(contexto.notas) ? contexto.notas.filter((n) => typeof n === "string" && n.trim()) : [];
   const f = facts(ctx);
   const offers = Object.fromEntries(acciones_permitidas.map((a) => [a, ACTIONS[a].offer(ctx)]).filter(([, o]) => o));
   const decisions = Object.keys(offers).filter((a) => ACTIONS[a].decision);
@@ -310,7 +382,7 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
     hechos: { chip: f.chip, title: f.title, big: f.big, small: f.small, evidence: f.evidence },
     variables: {
       obra, destinatario: `${to.name}${rol ? `, ${rol}` : ""}`, motivo, apertura, pregunta,
-      hechos: f.lines.map((l) => `- ${l}`).join("\n") || "- Sin hechos registrados.",
+      hechos: [...f.lines, ...notes].map((l) => `- ${l}`).join("\n") || "- Sin hechos registrados.",
       acciones: Object.values(offers).map((o) => `- ${o.describe}`).join("\n"),
     },
     botones: { si: button(yes), no: button(no) },

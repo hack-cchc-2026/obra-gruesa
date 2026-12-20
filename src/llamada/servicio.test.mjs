@@ -34,6 +34,27 @@ test("llamar returns the contract shape and states the oficina 7 card from the s
   assert.match(c.variables.acciones, /confirmar_accion\(finding_id="C-oficina7"\)/);
 });
 
+test("mover_partida (the card's recommended option) moves it to 14:00, closes it and tells Jorge and Pedro", async () => {
+  const { llamada_id } = await call("incidencia");
+  const c = store.get("llamadas", llamada_id);
+  assert.equal(c.botones.si.tool, "mover_partida");
+  assert.match(c.opening, /¿Lo muevo y les aviso\?$/);
+  const id = c.contexto.finding_id;
+  await rejects(dispatch(llamada_id, "mover_partida", { finding_id: id, nueva_hora: "10:00" }, store), 403);
+
+  const r = await dispatch(llamada_id, "mover_partida", { finding_id: id, nueva_hora: "14:00" }, store);
+  assert.match(r.result, /14:00/);
+  const card = store.get("findings", id);
+  assert.equal(card.state, "resuelta");
+  assert.equal(card.moved.nueva_hora, "14:00");
+  assert.match(card.history.at(-1).text, /aprobado por el jefe de obra/);
+  const to = (actor) => store.all("messages").filter((m) => m.chat_id === actor && m.finding_id === id);
+  assert.equal(to("A05").length, 1);
+  assert.equal(to("A06").length, 1);
+  assert.match(to("A06")[0].text, /14:00/);
+  await rejects(dispatch(llamada_id, "confirmar_accion", { finding_id: id }, store), 409);
+});
+
 test("confirmar_accion sends the card's WhatsApp, the same path as POST /api/findings/:id/action", async () => {
   const { llamada_id } = await call("incidencia");
   const card = store.get("findings", store.get("llamadas", llamada_id).contexto.finding_id);
