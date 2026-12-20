@@ -47,7 +47,7 @@ All rows have `id` (string). Tables are arrays in `state.<table>`.
   `oficina_tecnica`, `jefe_de_obra`, `capataz`, `calidad`, `bodega`.
 - `workers` (tarja): `{ id, name, specialty, foreman_id, shift, days: { "2026-12-21": "P", ... } }`.
   Codes: `P` presente, `L` licencia, `NJ` no justificado, `TR` trasladado, `CAP` capacitación, `ST`
-  sin turno, `D` descanso, `-` no programado.
+  sin turno, `D` descanso, `-` no programado, `SM` programado sin marcaje.
 - `constraints` (restricciones): `{ id, item_id, category, description, owner_id, needed_by,
   committed_by, status: "liberada"|"pendiente", released_at, evidence }`.
 - `program_items` (partidas del programa): `{ id, name, front_id, specialty, foreman_id, start,

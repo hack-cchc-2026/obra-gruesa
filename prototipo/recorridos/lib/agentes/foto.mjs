@@ -29,7 +29,7 @@ export async function procesar(entrada, ctx) {
       titulo: `Foto de obra · ${archivo}`,
       recibido_at: ctx.now().toISOString(),
       archivo,
-      resumen: "Foto recibida. Lectura simulada: no reconozco la partida en esta foto.",
+      resumen: "Recibí la foto. No identifiqué la partida en esta imagen.",
       simulado: true,
     };
     paso("No reconozco la partida en la foto: 0 observaciones.");

@@ -2,6 +2,8 @@
 // live log of what each one did. The orchestrator is shown through its own steps, its conclusions and its
 // crosses, always citing the observations it used; never the model's raw text.
 
+import { nombreFuente } from "./fuentes.js";
+
 export const ESTADO = {
   esperando: { label: "Esperando", tone: "idle" },
   trabajando: { label: "Trabajando", tone: "live" },
@@ -56,9 +58,9 @@ export function agentesHtml(agentes = [], vigentes = null, { esc, icon }) {
     return `<article class="ag-card ${ESTADO[estado].tone}" data-agente="${esc(a.tipo)}" aria-label="${esc(a.nombre)}: ${ESTADO[estado].label}">
       <header><span class="ag-ico">${icon(a.tipo === "video" ? "camera" : "doc", 20)}</span><b>${esc(a.nombre)}</b>${badge(estado)}</header>
       ${a.descripcion ? `<p class="ag-desc">${esc(a.descripcion)}</p>` : ""}
-      <p class="ag-last">${last ? `Último: ${esc(last.titulo ?? last.archivo ?? "archivo")}` : "Todavía no lee nada"}</p>
-      ${files.length > 1 ? `<ul class="ag-files">${files.slice(1).map((f) => `<li>${esc(f.titulo ?? f.archivo ?? "archivo")}</li>`).join("")}</ul>` : ""}
-      <footer>${a.usa_modelo ? '<span class="ag-tag model">Usa modelo</span>' : '<span class="ag-tag">Sin modelo</span>'}${a.simulado ? '<span class="ag-tag sim">Simulado</span>' : ""}</footer>
+      <p class="ag-last">${last ? `Último: ${esc(nombreFuente(last.titulo ?? last.archivo ?? "archivo"))}` : "Todavía no lee nada"}</p>
+      ${files.length > 1 ? `<ul class="ag-files">${files.slice(1).map((f) => `<li>${esc(nombreFuente(f.titulo ?? f.archivo ?? "archivo"))}</li>`).join("")}</ul>` : ""}
+      <footer>${a.usa_modelo ? '<span class="ag-tag model">Usa modelo</span>' : '<span class="ag-tag">Sin modelo</span>'}</footer>
     </article>`;
   });
   return orquestador + cards.join("");

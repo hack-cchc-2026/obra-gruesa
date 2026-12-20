@@ -29,7 +29,7 @@ export async function procesar(entrada, ctx) {
       titulo: `Plano · ${archivo}`,
       recibido_at: ctx.now().toISOString(),
       archivo,
-      resumen: "Plano recibido. Lectura simulada: todavía no reconozco los frentes de esta lámina.",
+      resumen: "Recibí el plano. Aún no identifiqué los frentes de esta lámina.",
       simulado: true,
     };
     paso("No reconozco los frentes de la lámina: 0 observaciones.");

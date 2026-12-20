@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { agruparPorAgente, cleanPhone, rechazoEjemplo } from "./fuentes.js";
+import { agruparPorAgente, cleanPhone, nombreFuente, rechazoEjemplo, textoFuente } from "./fuentes.js";
+
+test("the bundled guide gets a readable label without changing other filenames", () => {
+  assert.equal(nombreFuente("guia-despacho-simulada.txt"), "Guía de despacho de ejemplo");
+  assert.equal(nombreFuente("guia-proveedor.pdf"), "guia-proveedor.pdf");
+  assert.equal(textoFuente("Maderas del Valle (subcontrato simulado)"), "Maderas del Valle (subcontrato de referencia)");
+});
 
 test("a WhatsApp contact needs 8 to 15 digits and keeps only the leading plus", () => {
   assert.equal(cleanPhone("+56 9 1234 5678"), "+56912345678");

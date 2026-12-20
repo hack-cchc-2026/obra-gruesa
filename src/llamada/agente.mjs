@@ -177,7 +177,12 @@ export async function outboundCall({ to_number, dynamic_variables }) {
     const why = safeMessage(r.message);
     throw new ElevenLabsError(`ElevenLabs no pudo hacer la llamada${why ? `: ${why}` : ""}`);
   }
-  return { conversation_id: r?.conversation_id || null, call_ref: r?.sip_call_id || r?.callSid || null };
+  const conversation_id = r?.conversation_id || null;
+  const call_ref = r?.sip_call_id || r?.callSid || null;
+  if (r?.success !== true && !conversation_id && !call_ref) {
+    throw new ElevenLabsError("ElevenLabs no confirmó el inicio de la llamada");
+  }
+  return { conversation_id, call_ref };
 }
 
 /** One conversation (GET /v1/convai/conversations/{id}): status, transcript and phone metadata. */

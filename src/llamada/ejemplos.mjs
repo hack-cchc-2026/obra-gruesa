@@ -1,10 +1,18 @@
-// Two example invocations of llamar() (src/llamada/servicio.mjs) on the Clorinda scene, for the
+// Example invocations of llamar() (src/llamada/servicio.mjs) on the Clorinda scene, for the
 // demo and the tests. They only pick rows of the state: the facts and the lines come from llamar().
 import { findAdicional } from "./agente.mjs";
 import { runAudit } from "../server/routes/manana.mjs";
-import { cardActions } from "./servicio.mjs";
+import { attendanceCrews, cardActions } from "./servicio.mjs";
 
 const jefeDeObra = (state) => state.actors.find((a) => a.role === "jefe_de_obra")?.id || null;
+
+const attendanceExample = (id, name) => ({
+  nombre: `Avisar a ${name} por marcajes pendientes`,
+  build(store) {
+    if (!attendanceCrews(store.snapshot()).some(crew => crew.id === id)) return null;
+    return { to_actor_id: id, motivo: "marcaje_pendiente" };
+  },
+});
 
 export const EJEMPLOS = {
   incidencia: {
@@ -35,4 +43,6 @@ export const EJEMPLOS = {
       };
     },
   },
+  "marcaje-pedro": attendanceExample("A06", "Pedro"),
+  "marcaje-juanito": attendanceExample("A11", "Juanito"),
 };

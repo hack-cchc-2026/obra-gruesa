@@ -155,6 +155,7 @@ test("the sheet fills the A4 template, escapes text and groups sources of the sa
   assert.match(html, /@page \{ size: A4/);
   assert.equal((html.match(/<main class="sheet">/g) ?? []).length, 1);
   assert.doesNotMatch(html, /<!-- HOJA -->/);
+  assert.doesNotMatch(html, /simulad|\bdemo\b|de prueba/i);
   assert.match(html, /&lt;script&gt;/);
   assert.doesNotMatch(html, /<b><script>/);
   assert.match(html, /<li><b>WhatsApp<\/b> Luis \(capataz\) 21 dic 09:12; Jorge \(capataz\) 21 dic 10:20<\/li>/);

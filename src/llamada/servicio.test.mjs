@@ -173,6 +173,25 @@ test("the dispatcher rejects unknown tools, tools not allowed and ids from anoth
   assert.equal(store.get("llamadas", llamada_id).decisiones.length, 0);
 });
 
+for (const [motivo, contexto, nota] of [
+  ["marcaje_pendiente", {}, "No puedo avisar ahora"],
+  ["foto_pendiente", { worker_id: "T16" }, "No puedo mandar la foto"],
+]) {
+  test(`${motivo} accepts a refusal without changing attendance`, async () => {
+    const workers = store.all("workers");
+    const { llamada_id } = await llamar({ to_actor_id: "A06", motivo, contexto, ensayo: true }, store);
+    answer(llamada_id);
+    const { outcome } = await dispatch(llamada_id, "descartar", { nota }, store);
+    assert.equal(outcome.titulo, "Recordatorio sin confirmar");
+    assert.equal(outcome.destacado, nota);
+    assert.deepEqual(store.all("workers"), workers);
+    const reminder = store.get("llamadas", llamada_id);
+    assert.match(reminder.variables.acciones, /descartar\(nota\)/);
+    assert.equal(reminder.botones.si.label, "Recibido");
+    assert.equal(reminder.botones.no.tool, "descartar");
+  });
+}
+
 test("llamar rejects unknown actions and a phone transport without its env vars", async () => {
   const base = await EJEMPLOS.incidencia.build(store);
   await rejects(llamar({ ...base, acciones_permitidas: ["confirmar_accion", "pagar"] }, store), 400);
@@ -183,6 +202,7 @@ test("the voice agent declares every client action and its arguments", () => {
   const params = Object.fromEntries(CONFIG.tools.map(t => [t.name, Object.keys(t.parameters.properties)]));
   assert.deepEqual(Object.keys(params).sort(), Object.keys(ACTIONS).sort());
   assert.deepEqual(params, {
+    confirmar_recordatorio: [],
     mover_partida: ["finding_id", "nueva_hora", "option"],
     confirmar_accion: ["finding_id", "option"],
     descartar: ["finding_id", "nota"],
