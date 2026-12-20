@@ -95,3 +95,11 @@ test("the fuentes routes load, add, stream and clear the sources", { timeout: 15
   const vacio = await json("/api/fuentes", { method: "DELETE" });
   assert.deepEqual(vacio.body, { fuentes: [], evidencias: [], planificacion: null });
 });
+
+test("the server serves the shared recommendation rules as a browser module", { timeout: 10000 }, async (t) => {
+  const base = await startServer(t);
+  const res = await fetch(new URL("/recomendar.js", base));
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type"), /^text\/javascript/);
+  assert.match(await res.text(), /export function recommend\(/);
+});
