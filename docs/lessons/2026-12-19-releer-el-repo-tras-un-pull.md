@@ -43,3 +43,4 @@ cambiar el repo mientras tanto.
 
 - 2026-12-19, `agente/diego/glosario-compartido`, PR #23: `.claude/settings.json` sobrescrito sin leer; se
   corrigió fusionando la configuración del plugin antes del commit.
+- 2026-12-20, `Larraguibel/claude-code-migration` (sesión lincoln), PR #81: al retomar la sesión leyó `AGENTS.md` de un checkout 13 commits detrás de `main` y no vio la sección "Context and learning" de #72 hasta que Diego dijo "Estábamos leyendo mal los docs"; se corrigió con fast-forward a `de1188e` y leyendo las reglas desde `origin/main`.
