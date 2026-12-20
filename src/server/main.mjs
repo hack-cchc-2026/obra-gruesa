@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { createServer } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
 import { basename, dirname, join, extname, normalize } from "node:path";
@@ -29,18 +30,7 @@ const PAGES = [
   { prefix: "/reporte", dir: "reporte" },
 ];
 
-export async function start({ port = PORT, store = createStore() } = {}) {
-  if (!store.meta().now) store.replace(buildSeed());
-  // Keep saved scenes intact when upgrading from the original photo seed.
-  if (store.get("messages", "M13")?.photo === "foto-05.jpg") {
-    const { text } = buildSeed().messages.find((m) => m.id === "M13");
-    for (const update of store.all("site_updates")) {
-      if (update.message_id === "M13" && update.raw?.photo === "foto-05.jpg") {
-        store.update("site_updates", update.id, { source_kind: "entered", raw: { text } });
-      }
-    }
-    store.update("messages", "M13", { text, photo: null });
-  }
+export async function start({ port = PORT, store = createStore(), reset = false } = {}) {
   const routes = await loadRoutes();
 
   const server = createServer(async (req, res) => {
@@ -76,9 +66,31 @@ export async function start({ port = PORT, store = createStore() } = {}) {
     }
   });
 
-  await new Promise((resolve) => server.listen(port, process.env.HOST || "127.0.0.1", resolve));
-  console.log(`Torre de control en http://localhost:${server.address().port}/manana`);
+  const host = reset ? "127.0.0.1" : process.env.HOST || "127.0.0.1";
+  server.listen(port, host);
+  await once(server, "listening");
+  try {
+    prepareScene(store, reset);
+  } catch (error) {
+    server.close();
+    throw error;
+  }
+  console.log(`Torre de control en http://${host}:${server.address().port}/manana`);
   return { server, store };
+}
+
+function prepareScene(store, reset) {
+  if (reset || !store.meta().now) store.replace(buildSeed());
+  // Keep saved scenes intact when upgrading from the original photo seed.
+  if (store.get("messages", "M13")?.photo === "foto-05.jpg") {
+    const { text } = buildSeed().messages.find((m) => m.id === "M13");
+    for (const update of store.all("site_updates")) {
+      if (update.message_id === "M13" && update.raw?.photo === "foto-05.jpg") {
+        store.update("site_updates", update.id, { source_kind: "entered", raw: { text } });
+      }
+    }
+    store.update("messages", "M13", { text, photo: null });
+  }
 }
 
 async function loadRoutes() {
@@ -147,4 +159,8 @@ function loadEnv(file) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) start();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const reset = process.argv.includes("--reset");
+  if (reset) process.env.LLM_MODE = "cache";
+  await start({ reset });
+}

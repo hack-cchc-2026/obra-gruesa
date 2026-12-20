@@ -15,7 +15,7 @@ test("the local server accepts only single image names for photos", async (t) =>
       resolve(res.statusCode);
     }).on("error", reject);
   });
-  for (const file of ["..%2F..%2Fpackage.json", "%2e%2e%2ffotos%2ffoto-01.jpg",
+  for (const file of ["..%2F..%2F.env", "..%2F..%2Fpackage.json", "%2e%2e%2ffotos%2ffoto-01.jpg",
     "%2e%2e", "%2Ffoto-01.jpg", "foto-05.jpg"]) {
     assert.equal(await status(file), 404, file);
   }
@@ -37,4 +37,33 @@ test("startup replaces the retired attachment without resetting a saved scene", 
   assert.ok(message.text);
   assert.deepEqual(store.get("site_updates", "U-M13").raw, { text: message.text });
   assert.equal(store.meta().scene_step, 4);
+});
+
+test("demo reset restores the 18:15 scene on loopback even with a network HOST", async (t) => {
+  const store = createStore({ persist: false });
+  store.setMeta({ now: "2026-12-22T10:00:00Z", scene_step: 4 });
+  store.insert("findings", { id: "C-old", state: "whatsapp_enviado" });
+  const previous = process.env.HOST;
+  process.env.HOST = "0.0.0.0";
+  t.after(() => {
+    if (previous === undefined) delete process.env.HOST;
+    else process.env.HOST = previous;
+  });
+  const { server } = await start({ port: 0, store, reset: true });
+  t.after(() => server.close());
+  assert.equal(store.meta().now, "2026-12-21T21:15:00Z");
+  assert.equal(store.meta().scene_step, 1);
+  assert.deepEqual(store.all("findings"), []);
+  assert.ok(store.all("messages").length > 0);
+  assert.equal(server.address().address, "127.0.0.1");
+});
+
+test("a busy demo port leaves the previous scene intact", async (t) => {
+  const { server } = await start({ port: 0, store: createStore({ persist: false }), reset: true });
+  t.after(() => server.close());
+  const store = createStore({ persist: false });
+  store.setMeta({ now: "2026-12-22T10:00:00Z", scene_step: 4 });
+  const before = store.snapshot();
+  await assert.rejects(start({ port: server.address().port, store, reset: true }), { code: "EADDRINUSE" });
+  assert.deepEqual(store.snapshot(), before);
 });
