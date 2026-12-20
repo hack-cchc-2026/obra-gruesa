@@ -93,6 +93,29 @@ global_models(None, None, None, 1)
   assert.equal(run.stderr.trim(), "El modo --global requiere pycolmap 4.2.1. Consulta README.md.");
 });
 
+test("sequential matching only enables loop detection when supplied a vocabulary tree", (t) => {
+  const run = spawnSync("python3", ["-B", "-c", `
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from reconstruir import prepare_global_features
+
+options = lambda **values: SimpleNamespace(loop_detection=False, vocab_tree_path=None, **values)
+colmap = Mock(SequentialPairingOptions=options)
+with patch.dict("sys.modules", pycolmap=colmap):
+    for vocab in (None, Path("vocab-faiss.bin")):
+        prepare_global_features(Path("frames"), Path("frames.db"), 3, vocab)
+        pairing = colmap.match_sequential.call_args.args[2]
+        assert pairing.overlap == 14
+        assert pairing.loop_detection == (vocab is not None)
+        assert pairing.vocab_tree_path == vocab
+`], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" });
+  if (run.error?.code === "ENOENT") return t.skip("python3 no está instalado");
+  assert.ifError(run.error);
+  assert.equal(run.status, 0, run.stderr);
+});
+
 test("full resolution disables all pipeline downscaling for a video or frame folder", (t) => {
   const run = spawnSync("python3", ["-B", "-c", `
 from pathlib import Path

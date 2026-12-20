@@ -111,6 +111,19 @@ test("a splat uses its supplied route and releases its buffers when switching pe
   assert.equal(disposed, true);
 });
 
+test("a splat levels the model and recorded walk together", () => {
+  const { view, camera } = testScene();
+  const splat = new THREE.Group();
+  splat.getBoundingBox = () => new THREE.Box3(new THREE.Vector3(-2, -2, -2), new THREE.Vector3(2, 2, 2));
+  view.setVisible(true);
+  view.setMode("walk");
+  view.setModel(splat, false, [{ position: [1, 0, 0], direction: [0, 0, -1], up: [1, 0, 0] }]);
+  const up = new THREE.Vector3(1, 0, 0).applyQuaternion(splat.quaternion);
+  assert.ok(up.distanceTo(new THREE.Vector3(0, 1, 0)) < 1e-10);
+  assert.ok(camera().position.distanceTo(up) < 1e-10);
+  assert.ok(camera().getWorldDirection(new THREE.Vector3()).distanceTo(new THREE.Vector3(0, 0, -1)) < 1e-10);
+});
+
 test("route arrows glide through the registered camera stops and back", () => {
   const { view, camera, nextFrame } = testScene();
   const scan = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3));

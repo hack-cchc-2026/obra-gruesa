@@ -110,19 +110,26 @@ se instaló con micromamba, apunta `CUDA_HOME` a ese directorio y agrega
 en un solo proceso para evitar que dos compilaciones se borren entre sí.
 
 ```sh
-TORCH_CUDA_ARCH_LIST=7.5 MAX_JOBS=4 python simple_trainer.py mcmc --data-dir "$CORRIDA/sfm/dataset" --data-factor 1 --result-dir "$CORRIDA/entrenamiento" --disable-viewer --disable-video --no-normalize-world-space --max-steps 7000 --eval-steps 7000 --save-ply --ply-steps 7000 --strategy.cap-max 300000 --strategy.refine-stop-iter 7000
+TORCH_CUDA_ARCH_LIST=7.5 MAX_JOBS=4 python simple_trainer.py mcmc --data-dir "$CORRIDA/sfm/dataset" --data-factor 1 --result-dir "$CORRIDA/entrenamiento" --disable-viewer --disable-video --no-normalize-world-space --max-steps 30000 --eval-steps 30000 --save-ply --ply-steps 30000 --strategy.cap-max 300000 --strategy.refine-stop-iter 30000
 ```
 
-Guarda PSNR y SSIM de las vistas reservadas, iteraciones, duración y número de splats.
+Guarda PSNR, SSIM y LPIPS de las vistas reservadas, iteraciones, duración y número de splats.
 Exporta el PLY revisado a SPZ con `ply_to_spz entrada.ply modelo.spz` del
 [conversor de Niantic](https://github.com/nianticlabs/spz). Conserva el mismo
 sistema de coordenadas que las poses de COLMAP (sin normalizar en el
 entrenamiento). Copia el modelo aprobado y su `paradas.json` a
 `$RECONSTRUCTIONS_DIR/r1/` para Antes o `$RECONSTRUCTIONS_DIR/r2/` para Después.
+Las paradas nuevas incluyen la vertical de cada cámara. El visor endereza
+modelo y paradas con la vertical promedio, igual que el exportador GLB.
 **Caminar** usa esas paradas para avanzar o retroceder. No simula colisiones
 ni vincula posiciones entre dos reconstrucciones no calibradas.
 
 ### Prueba con los dos videos
+
+Para probar cierres de recorrido con PyCOLMAP 4.2.1, usa el
+[índice SIFT FAISS de COLMAP](https://github.com/colmap/colmap/releases/download/3.11.1/vocab_tree_faiss_flickr100K_words256K.bin)
+con `poses-splats.py --vocab-tree "$VOCAB"`. Sin esa opción se conserva
+el emparejamiento secuencial original.
 
 Después de revisar los cuadros, se conservaron los siguientes tramos. Lo
 demás quedó fuera, con margen alrededor de dormitorios amoblados y de otras
@@ -147,6 +154,49 @@ poses y la nube dispersa de partida se estimaron con todos los cuadros del tramo
 La primera corrida incluye 343.54 s de compilación CUDA. En Después se ven
 zonas borrosas y huecos; el resultado no es un recorrido fotorrealista de la
 casa completa. Los modelos y las capturas de la prueba quedan fuera de Git.
+
+### Segunda prueba de poses
+
+Con los mismos cortes, `--fps 4 --min-sharpness 16` retuvo 160 cuadros de
+Antes y 158 de Después. Probamos secuencial con cierres y mapeo global, y
+VGGT-1B como fuente de poses. VGGT corrió en FP16 a 518 px, en bloques de
+12 cuadros con seis en común. Refinamos sus poses con puntos triangulados
+desde las correspondencias de COLMAP y descartamos vistas con menos de
+diez puntos observados después del ajuste.
+
+| Método | Antes: vistas / error | Después: vistas / error |
+| --- | --- | --- |
+| Global original | 24/120 · 1.031 px | 56/146 · 0.957 px |
+| Secuencial con cierres + global | 48/160 · 1.240 px | 57/158 · 1.078 px |
+| VGGT + triangulación y ajuste | 110/160 · 0.873 px | 118/158 · 0.886 px |
+
+El conteo de VGGT suma vistas de varios tramos: su mayor grupo unido por
+puntos compartidos tiene 44 vistas en Antes y 46 en Después. En el ensayo
+con cierres, los mayores grupos tienen 45 y 48, frente a 24 y 56 del
+original. Un total mayor no implica un paseo continuo ni menor error de
+renderizado. Los errores se calculan sobre las observaciones de cada
+reconstrucción, no sobre un conjunto común.
+
+A 7.000 iteraciones, VGGT obtuvo 7.023 dB / 0.0136 SSIM / 1.009 LPIPS en
+Antes y 16.568 dB / 0.7015 SSIM / 0.692 LPIPS en Después. No se conservaron
+esas poses: el mayor conteo no dio una mejora en las vistas reservadas. Con
+cierres, Después dio 18.616 dB / 0.7243 SSIM / 0.472 LPIPS a 7.000 pasos.
+La prueba reservó uno de cada ocho cuadros ordenados en cada modelo; las
+vistas reservadas no son las mismas entre métodos.
+
+| Captura y poses | Vistas reservadas | PSNR | SSIM | LPIPS | Iteraciones | Entrenamiento | Tiempo total |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Antes, global original | 3 | 31.512 dB | 0.9482 | 0.105 | 30.000 | 2.871,84 s | 2.884,13 s |
+| Antes, global con cierres | 6 | 23.359 dB | 0.8311 | 0.241 | 30.000 | 2.477,61 s | 2.489,42 s |
+| Después, global original | 7 | 22.832 dB | 0.7804 | 0.222 | 30.000 | 2.488,76 s | 2.507,63 s |
+
+Conservamos las poses globales originales y los splats de 30.000 pasos en
+ambas capturas. Con las mismas vistas reservadas, mejoraron frente a sus
+versiones de 7.000. Cada modelo llegó al tope de 300.000 splats. Los tiempos
+incluyen la carga de otras corridas concurrentes; no se repitió la
+compilación CUDA de 343,54 s. La vertical promedio corrigió una inclinación
+de 42,4° en Después, pero siguen visibles zonas borrosas y huecos. No aumentó
+la cobertura del paseo que se conserva.
 
 ## Material de Clorinda
 

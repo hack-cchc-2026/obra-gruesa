@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pycolmap
 
-from reconstruir import global_models, prepare_global_features
+from reconstruir import map_global, prepare_global_features
 
 
 def viewpoints(model):
@@ -12,9 +12,11 @@ def viewpoints(model):
         if not image.has_pose:
             continue
         camera_to_world = image.cam_from_world().inverse()
+        rotation = camera_to_world.rotation.matrix()
         yield {
             "position": camera_to_world.translation.tolist(),
-            "direction": camera_to_world.rotation.matrix()[:, 2].tolist(),
+            "direction": rotation[:, 2].tolist(),
+            "up": (-rotation[:, 1]).tolist(),
         }
 
 
@@ -25,19 +27,22 @@ def main():
     parser.add_argument("--mapper", choices=("global", "incremental"), default="global")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--anchor")
+    parser.add_argument("--vocab-tree", type=Path, help="Índice visual para detectar cierres de recorrido")
     args = parser.parse_args()
     frames, output = args.frames.resolve(), args.output.resolve()
     inputs = sum(p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"} for p in frames.iterdir())
     if inputs < 3 or args.threads < 1:
         parser.error("Se necesitan al menos tres cuadros y un hilo.")
+    if args.vocab_tree and not args.vocab_tree.is_file():
+        parser.error("--vocab-tree requiere un índice visual existente.")
     output.mkdir(parents=True, exist_ok=False)
     sparse = output / "componentes"
     sparse.mkdir()
     db = output / "frames.db"
+    prepare_global_features(frames, db, args.threads, args.vocab_tree)
     if args.mapper == "global":
-        global_models(frames, db, sparse, args.threads)
+        map_global(pycolmap, frames, db, sparse, args.threads)
     else:
-        prepare_global_features(frames, db, args.threads)
         options = pycolmap.IncrementalPipelineOptions(num_threads=args.threads, min_model_size=3, random_seed=42)
         pycolmap.incremental_mapping(db, frames, sparse, options)
     candidates = []

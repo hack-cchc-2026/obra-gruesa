@@ -207,13 +207,23 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
     if (model === capture.children[0] || (!model && !scan)) return;
     if (model) {
       const splat = splatViewpoints !== undefined;
-      if (splat) model.updateMatrixWorld();
+      const anchor = model.getObjectByName("Recorrido");
+      let viewpoints = splat ? splatViewpoints : anchor?.userData.viewpoints ? JSON.parse(anchor.userData.viewpoints) : [];
+      if (splat) {
+        const up = new THREE.Vector3();
+        for (const pose of viewpoints) if (pose.up) up.add(new THREE.Vector3(...pose.up).normalize());
+        if (up.lengthSq() > 1e-10) {
+          const level = new THREE.Quaternion().setFromUnitVectors(up.normalize(), new THREE.Vector3(0, 1, 0));
+          model.quaternion.premultiply(level);
+          const rotate = (v) => new THREE.Vector3(...v).applyQuaternion(level).toArray();
+          viewpoints = viewpoints.map(({ position, direction }) => ({ position: rotate(position), direction: rotate(direction) }));
+        }
+        model.updateMatrixWorld();
+      }
       const assetBounds = splat
         ? model.getBoundingBox().applyMatrix4(model.matrixWorld)
         : new THREE.Box3().setFromObject(model, true);
       if (assetBounds.isEmpty()) { disposeModel(model); throw new Error("Modelo 3D vacío"); }
-      const anchor = model.getObjectByName("Recorrido");
-      const viewpoints = splat ? splatViewpoints : anchor?.userData.viewpoints ? JSON.parse(anchor.userData.viewpoints) : [];
       const routeBounds = new THREE.Box3();
       if (splat) for (const { position } of viewpoints) routeBounds.expandByPoint(new THREE.Vector3(...position));
       const routeSize = routeBounds.getSize(new THREE.Vector3()).length();

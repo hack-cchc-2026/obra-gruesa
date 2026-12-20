@@ -294,12 +294,13 @@ async function loadSplatViewpoints(base, files) {
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const poses = await response.json();
   const isVector = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
-  if (!Array.isArray(poses) || !poses.every((p) => isVector(p?.position) && isVector(p?.direction) && Math.hypot(...p.direction) > 0)) {
+  if (!Array.isArray(poses) || !poses.every((p) => isVector(p?.position) && isVector(p?.direction)
+    && Math.hypot(...p.direction) > 0 && (p.up === undefined || isVector(p.up)))) {
     throw new Error("Paradas de la reconstrucción no válidas");
   }
   const orient = ([x, y, z], scale = 1) => [x / scale, -y / scale, -z / scale];
-  return poses.map(({ position, direction }) => ({
-    position: orient(position), direction: orient(direction, Math.hypot(...direction)),
+  return poses.map(({ position, direction, up }) => ({
+    position: orient(position), direction: orient(direction, Math.hypot(...direction)), up: up && orient(up),
   }));
 }
 async function showPlanView(view, entry) {
