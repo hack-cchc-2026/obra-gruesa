@@ -230,6 +230,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
         <label class="fz-field">Nombre<input name="nombre" maxlength="60" autocomplete="off" required></label>
         <label class="fz-field">Teléfono<input name="telefono" type="tel" inputmode="tel" maxlength="20" placeholder="+56 9 1234 5678" autocomplete="off" required></label>
         <button type="submit" class="fz-btn primary">Agregar contacto</button>
+        <p class="fz-status fz-contact-status" data-contact-status role="status"></p>
       </form>
       <ul class="fz-contacts" data-contactos></ul>
     </details>
@@ -480,17 +481,23 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
   });
 
   const form = $("[data-contacto]");
+  const contactStatus = (message, kind) => {
+    const feedback = $("[data-contact-status]");
+    feedback.textContent = message;
+    feedback.classList.toggle("err", kind === "err");
+    feedback.classList.toggle("ok", kind === "ok");
+  };
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const nombre = form.nombre.value.trim().slice(0, 60);
     const telefono = cleanPhone(form.telefono.value);
-    if (!nombre) return status("Falta el nombre del contacto.", "err");
-    if (!telefono) return status("El teléfono necesita entre 8 y 15 dígitos, por ejemplo +56 9 1234 5678.", "err");
+    if (!nombre) return contactStatus("Falta el nombre del contacto.", "err");
+    if (!telefono) return contactStatus("El teléfono necesita entre 8 y 15 dígitos, por ejemplo +56 9 1234 5678.", "err");
     contacts = [...contacts.filter((c) => c.telefono !== telefono), { nombre, telefono }];
     saveContacts(contacts);
     form.reset();
     renderContacts();
-    status(`Guardé a ${nombre} en los contactos de esta pestaña.`, "ok");
+    contactStatus(`Guardé a ${nombre} en los contactos de esta pestaña.`, "ok");
   });
   $("[data-autores]").addEventListener("click", (e) => {
     const chip = e.target.closest("[data-autor]");
@@ -504,7 +511,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     const [gone] = contacts.splice(Number(btn.dataset.quitar), 1);
     saveContacts(contacts);
     renderContacts();
-    status(`Se quitó a ${gone.nombre}.`, "ok");
+    contactStatus(`Se quitó a ${gone.nombre}.`, "ok");
   });
 
   renderList();
