@@ -134,3 +134,15 @@ export function tomorrowRisks({ obra, changes, plan_update, observaciones = [], 
     ...card, blocked_by: cardIds.get(blockerByItem.get(card.item_id)) ?? null,
   }));
 }
+
+export function reviewedRisks({ obra, changes = [], plan, risks, decisions = {}, observaciones = [] }) {
+  if (!risks || !plan) return risks;
+  const excluded = (id) => decisions[id] === 'rechazado' || decisions[id] === 'por_revisar';
+  const items = plan.items.filter((i) => !(i.evidence_change_ids?.length && i.evidence_change_ids.every(excluded)));
+  const constraints = (plan.constraints ?? []).filter((c) => !excluded(c.evidence_change_id));
+  if (items.length === plan.items.length && constraints.length === (plan.constraints?.length ?? 0)) return risks;
+  const updated = tomorrowRisks({ obra, changes: changes.filter((c) => !excluded(c.id)), plan_update: { items, constraints }, observaciones });
+  const existingIds = new Map(risks.map(({ item_id, id }) => [item_id, id]));
+  const newIds = new Map(updated.map(({ item_id, id }) => [id, existingIds.get(item_id) ?? `M-${item_id}`]));
+  return updated.map((card) => ({ ...card, id: newIds.get(card.id), blocked_by: newIds.get(card.blocked_by) ?? null }));
+}

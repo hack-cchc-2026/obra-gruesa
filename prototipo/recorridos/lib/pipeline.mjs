@@ -27,15 +27,23 @@ export async function findCachedWalkthrough(video, walkthroughs) {
 // Stand-ins: they return the fixtures, re-pointed at the walkthrough being read, so the server and
 // the page run before the real modules land.
 const STAND_INS = {
-  async readWalkthrough({ walkthrough, onFrame }) {
+  async readWalkthrough({ walkthrough, cachedWalkthrough, onFrame }) {
     const expected = await fixture("front_states.r2.json");
+    const fixtureId = cachedWalkthrough?.id ?? walkthrough.id;
+    const publicEvidence = ["r1", "r2"].includes(fixtureId) && walkthrough.dir === path.join(DATA, "recorridos", fixtureId, "frames")
+      ? await readJson(path.join(DATA, "lectura", `front_states.${fixtureId}.json`))
+      : [];
+    const publicFiles = new Set(publicEvidence.filter((s) => s.frame).map((s) => s.frame));
     const times = walkthrough.frames.map((f) => f.t);
     for (let i = 0; i < times.length; i += BATCH_SIZE) {
       const batch = times.slice(i, i + BATCH_SIZE);
       const observaciones = expected
         .filter((s) => s.frame_t !== null && batch.includes(s.frame_t))
         .map(({ frame_t, kind, front_id, item_id, constraint_id, state, observed, box, confidence }) => ({ frame_t, kind, front_id, item_id, constraint_id, state, observed, box, confidence }));
-      await onFrame({ frames: batch, observaciones });
+      const cuadros = walkthrough.frames.slice(i, i + BATCH_SIZE)
+        .filter((f) => publicFiles.has(f.file))
+        .map(({ t }) => ({ t, private: false }));
+      await onFrame({ frames: batch, observaciones, cuadros });
     }
     return expected.map((s) => ({ ...s, id: s.id.replace(/^r2/, walkthrough.id), walkthrough_id: walkthrough.id }));
   },
@@ -119,12 +127,16 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, cache
     let aviso;
     const after = await modules.readWalkthrough({
       walkthrough: reading,
+      cachedWalkthrough,
       obra,
       previous_states: cachedWalkthrough?.id === "r1" ? [] : before,
-      onFrame: async ({ frames: batch, observaciones, fromCache }) => {
+      onFrame: async ({ frames: batch, observaciones, cuadros = [], fromCache }) => {
         const wait = batchPace - (Date.now() - batchStart);
         if (wait > 0) await sleep(wait);
-        emit("lectura.lote", { frames: batch, observaciones, desde_cache: sources["leer.mjs"] === "real" && fromCache === true });
+        emit("lectura.lote", {
+          frames: batch, observaciones, cuadros: cuadros.map(({ t, private: isPrivate }) => ({ t, private: isPrivate })),
+          desde_cache: sources["leer.mjs"] === "real" && fromCache === true,
+        });
         batchStart = Date.now();
       },
     }).catch((error) => {

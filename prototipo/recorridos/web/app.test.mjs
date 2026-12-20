@@ -27,6 +27,42 @@ test("review evidence plays an uploaded video while preserving a frame-only fall
   assert.deepEqual(panelModule.cardSources({ ...args, frame: null }), []);
 });
 
+test("the mosaic and scanner show only frames classified as public", () => {
+  const tiles = [];
+  const scanner = {};
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, clearInterval() {}, setInterval() {},
+    document: {
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        "#mosaic": { insertAdjacentHTML: (_, html) => tiles.push(html) },
+        "#scan-img": scanner,
+      })[selector] ?? (selector.startsWith(".m-tile") ? null : {}),
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    S.run = { id: "r2" };
+    renderTabbar = setLoad = updatePlanReadings = updateReadCounts = () => {};
+    for (const [t, file] of [[0, "t001.jpg"], [2, "t002.jpg"], [4, "t003.jpg"]]) {
+      HANDLERS["frames.extraido"]({ t, file, total: 3 }, true);
+    }
+  `, context);
+  assert.deepEqual(tiles, []);
+  assert.equal(scanner.src, undefined);
+  runInContext(`
+    HANDLERS["lectura.lote"]({
+      frames: [0, 2, 4], observaciones: [],
+      cuadros: [{ t: 0, private: true }, { t: 2, private: false }],
+    }, true);
+    S.front_states = [];
+    onListo();
+  `, context);
+  assert.equal(tiles.length, 1);
+  assert.match(tiles[0], /t002\.jpg/);
+});
+
 test("an unreadable splat falls back to the walkthrough mesh", async () => {
   const elements = new Map();
   const requests = [];
@@ -379,7 +415,7 @@ test("rejected changes leave the plan update and their stamps", () => {
     constraints: [{ id: "R01", evidence_change_id: "C4" }, { id: "R02", evidence_change_id: "C5" }],
     unplanned: [{ change_id: "C6" }],
   }, { C1: "rechazado", C2: "rechazado", C3: "aceptado", C4: "rechazado", C6: "rechazado" })`);
-  assert.deepEqual(pu.items[0], { id: "P01", mark: null, seen_progress: null, gap: null, discrepancy: null, evidence_change_ids: ["C1"], rejected: true });
+  assert.deepEqual(pu.items[0], { id: "P01", mark: null, seen_state: null, seen_progress: null, reported_progress: null, gap: null, discrepancy: null, evidence_change_ids: ["C1"], rejected: true });
   assert.equal(pu.items[1].mark, "en_plazo");
   assert.deepEqual(pu.constraints.map((c) => c.id), ["R02"]);
   assert.deepEqual(pu.unplanned, []);

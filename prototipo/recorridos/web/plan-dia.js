@@ -40,7 +40,7 @@ export function effectivePlan(pu, decisions = {}, reports = [], itemOf = () => n
   if (!pu) return null;
   const out = (id) => decisions[id] === "rechazado" || decisions[id] === "por_revisar";
   const fromVideo = pu.items.map((i) => (i.evidence_change_ids?.length && i.evidence_change_ids.every(out)
-    ? { ...i, mark: null, seen_progress: null, gap: null, discrepancy: null, ...(i.evidence_change_ids.some((id) => decisions[id] === "por_revisar") ? { por_revisar: true } : { rejected: true }) }
+    ? { ...i, mark: null, seen_state: null, seen_progress: null, gap: null, discrepancy: null, ...(i.evidence_change_ids.some((id) => decisions[id] === "por_revisar") ? { por_revisar: true } : { rejected: true, reported_progress: null }) }
     : i));
   const items = reports.length ? applyReports(fromVideo, reports, decisions, itemOf, today) : fromVideo;
   return {

@@ -50,6 +50,7 @@ export function evidenciasDe(observaciones, fuentes = []) {
     const f = byId.get(o.fuente_id);
     return {
       id: o.id, fuente_id: o.fuente_id, item_id: o.item_id, dice: o.dice, avance_pct: o.avance_pct, texto: o.texto,
+      ...(o.faltan_marcaciones && { faltan_marcaciones: true }),
       media: o.evidencia?.tipo === "foto" ? o.evidencia.ref : null, confianza: o.confianza,
       tipo: f?.tipo ?? o.agente, formato: f?.formato ?? null, titulo: f?.titulo ?? null,
     };

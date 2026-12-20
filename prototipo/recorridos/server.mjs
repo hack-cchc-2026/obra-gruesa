@@ -9,13 +9,13 @@ import { pipeline as streamPipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
 import { detectTipo, emptyFuentes, FuenteInvalida, loadEjemplo, TIPOS, withEjemplo, withVideo } from "./lib/fuentes.mjs";
-import { acceptedRecord } from "./lib/aceptar.mjs";
+import { acceptedRecord, cleanDecisions } from "./lib/aceptar.mjs";
 import { ask } from "./lib/llm.mjs";
 import { cargarRegistro } from "./lib/agentes/registro.mjs";
 import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
 import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo } from "./lib/orquestador.mjs";
 import { validateVideo } from "./lib/frames.mjs";
-import { tomorrowRisks } from "./lib/manana.mjs";
+import { reviewedRisks, tomorrowRisks } from "./lib/manana.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -31,6 +31,7 @@ const MODEL_NAMES = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb", "mo
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
+const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
 const COMMITTED = new Set(["r1", "r2"]);
 
 const VIDEO_TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".m4v": "video/mp4", ".webm": "video/webm" };
@@ -67,9 +68,11 @@ function freshState() {
 }
 let uploading = false;
 
+const liveWhatsApp = () => orquestador.observaciones().filter((o) => o.agente === "whatsapp" && !o.simulado);
+
 function updateLiveTomorrow(force = false) {
   if (!state.plan_update || !state.manana) return;
-  const observaciones = orquestador.observaciones().filter((o) => o.agente === "whatsapp" && !o.simulado);
+  const observaciones = liveWhatsApp();
   if (!observaciones.length && !force) return;
   state.manana = tomorrowRisks({ obra, changes: state.changes, plan_update: state.plan_update, observaciones, previousCards: state.manana });
   return state.manana;
@@ -182,14 +185,32 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req) {
+async function readBody(req, body) {
   let raw = "";
-  for await (const chunk of req) raw += chunk;
+  if (body) raw = body.toString("utf8");
+  else for await (const chunk of req) raw += chunk;
   try {
     return raw ? JSON.parse(raw) : {};
   } catch {
     throw new FuenteInvalida("El cuerpo JSON no es válido.");
   }
+}
+
+async function readSourceBody(req) {
+  if (Number(req.headers["content-length"]) > MAX_SOURCE_BYTES) return null;
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    length += chunk.length;
+    if (length > MAX_SOURCE_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, length);
+}
+
+function sourceTooLarge(res) {
+  res.setHeader("connection", "close");
+  return send(res, 413, { mensaje: "La fuente supera el límite de 5 MB." });
 }
 
 async function serveFile(res, file, cache = "no-cache", range) {
@@ -313,11 +334,14 @@ const routes = [
   // The browser and the node tests share one copy of the recommendation rules. Served from lib/
   // instead of a symlink in web/, which git checks out as a plain text file on Windows.
   ["GET", /^\/recomendar\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "recomendar.mjs"))],
+  ["GET", /^\/manana-risks\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "manana.mjs"))],
 
   ["GET", /^\/api\/fuentes$/, (req, res) => send(res, 200, fuentes)],
 
   ["POST", /^\/api\/fuentes\/whatsapp$/, async (req, res) => {
-    const entrada = await readBody(req);
+    const body = await readSourceBody(req);
+    if (body === null) return sourceTooLarge(res);
+    const entrada = await readBody(req, body);
     const result = await runAgent(registro.porTipo("whatsapp"), {
       texto: entrada?.texto ?? entrada?.text, actor_id: entrada?.actor_id, item_id: entrada?.item_id,
     });
@@ -334,14 +358,14 @@ const routes = [
   }],
 
   ["POST", /^\/api\/fuentes$/, async (req, res, url) => {
+    const body = await readSourceBody(req);
+    if (body === null) return sourceTooLarge(res);
     let input;
     if (String(req.headers["content-type"]).startsWith("application/json")) {
-      input = await readBody(req);
+      input = await readBody(req, body);
     } else {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      if (!chunks.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
-      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: Buffer.concat(chunks) };
+      if (!body.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
+      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: body };
     }
     try {
       const nombre = path.basename(input.nombre || "archivo");
@@ -357,7 +381,7 @@ const routes = [
   }],
 
   ["DELETE", /^\/api\/fuentes$/, async (req, res) => {
-    const hadLive = orquestador.observaciones().some((o) => o.agente === "whatsapp" && !o.simulado);
+    const hadLive = liveWhatsApp().length > 0;
     setFuentes(emptyFuentes());
     await orquestador.quitarFuentes();
     if (hadLive) {
@@ -388,8 +412,10 @@ const routes = [
   }],
 
   ["POST", /^\/api\/seguir$/, async (req, res) => {
-    const { manana_id, to_id } = await readBody(req);
-    const risk = state.manana?.find((m) => m.id === manana_id);
+    const { manana_id, to_id, decisiones } = await readBody(req);
+    const risks = reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana,
+      decisions: cleanDecisions(decisiones ?? state.decisiones), observaciones: liveWhatsApp() });
+    const risk = risks?.find((m) => m.id === manana_id);
     const follow = risk?.follow.find((f) => f.to_id === to_id);
     if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
     const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
