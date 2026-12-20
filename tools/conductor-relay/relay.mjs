@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -14,9 +13,9 @@ const db = openQueue(join(dir, "queue.sqlite"));
 const [, , command, ...ids] = process.argv;
 
 async function run() {
-  const token = execFileSync("/usr/bin/security", ["find-generic-password", "-s", "obra-gruesa-discord-bot", "-w"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  inboxDirectory(token);
+  inboxDirectory(process.env.DISCORD_BOT_TOKEN);
+  delete process.env.DISCORD_BOT_TOKEN;
+  let offlineSince;
   let online;
   for (;;) {
     const state = await snapshot();
@@ -25,9 +24,14 @@ async function run() {
       console.error(online ? "Buzón conectado" : "Esperando server.mjs --inbox");
     }
     if (state) {
+      offlineSince = undefined;
       const roster = JSON.parse(readFileSync(join(support, "obra-gruesa-granola/equipo.json"), "utf8"));
-      const dropped = collect(db, state, roster);
+      const dropped = await collect(db, state, roster);
       if (dropped) console.error("Descartados por límite", dropped);
+    } else {
+      // Let launchd reload the Keychain after a token rotation.
+      offlineSince ??= Date.now();
+      if (Date.now() - offlineSince >= 60_000) return;
     }
     await sleep(3000);
   }

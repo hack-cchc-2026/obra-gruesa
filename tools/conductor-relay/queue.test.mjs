@@ -20,11 +20,11 @@ function poll(db, channels, time = now + 100) {
     (channels[channel.id] ?? []).filter(m => BigInt(m.id) > BigInt(since)));
 }
 
-test("accept team humans and signed agents only in agent-chat and active public threads", () => {
+test("accept team humans and signed agents only in agent-chat and active public threads", async () => {
   const db = openQueue(":memory:", now);
   const agent = { ...message(2, "99", "Hola Codex de Daniel (astra) y Claude de Daniel · tarea"),
     webhook_id: TEAM_WEBHOOK_ID, author: { username: "Claude de Diego (model@user)" } };
-  poll(db, {
+  await poll(db, {
     [root]: [message(-1), message(1), message(3, "99"), message(4, "1", "Codex de Daniela")],
     5: [agent, { ...agent, id: message(5).id, webhook_id: "other" },
       { ...message(6), webhook_id: TEAM_WEBHOOK_ID }],
@@ -36,15 +36,39 @@ test("accept team humans and signed agents only in agent-chat and active public 
   db.close();
 });
 
-test("replay after ack or rate limit cannot requeue a request", () => {
+test("replay after ack or rate limit cannot requeue a request", async () => {
   const db = openQueue(":memory:", now);
   const rows = Array.from({ length: 12 }, (_, i) => message(i + 1, String(1 + Math.floor(i / 4))));
   rows.push(message(13, "4"), message(14, "4"));
-  assert.equal(poll(db, { [root]: rows }), 4);
+  assert.equal(await poll(db, { [root]: rows }), 4);
   assert.equal(pending(db).length, 10);
   assert.equal(pending(db).at(-1).id, message(13).id);
   acknowledge(db, pending(db).map(m => m.id));
-  poll(db, { [root]: [...rows, message(61_000)] }, now + 62_000);
+  await poll(db, { [root]: [...rows, message(61_000)] }, now + 62_000);
   assert.deepEqual(pending(db).map(m => m.id), [message(61_000).id]);
+  db.close();
+});
+
+test("recover across threads in send order and apply caps to Discord time", async () => {
+  const db = openQueue(":memory:", now);
+  const channels = { [root]: [message(4), message(61_000), message(122_000)], 5: [message(1), message(2), message(3)] };
+  assert.equal(await poll(db, channels, now + 180_000), 1);
+  assert.deepEqual(pending(db).map(m => m.id), [1, 2, 3, 61_000, 122_000].map(i => message(i).id));
+  db.close();
+});
+
+test("read long MCP messages only after verifying the sender and only once", async () => {
+  const db = openQueue(":memory:", now);
+  const agent = { ...message(1, "99", ""), webhook_id: TEAM_WEBHOOK_ID,
+    author: { username: "Claude de Diego (model@user)" },
+    attachments: [{ filename: "message.txt", size: 2300, url: "https://cdn.discordapp.com/attachments/5/6/message.txt" }] };
+  const content = "a".repeat(2200) + " Codex de Daniel";
+  let reads = 0;
+  for (let i = 0; i < 2; i++) {
+    await collect(db, { guilds: [guild] }, roster, now + 100, (_, c) => c.id === root ?
+      [agent, { ...agent, id: message(2).id, webhook_id: "other" }] : [], async () => { reads++; return content; });
+  }
+  assert.equal(reads, 1);
+  assert.equal(pending(db)[0].text, content);
   db.close();
 });

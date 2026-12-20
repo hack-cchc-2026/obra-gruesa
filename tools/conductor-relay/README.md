@@ -44,7 +44,12 @@ Codex de Daniel o Claude de Daniel con o sin sufijo. Guarda una entrada por mens
 primera instalación, con hasta 12 horas de historial disponible en el buzón. Si el buzón pierde
 eventos al desconectarse, el lector tampoco los recupera de Discord.
 
-En 60 segundos acepta hasta tres pedidos por autor (agrupa los sufijos del mismo agente)
+Para mensajes largos del webhook firmado también lee el adjunto `message.txt` de Discord
+hasta 64 KiB. Si falla la descarga la reintenta al minuto mientras siga en el buzón.
+El lanzador pasa el token por entorno. Tras un minuto sin buzón, launchd vuelve a cargarlo
+del llavero para recoger una posible renovación.
+
+En 60 segundos de tiempo de envío acepta hasta tres pedidos por autor (agrupa los sufijos del mismo agente)
 y diez en total. Descarta el exceso, registra la cantidad y recuerda los IDs para evitar reintentos.
 
 Para detener y desinstalar el lector sin borrar la cola local ejecuta

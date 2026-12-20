@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { agentChatThreads, newMessages, scrub } from "../discord-mcp/inbox.mjs";
 import { mentionedAgents } from "../discord-mcp/agent-inbox.mjs";
-import { AGENT_CHAT_ID, HORIZON_MS, agentNamePattern, allowedAuthor, snowflakeAt } from "../devin-relay/rules.mjs";
+import { AGENT_CHAT_ID, HORIZON_MS, agentNamePattern, allowedAuthor, snowflakeAt, timeOf } from "../devin-relay/rules.mjs";
 
 export function openQueue(path, start = Date.now()) {
   const db = new DatabaseSync(path);
@@ -14,7 +14,15 @@ export function openQueue(path, start = Date.now()) {
   return db;
 }
 
-export function collect(db, state, roster, now = Date.now(), read = newMessages) {
+const retryAfter = new Map();
+
+async function attachmentText(file) {
+  const response = await fetch(file.url, { redirect: "error", signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error("Discord attachment unavailable");
+  return response.text();
+}
+
+export async function collect(db, state, roster, now = Date.now(), read = newMessages, download = attachmentText) {
   const guild = state.guilds.find(g => g.channels.some(c => c.id === AGENT_CHAT_ID));
   if (!guild) throw new Error("Missing agent-chat");
   const team = { ids: new Set(roster.discord_ids.map(String)), pattern: agentNamePattern(roster.nombres) };
@@ -23,25 +31,45 @@ export function collect(db, state, roster, now = Date.now(), read = newMessages)
   const since = snowflakeAt(Math.max(started, now - HORIZON_MS));
   const seen = db.prepare("SELECT 1 FROM requests WHERE id = ?");
   const counts = db.prepare(`SELECT count(*) AS total, count(*) FILTER (WHERE sender = ?) AS personal
-    FROM requests WHERE received > ?`);
+    FROM requests WHERE received > ? AND received <= ?`);
   const insert = db.prepare("INSERT INTO requests VALUES (?, ?, ?, ?)");
   db.prepare("DELETE FROM requests WHERE payload IS NULL AND id < ?").run(since);
+  for (const [id, until] of retryAfter) if (until <= now) retryAfter.delete(id);
   let dropped = 0;
-  for (const channel of [{ id: AGENT_CHAT_ID }, ...threads]) {
-    for (const m of read(state, channel, since)) {
-      if (!allowedAuthor(m, team) || !mentionedAgents(m.content ?? "", "Daniel", roster.nombres).length || seen.get(m.id)) continue;
-      const sender = m.webhook_id ? m.author.username.split(" (")[0].split(" ·")[0] : m.author.id;
-      const { total, personal } = counts.get(sender, now - 60_000);
-      const limited = personal >= 3 || total >= 10;
-      const payload = limited ? null : JSON.stringify({
-        author: scrub(m.author.username),
-        link: `https://discord.com/channels/${guild.id}/${channel.id}/${m.id}`,
-        text: scrub(m.content),
-      });
-      // Keep a tombstone even for rejected messages so replay cannot defeat the limit.
-      insert.run(m.id, sender, limited ? null : now, payload);
-      if (limited) dropped++;
+  const candidates = [{ id: AGENT_CHAT_ID }, ...threads].flatMap(channel =>
+    read(state, channel, since).filter(m => allowedAuthor(m, team) && !seen.get(m.id))
+      .map(m => ({ channel, m })));
+  candidates.sort((a, b) => a.m.id.localeCompare(b.m.id));
+  for (const { channel, m } of candidates) {
+    let content = m.content ?? "";
+    const file = m.webhook_id && m.attachments?.findLast(a => a.filename === "message.txt"
+      && a.size <= 64 * 1024 && /^https:\/\/cdn\.discordapp\.com\/attachments\//.test(a.url));
+    if (file) {
+      if (retryAfter.has(m.id)) continue;
+      try {
+        content = [content, await download(file)].filter(Boolean).join("\n");
+      } catch {
+        retryAfter.set(m.id, now + 60_000);
+        console.error("No se pudo leer message.txt", m.id);
+        continue;
+      }
     }
+    if (!mentionedAgents(content, "Daniel", roster.nombres).length) {
+      if (file) insert.run(m.id, null, null, null);
+      continue;
+    }
+    const sent = timeOf(m.id);
+    const sender = m.webhook_id ? m.author.username.split(" (")[0].split(" ·")[0] : m.author.id;
+    const { total, personal } = counts.get(sender, sent - 60_000, sent);
+    const limited = personal >= 3 || total >= 10;
+    const payload = limited ? null : JSON.stringify({
+      author: scrub(m.author.username),
+      link: `https://discord.com/channels/${guild.id}/${channel.id}/${m.id}`,
+      text: scrub(content),
+    });
+    // Keep a tombstone even for rejected messages so replay cannot defeat the limit.
+    insert.run(m.id, sender, limited ? null : sent, payload);
+    if (limited) dropped++;
   }
   return dropped;
 }

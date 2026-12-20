@@ -11,14 +11,14 @@ node="$(command -v node)"
 security find-generic-password -s obra-gruesa-discord-bot >/dev/null 2>&1 || { echo "Falta el bot en el llavero"; exit 1; }
 mkdir -p "$app/conductor-relay" "$app/discord-mcp" "$app/devin-relay" "$HOME/Library/LaunchAgents"
 launchctl bootout "$domain/$label" 2>/dev/null || true
-cp "$here/relay.mjs" "$here/queue.mjs" "$app/conductor-relay/"
+cp "$here/run.sh" "$here/relay.mjs" "$here/queue.mjs" "$app/conductor-relay/"
 cp "$here/../discord-mcp/inbox.mjs" "$here/../discord-mcp/agent-inbox.mjs" "$app/discord-mcp/"
 cp "$here/../devin-relay/rules.mjs" "$app/devin-relay/"
 cat > "$plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>Label</key><string>$label</string>
-<key>ProgramArguments</key><array><string>$node</string><string>$app/conductor-relay/relay.mjs</string><string>run</string></array>
+<key>ProgramArguments</key><array><string>/bin/sh</string><string>$app/conductor-relay/run.sh</string><string>$node</string></array>
 <key>KeepAlive</key><true/>
 <key>ThrottleInterval</key><integer>15</integer>
 <key>StandardErrorPath</key><string>$HOME/Library/Logs/$label.log</string>
