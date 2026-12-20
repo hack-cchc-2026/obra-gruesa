@@ -33,9 +33,44 @@ export function createAvisosService({
     watchCancels.clear();
   }
 
+  function scheduleDeadline(aviso) {
+    if (aviso.estado !== "pendiente") return;
+    if (aviso.to_actor_ids.every((id) => Boolean(aviso.acuses?.[id]))) return;
+    const deadlineMs = Date.parse(aviso.deadline_at);
+    if (!Number.isFinite(deadlineMs)) return;
+    const prev = deadlineCancels.get(aviso.id);
+    if (prev) prev();
+    const cancel = clock.schedule(deadlineMs, () => escalarPorPlazo(aviso.id));
+    deadlineCancels.set(aviso.id, cancel);
+  }
+
+  function scheduleWatch(avisoId, vigilancia) {
+    if (vigilancia.estado !== "pendiente") return;
+    const targetMs = Date.parse(vigilancia.programada_at);
+    if (!Number.isFinite(targetMs)) return;
+    const prev = watchCancels.get(vigilancia.id);
+    if (prev) prev();
+    const cancel = clock.schedule(targetMs, () => evaluarVigilancia(avisoId, vigilancia.id));
+    watchCancels.set(vigilancia.id, cancel);
+  }
+
+  function rehydrateTimers() {
+    for (const aviso of store.all("avisos") || []) {
+      scheduleDeadline(aviso);
+      for (const vig of aviso.vigilancias || []) {
+        scheduleWatch(aviso.id, vig);
+      }
+    }
+  }
+
   store.on((ev) => {
-    if (ev.type === "reset" && !initializingTable) clearAllTimers();
+    if (ev.type === "reset" && !initializingTable) {
+      clearAllTimers();
+      rehydrateTimers();
+    }
   });
+
+  rehydrateTimers();
 
   function ensureTable() {
     if (Array.isArray(store.all("avisos"))) return;
@@ -133,8 +168,7 @@ export function createAvisosService({
       evento: "aviso.creado",
     });
 
-    const cancel = clock.schedule(deadlineMs, () => escalarPorPlazo(aviso.id));
-    deadlineCancels.set(aviso.id, cancel);
+    scheduleDeadline(aviso);
 
     return { aviso, messages };
   }
@@ -259,8 +293,7 @@ export function createAvisosService({
       ],
     });
 
-    const cancel = clock.schedule(target.ms, () => evaluarVigilancia(aviso.id, vigilancia.id));
-    watchCancels.set(vigilancia.id, cancel);
+    scheduleWatch(aviso.id, vigilancia);
 
     return { aviso: updated, vigilancia };
   }

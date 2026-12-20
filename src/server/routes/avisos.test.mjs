@@ -323,3 +323,55 @@ test("GET /avisos serves the dashboard HTML", async () => {
   const html = await res.text();
   assert.match(html, /Avisos · Torre de control/);
 });
+
+test("POST /api/audit preserves pending aviso deadline and watch timers", async () => {
+  await reset();
+  const clock = createFakeClock("2026-12-22T12:00:00.000Z");
+  configureAvisosService(store, { clock });
+
+  const created = await post("/api/avisos", {
+    to_actor_ids: ["A05"],
+    texto: "Confirmar canalización oficina 7",
+    plazo_min: 10,
+  });
+  const avisoId = created.json.aviso.id;
+  await post(`/api/avisos/${avisoId}/vigilar`, {
+    hora: "13:00",
+    condicion: { tipo: "restriccion_liberada", constraint_id: "R07" },
+  });
+
+  // Running audit triggers store.replace(...) which emits a reset event.
+  const auditRes = await post("/api/audit");
+  assert.equal(auditRes.status, 200);
+
+  await clock.advanceBy(10 * 60_000);
+  let stored = (await getState()).avisos.find((a) => a.id === avisoId);
+  assert.equal(stored.estado, "escalado");
+  assert.equal(stored.simulado, true);
+
+  await clock.advanceTo("2026-12-22T16:00:00.000Z");
+  stored = (await getState()).avisos.find((a) => a.id === avisoId);
+  assert.equal(stored.vigilancias[0].estado, "escalada");
+});
+
+test("reinitializing avisos service rehydrates timers for persisted pending avisos and watches", async () => {
+  await reset();
+  const clock1 = createFakeClock("2026-12-22T12:00:00.000Z");
+  configureAvisosService(store, { clock: clock1 });
+
+  const created = await post("/api/avisos", {
+    to_actor_ids: ["A03"],
+    texto: "Confirmar cuadrilla de escalera",
+    plazo_min: 15,
+  });
+  const avisoId = created.json.aviso.id;
+
+  // Simulate restart: new service instance with a new clock attached to the same persisted state.
+  const clock2 = createFakeClock("2026-12-22T12:05:00.000Z");
+  configureAvisosService(store, { clock: clock2 });
+
+  await clock2.advanceBy(10 * 60_000);
+  const stored = (await getState()).avisos.find((a) => a.id === avisoId);
+  assert.equal(stored.estado, "escalado");
+  assert.equal(stored.simulado, true);
+});
