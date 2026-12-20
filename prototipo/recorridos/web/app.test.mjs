@@ -5,6 +5,48 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("an unreadable splat falls back to the walkthrough mesh", async () => {
+  const elements = new Map();
+  const requests = [];
+  const warnings = [];
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, requests,
+    console: { warn: (message) => warnings.push(message) },
+    document: {
+      querySelectorAll: () => [],
+      querySelector(selector) {
+        if (!elements.has(selector)) elements.set(selector, {});
+        return elements.get(selector);
+      },
+    },
+    fetch: (url) => url.endsWith("/modelos") ? Promise.resolve({
+      ok: true,
+      json: async () => ({ files: ["modelo.spz", "modelo.ply", "modelo.glb"] }),
+    }) : new Promise(() => {}),
+  });
+  runInContext(app, context);
+  await runInContext(`
+    S.run = { id: "r2" };
+    plan.view = "3d";
+    plan.scene = {
+      async loadSplat(url) { requests.push(url); throw new Error("Cannot read splat"); },
+      setModel(model, aligned) { if (model) requests.push({ model, aligned }); },
+    };
+    renderPlanNavigation = () => {};
+    loadPlanMesh = async (url) => url;
+    refreshPlanModel();
+  `, context);
+  assert.deepEqual(requests.slice(0, 2), [
+    "/api/recorridos/r2/modelos/modelo.spz",
+    "/api/recorridos/r2/modelos/modelo.ply",
+  ]);
+  assert.equal(requests[2].model, "/api/recorridos/r2/modelos/modelo.glb");
+  assert.equal(requests[2].aligned, false);
+  assert.equal(runInContext("plan.hasModel", context), true);
+  assert.match(elements.get("#plan-source").textContent, /^Reconstrucción parcial/);
+  assert.equal(warnings.length, 2);
+});
+
 function planPlacement(canStandOnPlan = () => true) {
   const listeners = new Map();
   const context = createContext({

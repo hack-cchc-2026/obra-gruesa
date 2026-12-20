@@ -288,6 +288,10 @@ function showPlanLevel(level) {
 function loadPlanScene() {
   return import("./plan-scene.js");
 }
+async function loadPlanMesh(url) {
+  const { GLTFLoader } = await import("/vendor/addons/loaders/GLTFLoader.js");
+  return (await new GLTFLoader().loadAsync(url)).scene;
+}
 async function loadSplatViewpoints(base, files) {
   if (!files.includes("paradas.json")) return [];
   const response = await fetch(`${base}/paradas.json`);
@@ -415,9 +419,8 @@ async function refreshPlanModel() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const { files } = await response.json();
     if (request !== plan.modelRequest || plan.view !== "3d") return;
-    const splat = ["modelo.spz", "modelo.ply"].find((name) => files.includes(name));
-    const aligned = !splat && files.includes(floor);
-    if (!splat && !aligned && !files.includes("modelo.glb")) {
+    const candidates = ["modelo.spz", "modelo.ply", floor, "modelo.glb"].filter((name) => files.includes(name));
+    if (!candidates.length) {
       source.textContent = "Reconstrucción no disponible · Esquema no a escala";
       return;
     }
@@ -425,25 +428,31 @@ async function refreshPlanModel() {
     button.textContent = plan.showModel ? "Ver esquema" : "Ver reconstrucción";
     if (!plan.showModel) return;
     source.textContent = "Cargando reconstrucción…";
-    let scene, poses;
-    if (splat) {
-      poses = await loadSplatViewpoints(base, files);
-      if (request !== plan.modelRequest || plan.view !== "3d") return;
-      scene = await plan.scene.loadSplat(`${base}/${splat}`);
-    } else {
-      const { GLTFLoader } = await import("/vendor/addons/loaders/GLTFLoader.js");
-      ({ scene } = await new GLTFLoader().loadAsync(`${base}/${aligned ? floor : "modelo.glb"}`));
+    for (const [index, name] of candidates.entries()) {
+      try {
+        const splat = !name.endsWith(".glb");
+        const aligned = name === floor;
+        const poses = splat ? await loadSplatViewpoints(base, files) : undefined;
+        if (request !== plan.modelRequest || plan.view !== "3d") return;
+        const url = `${base}/${name}`;
+        const scene = await (splat ? plan.scene.loadSplat(url) : loadPlanMesh(url));
+        if (request !== plan.modelRequest || plan.view !== "3d") {
+          plan.scene.disposeModel(scene);
+          return;
+        }
+        plan.scene.setModel(scene, aligned, poses);
+        plan.hasModel = true;
+        renderPlanNavigation();
+        source.textContent = aligned
+          ? "Reconstrucción alineada al plano · Caminar sin colisiones"
+          : "Reconstrucción parcial · Caminar sin colisiones · Frentes en el esquema";
+        return;
+      } catch (error) {
+        if (request !== plan.modelRequest || plan.view !== "3d") return;
+        if (index === candidates.length - 1) throw error;
+        console.warn(`No se pudo abrir ${name}`, error);
+      }
     }
-    if (request !== plan.modelRequest || plan.view !== "3d") {
-      plan.scene.disposeModel(scene);
-      return;
-    }
-    plan.scene.setModel(scene, aligned, poses);
-    plan.hasModel = true;
-    renderPlanNavigation();
-    source.textContent = aligned
-      ? "Reconstrucción alineada al plano · Caminar sin colisiones"
-      : "Reconstrucción parcial · Caminar sin colisiones · Frentes en el esquema";
   } catch (error) {
     if (request !== plan.modelRequest || plan.view !== "3d") return;
     console.warn("No se pudo abrir la reconstrucción", error);

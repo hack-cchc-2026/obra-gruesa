@@ -75,7 +75,8 @@ Los GLB generados no se versionan.
 
 Instala Spark con `npm ci` desde `prototipo/recorridos`. El servidor usa la misma cámara
 de Three.js para el esquema, la malla y los splats. Busca `modelo.spz` o `modelo.ply`
-en la carpeta de cada recorrido. Si no están, usa el GLB como antes.
+en la carpeta de cada recorrido. Si faltan o no se pueden abrir, prueba la malla GLB
+antes de volver al esquema.
 
 Antes de extraer cuadros, revisa todo el video localmente. Excluye los dormitorios
 amoblados y cualquier contenido privado, también al pasar por la puerta o si aparece
