@@ -122,7 +122,10 @@ function planificacionDe(tipo, result) {
   return { fuente_id: fuente?.id ?? null, fecha: obra.today, items: result.observaciones.filter((o) => o.item_id).map((o) => ({ item_id: o.item_id, meta: o.texto || null })) };
 }
 
-/** Runs one agent on an input and hands what it read to the orchestrator; returns it for /api/fuentes. */
+/**
+ * Runs one agent on an input and hands what it read to the orchestrator; returns it for /api/fuentes.
+ * An agent may list what it read as `fuentes`, or as one `fuente` plus its `mensajes` (WhatsApp).
+ */
 async function runAgent(agent, entrada) {
   const { tipo } = agent.agente;
   estado.estado(tipo, "trabajando");
@@ -133,7 +136,7 @@ async function runAgent(agent, entrada) {
     estado.estado(tipo, "error");
     throw e;
   }
-  const leidas = result.fuentes ?? (result.fuente ? [result.fuente] : []);
+  const leidas = result.fuentes ?? [result.fuente, ...(result.mensajes ?? [])].filter(Boolean);
   const observaciones = result.observaciones ?? [];
   const planificacion = planificacionDe(tipo, result);
   estado.archivos(tipo, leidas);
