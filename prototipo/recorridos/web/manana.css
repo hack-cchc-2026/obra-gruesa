@@ -18,6 +18,7 @@
 #v-manana .av-main small { display: block; color: var(--ink-2); }
 #v-manana .aviso-btn:not(.sent) { background: #076c55; }
 #v-manana .aviso-btn:not(.sent):hover { background: #085642; }
+#v-manana .sl.avisos { border-top: 3px solid var(--green); }
 
 .tabb { padding: 0 6px; gap: 6px; }
 .tabb small { white-space: normal; }
@@ -33,6 +34,8 @@
 }
 @media (max-width: 900px) {
   #v-manana { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #v-manana .sl.avisos { grid-row: 2; }
+  #v-manana .tomorrow-plan { grid-row: 3; }
 }
 @media (max-width: 640px) {
   .tabbar { grid-template-columns: repeat(5, minmax(0, 1fr)); }
