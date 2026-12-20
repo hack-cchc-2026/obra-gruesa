@@ -142,7 +142,8 @@ export const routes = [
   {
     method: "GET", path: "/api/llamadas/estado",
     handler: guarded((req, res, ctx) => {
-      const telefono = phoneReady() && ctx.store.all("actors").some(phoneDestination);
+      const telefono = phoneReady() &&
+        (ctx.store.all("actors").some(phoneDestination) || ctx.store.all("workers").some(phoneDestination));
       ctx.send(200, {
         real: realCallReady(), webrtc_real: realCallReady(), telefono,
         telefono_por_defecto: telefono && process.env.LLAMADA_TRANSPORTE === "telefono",

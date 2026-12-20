@@ -264,6 +264,32 @@ test("the QR offers the urgent zone example and the crew picker has seeded demo 
   assert.match(call.variables.apertura, /ahora mismo a Oficina 7/);
 });
 
+test("the QR rings the worker when only their phone is ready and web voice is unavailable", async () => {
+  await authorizePhone();
+  process.env.ELEVENLABS_API_KEY = KEY;
+  process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
+  process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
+  process.env.LLAMADA_TRANSPORTE = "telefono";
+  process.env.LLAMADA_NUMBER_T16 = "not-an-authorized-number";
+  const unavailable = await get("/api/llamadas/estado");
+  assert.equal(unavailable.json.telefono, false);
+  assert.equal(ringMode(unavailable.json).ensayo, true);
+
+  process.env.LLAMADA_NUMBER_T16 = "+12025550116";
+  const { json: info } = await get("/api/llamadas/estado");
+  assert.equal(info.webrtc_real, false);
+  assert.equal(info.telefono, true);
+  assert.equal(info.telefono_por_defecto, true);
+  const { ensayo } = ringMode(info);
+  assert.equal(ensayo, false);
+  const result = await post("/api/llamadas/ejemplos/zona-inmediata", { ensayo });
+  assert.equal(result.status, 200);
+  assert.equal(result.json.transporte, "telefono");
+  assert.equal(result.json.simulado, false);
+  assert.equal(result.json.destinatario, "Daniel Toribio");
+  assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_T16);
+});
+
 test("a zone dispatch uses the authorized worker number or their capataz's number", async () => {
   await authorizePhone();
   process.env.ELEVENLABS_API_KEY = KEY;
