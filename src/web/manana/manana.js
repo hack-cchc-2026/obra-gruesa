@@ -38,9 +38,12 @@
   const short = (name) => String(name || "").replace(/\s*\(.*\)\s*/, "").trim();
   function dependentsOf(s, card) {
     const below = cardsOf(s).filter((c) => c.blocked_by === card.id).map((c) => ({ card: c, badge: "depende" }));
+    // Access references point both ways. Follow only the fronts this one blocks.
+    const blockedFronts = byId(s.fronts, card.front_id)?.blocks_access_to;
+    if (!blockedFronts?.length) return below;
     const refs = new Set(card.reasons.filter((r) => r.type === "acceso_bloqueado").flatMap((r) => r.refs || []));
     const deck = deckOf(s);
-    const alsoAtRisk = deck.filter((c) => c.id !== card.id && refs.has(c.item_id))
+    const alsoAtRisk = deck.filter((c) => blockedFronts.includes(c.front_id) && refs.has(c.item_id))
       .map((c) => ({ card: c, badge: `carta ${deck.indexOf(c) + 1}`, goto: deck.indexOf(c) }));
     return [...below, ...alsoAtRisk];
   }
@@ -294,6 +297,14 @@
     </article>`;
   }
 
+  function readLine(read) {
+    if (!read) return "";
+    const { items, constraints, workers, messages } = read;
+    if (![items, constraints, workers, messages].every(Number.isSafeInteger)) return "";
+    const amount = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    return `<p class="read">Revisó ${amount(items, "partida")} de mañana contra ${constraints} ${constraints === 1 ? "restricción" : "restricciones"}, la tarja de ${amount(workers, "persona")} y ${amount(messages, "mensaje")} de hoy.</p>`;
+  }
+
   function header(s) {
     const ran = s.meta.audit?.ran_at;
     const cards = cardsOf(s);
@@ -306,6 +317,7 @@
         <span><b>${count("confirmar")}</b> por confirmar</span>
         <span><b>${count("depende")}</b> dependen</span>
       </div>` : ""}
+      ${ran ? readLine(s.meta.audit.read) : ""}
     </div>`;
   }
 
