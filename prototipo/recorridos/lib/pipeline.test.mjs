@@ -69,7 +69,9 @@ for (const matches of [true, false]) {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recorridos-video-"));
     t.after(() => fs.rm(dir, { recursive: true, force: true }));
     const video = path.join(dir, "upload.mp4");
-    await exec("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=black:s=32x32:r=2:d=3", "-c:v", "mpeg4", video]);
+    // A longer audio track makes the container duration overestimate the frame count.
+    const audio = matches ? ["-f", "lavfi", "-i", "anullsrc=d=6"] : [];
+    await exec("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=black:s=32x32:r=2:d=4", ...audio, "-c:v", "mpeg4", video]);
     const outDir = path.join(dir, "frames");
     const sha256 = createHash("sha256").update(await fs.readFile(video)).digest("hex");
     const framesDir = path.join(DATA, "recorridos/r2/frames");
@@ -92,9 +94,10 @@ for (const matches of [true, false]) {
       emit: (e, d) => events.push([e, d]), paceMs: 0, modules, sources,
     });
 
-    const extracted = events.filter(([e]) => e === "frames.extraido").map(([, d]) => d.t);
+    const extracted = events.filter(([e]) => e === "frames.extraido").map(([, d]) => d);
     const batches = events.filter(([e]) => e === "lectura.lote").map(([, d]) => d);
-    assert.deepEqual(extracted, [0, 2]);
+    assert.deepEqual(extracted.map((d) => d.t), [0, 2]);
+    assert.equal(extracted.at(-1).total, extracted.length);
     assert.deepEqual(batches.map((d) => d.desde_cache), [false]);
     assert.ok(events.findIndex(([e]) => e === "lectura.lote") > events.findLastIndex(([e]) => e === "frames.extraido"));
   });
