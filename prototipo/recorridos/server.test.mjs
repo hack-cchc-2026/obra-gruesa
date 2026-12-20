@@ -239,9 +239,9 @@ test("restarting after a partial reading starts without an incomplete recorrido"
   assert.equal((await fetch(base + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
   await events.next("lectura.listo");
   const exited = once(child, "exit");
+  await events.close();
   child.kill();
   await exited;
-  await events.close();
   const restarted = await startServer(t, { stateFile });
   const day = await fetch(restarted + "/api/estado").then((res) => res.json());
   assert.equal(day.en_proceso, false);
