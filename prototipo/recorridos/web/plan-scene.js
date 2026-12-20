@@ -208,13 +208,18 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
     if (model) {
       const splat = splatViewpoints !== undefined;
       if (splat) model.updateMatrixWorld();
-      const bounds = splat
+      const assetBounds = splat
         ? model.getBoundingBox().applyMatrix4(model.matrixWorld)
         : new THREE.Box3().setFromObject(model, true);
-      if (bounds.isEmpty()) { disposeModel(model); throw new Error("Modelo 3D vacío"); }
-      const size = bounds.getSize(new THREE.Vector3()).length();
+      if (assetBounds.isEmpty()) { disposeModel(model); throw new Error("Modelo 3D vacío"); }
       const anchor = model.getObjectByName("Recorrido");
       const viewpoints = splat ? splatViewpoints : anchor?.userData.viewpoints ? JSON.parse(anchor.userData.viewpoints) : [];
+      const routeBounds = new THREE.Box3();
+      if (splat) for (const { position } of viewpoints) routeBounds.expandByPoint(new THREE.Vector3(...position));
+      const routeSize = routeBounds.getSize(new THREE.Vector3()).length();
+      const bounds = routeSize > 0 ? routeBounds.expandByScalar(routeSize * .25) : assetBounds;
+      const size = bounds.getSize(new THREE.Vector3()).length();
+      const far = Math.max(assetBounds.getSize(new THREE.Vector3()).length() * 5, 112);
       const walkBounds = bounds.clone();
       for (const { position } of viewpoints) walkBounds.expandByPoint(new THREE.Vector3(...position));
       walkBounds.expandByScalar(size * .15);
@@ -227,7 +232,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
         };
         object.material = Array.isArray(object.material) ? object.material.map(fromMaterial) : fromMaterial(object.material);
       });
-      scan = { bounds, walkBounds, size, aligned, viewpoints, splat };
+      scan = { bounds, walkBounds, size, far, aligned, viewpoints, splat };
     } else scan = null;
     for (const previous of capture.children) disposeModel(previous);
     capture.clear();
@@ -337,7 +342,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
     }
     camera.aspect = width / height;
     camera.fov = mode === "walk" ? 67 : 47;
-    camera.far = scan ? Math.max(scan.size * 5, 112) : 112;
+    camera.far = scan?.far ?? 112;
     scene.fog = scan ? null : fog;
     camera.updateProjectionMatrix();
     wallGroup.scale.y = mode === "walk" ? 1 : .34;

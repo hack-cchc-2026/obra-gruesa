@@ -100,15 +100,20 @@ Se escribe el tramo conectado en `sfm/dataset`, con imágenes sin distorsión,
 modelo disperso y `paradas.json`, en orden de captura.
 
 Entrena con el ejemplo `simple_trainer.py` de [gsplat](https://github.com/nerfstudio-project/gsplat/tree/v1.5.3/examples)
-en su propio entorno (esa versión del ejemplo usa un lector PyCOLMAP distinto).
-Con CUDA y las dependencias del ejemplo ya instaladas, este es el punto de
-partida para una T4; ni la memoria máxima ni la calidad están medidas aquí:
+en su propio entorno. Usa NumPy 1.x y el lector PyCOLMAP indicado en
+`examples/requirements.txt`; no reemplaces PyCOLMAP 4.2.1 en el entorno de SfM.
+En la T4 se usaron Torch 2.7.1+cu126 y CUDA Toolkit 12.6 en el directorio del
+usuario. Activa el entorno Python para que Ninja quede en `PATH`. Si el toolkit
+se instaló con micromamba, apunta `CUDA_HOME` a ese directorio y agrega
+`$CUDA_HOME/targets/x86_64-linux/include` a `CPATH`. Comprueba primero
+`python -c 'from gsplat.cuda._backend import _C; assert _C is not None'`
+en un solo proceso para evitar que dos compilaciones se borren entre sí.
 
 ```sh
-python simple_trainer.py mcmc --data-dir "$CORRIDA/sfm/dataset" --data-factor 1 --result-dir "$CORRIDA/entrenamiento" --disable-viewer --disable-video --no-normalize-world-space --max-steps 15000 --eval-steps 7000 15000 --save-ply --ply-steps 15000 --strategy.cap-max 500000
+TORCH_CUDA_ARCH_LIST=7.5 MAX_JOBS=4 python simple_trainer.py mcmc --data-dir "$CORRIDA/sfm/dataset" --data-factor 1 --result-dir "$CORRIDA/entrenamiento" --disable-viewer --disable-video --no-normalize-world-space --max-steps 7000 --eval-steps 7000 --save-ply --ply-steps 7000 --strategy.cap-max 300000 --strategy.refine-stop-iter 7000
 ```
 
-Guarda PSNR de las vistas reservadas, iteraciones, duración y número de splats.
+Guarda PSNR y SSIM de las vistas reservadas, iteraciones, duración y número de splats.
 Exporta el PLY revisado a SPZ con `ply_to_spz entrada.ply modelo.spz` del
 [conversor de Niantic](https://github.com/nianticlabs/spz). Conserva el mismo
 sistema de coordenadas que las poses de COLMAP (sin normalizar en el
@@ -116,6 +121,32 @@ entrenamiento). Copia el modelo aprobado y su `paradas.json` a
 `$RECONSTRUCTIONS_DIR/r1/` para Antes o `$RECONSTRUCTIONS_DIR/r2/` para Después.
 **Caminar** usa esas paradas para avanzar o retroceder. No simula colisiones
 ni vincula posiciones entre dos reconstrucciones no calibradas.
+
+### Prueba con los dos videos
+
+Después de revisar los cuadros, se conservaron los siguientes tramos. Lo
+demás quedó fuera, con margen alrededor de dormitorios amoblados y de otras
+vistas privadas. Se extrajo con `--fps 4 --min-sharpness 28`.
+
+| Captura | Intervalos conservados (s) | Global | Incremental |
+| --- | --- | --- | --- |
+| Antes | 0–11.5; 15.5–44; 56.5–68.5; 71–77.5 | 24/120; 1.031 px | 24/120; 1.189 px |
+| Después | 0–7.5; 15.8–52.5; 100–101.4 | 56/146; 0.957 px | 47/146; 1.099 px |
+
+Se eligió global en ambas por el menor error de reproyección y, en Después,
+por el mayor número de cuadros. Antes solo registró un tramo de 24.7 a 30.8 s.
+Después registró el patio y el acceso, no la subida que sí registró incremental.
+Se reservó uno de cada ocho cuadros registrados para evaluar el color. Las
+poses y la nube dispersa de partida se estimaron con todos los cuadros del tramo.
+
+| Captura | Vistas reservadas | PSNR | SSIM | Iteraciones | Tiempo total | Splats |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Antes | 3 | 29.675 dB | 0.9333 | 7.000 | 516.65 s | 44.236 |
+| Después | 7 | 20.996 dB | 0.7503 | 7.000 | 146.49 s | 156.109 |
+
+La primera corrida incluye 343.54 s de compilación CUDA. En Después se ven
+zonas borrosas y huecos; el resultado no es un recorrido fotorrealista de la
+casa completa. Los modelos y las capturas de la prueba quedan fuera de Git.
 
 ## Material de Clorinda
 

@@ -27,6 +27,22 @@ test("splat frame extraction rejects soft and unapproved video intervals", (t) =
   const frames = readdirSync(approved).map((name) => Number.parseInt(name, 10));
   assert.equal(frames.length, 3);
   assert.ok(frames.every((stamp) => stamp < 800));
+
+  const rotated = path.join(work, "rotated.mp4"), upright = path.join(work, "upright");
+  const rotate = spawnSync("ffmpeg", [
+    "-v", "error", "-i", video, "-c", "copy", "-metadata:s:v:0", "rotate=90", rotated,
+  ], { encoding: "utf8" });
+  assert.equal(rotate.status, 0, rotate.stderr);
+  const extractRotated = spawnSync(python, [
+    "-B", fileURLToPath(new URL("./extraer-splats.py", import.meta.url)),
+    rotated, upright, "--keep", "0", ".8",
+  ], { encoding: "utf8" });
+  assert.equal(extractRotated.status, 0, extractRotated.stderr);
+  const dimensions = spawnSync(python, [
+    "-c", "import cv2, sys; print(cv2.imread(sys.argv[1]).shape[:2])",
+    path.join(upright, readdirSync(upright)[0]),
+  ], { encoding: "utf8" });
+  assert.equal(dimensions.stdout.trim(), "(160, 96)");
 });
 
 test("publishing a GLB preserves the previous model across a partial copy", (t) => {

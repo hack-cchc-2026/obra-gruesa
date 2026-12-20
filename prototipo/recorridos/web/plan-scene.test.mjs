@@ -91,7 +91,7 @@ test("a calibrated reconstruction preserves a downward pitch while facing +Z", (
 test("a splat uses its supplied route and releases its buffers when switching periods", () => {
   const { view, camera, nextFrame } = testScene();
   const splat = new THREE.Group();
-  splat.getBoundingBox = () => new THREE.Box3(new THREE.Vector3(-2, -2, -2), new THREE.Vector3(2, 2, 2));
+  splat.getBoundingBox = () => new THREE.Box3(new THREE.Vector3(-2000, -2000, -2000), new THREE.Vector3(2000, 2000, 2000));
   let disposed = false;
   splat.dispose = () => { disposed = true; };
   view.setVisible(true);
@@ -99,6 +99,7 @@ test("a splat uses its supplied route and releases its buffers when switching pe
   view.setModel(splat, false, [
     { position: [0, 0, 1], direction: [0, 0, -1] },
     { position: [0, 0, -1], direction: [0, 0, -1] },
+    { position: [0, 0, -3], direction: [0, 0, -1] },
   ]);
   assert.equal(view.hasRoute(), true);
   assert.equal(camera().position.z, 1);

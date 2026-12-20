@@ -1,4 +1,5 @@
 import argparse
+import json
 import math
 from pathlib import Path
 import subprocess
@@ -8,16 +9,20 @@ import numpy as np
 
 
 def extract(video, output, ranges, fps, min_sharpness):
-    width, height = map(int, subprocess.check_output([
-        "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-        "stream=width,height", "-of", "csv=s=x:p=0", str(video),
-    ], text=True).strip().split("x"))
+    stream = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_streams", "-of", "json", str(video),
+    ], text=True))["streams"][0]
+    width, height = stream["width"], stream["height"]
+    rotation = next((entry["rotation"] for entry in stream.get("side_data_list", []) if "rotation" in entry),
+                    int(stream.get("tags", {}).get("rotate", 0)))
+    if abs(rotation) % 180 == 90:
+        width, height = height, width
     output.mkdir(parents=True, exist_ok=False)
     count = rejected = 0
     for start, end in ranges:
         command = [
             "ffmpeg", "-nostdin", "-v", "error", "-ss", str(start), "-t", str(end - start),
-            "-noautorotate", "-i", str(video), "-vf", "fps=12", "-an",
+            "-i", str(video), "-vf", "fps=12", "-an",
             "-threads", "1", "-pix_fmt", "bgr24", "-f", "rawvideo", "-",
         ]
         with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
