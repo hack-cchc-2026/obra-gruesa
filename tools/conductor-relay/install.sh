@@ -11,7 +11,7 @@ node="$(command -v node)"
 security find-generic-password -s obra-gruesa-discord-bot >/dev/null 2>&1 || { echo "Falta el bot en el llavero"; exit 1; }
 mkdir -p "$app/conductor-relay" "$app/discord-mcp" "$app/devin-relay" "$HOME/Library/LaunchAgents"
 launchctl bootout "$domain/$label" 2>/dev/null || true
-cp "$here/run.sh" "$here/relay.mjs" "$here/queue.mjs" "$app/conductor-relay/"
+cp "$here/run.sh" "$here/relay.mjs" "$here/queue.mjs" "$here/dispatch.mjs" "$app/conductor-relay/"
 cp "$here/../discord-mcp/inbox.mjs" "$here/../discord-mcp/agent-inbox.mjs" "$app/discord-mcp/"
 cp "$here/../devin-relay/rules.mjs" "$app/devin-relay/"
 cat > "$plist" <<PL

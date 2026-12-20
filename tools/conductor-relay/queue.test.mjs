@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AGENT_CHAT_ID as root, HORIZON_MS, TEAM_WEBHOOK_ID, snowflakeAt } from "../devin-relay/rules.mjs";
-import { acknowledge, collect, nextReport, openQueue, pending } from "./queue.mjs";
+import { acknowledge, collect, nextOrder, nextReport, openQueue, pending } from "./queue.mjs";
 
 const now = Date.UTC(2026, 11, 19);
 const roster = { discord_ids: ["1", "2", "3", "4"], nombres: ["Daniel", "Diego"] };
@@ -119,5 +119,69 @@ test("acked requests still count for retries at the inbox horizon", async () => 
   acknowledge(db, pending(db).map(m => m.id));
   assert.equal(await collect(db, { guilds: [guild] }, roster, now + HORIZON_MS + 10000, read, async () => "Codex de Daniel"), 1);
   assert.deepEqual(pending(db), []);
+  db.close();
+});
+
+test("dispatch explicit team orders across restarts without consuming the manual queue", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "dispatch-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, "queue.sqlite");
+  let db = openQueue(path, now - 1000);
+  db.exec("DROP TABLE dispatch_activation");
+  db.close();
+  db = openQueue(path, now);
+  const state = { guilds: [{ ...guild, id: "1583604830772011060" }] };
+  const task = "Mac de Daniel: toma esta tarea continuando el pulido UI";
+  const agent = { ...message(5, "99", ""), webhook_id: TEAM_WEBHOOK_ID,
+    author: { username: "Claude de Diego (model@user)" },
+    attachments: [{ filename: "message.txt", size: 100, url: "https://cdn.discordapp.com/attachments/test" }] };
+  const rows = [message(-2, "1", "Codex de Daniel: toma anterior"), message(-1, "1", task),
+    message(1, "99", task), message(2, "1", "Codex de Daniel · tarea"),
+    { ...agent, id: message(3).id, webhook_id: "other" },
+    { ...agent, id: message(4).id, author: { username: "Codex de Daniel · UI (model@user)" } },
+    agent, message(6, "2", "Claude de Daniel: revisa la vista")];
+  const read = (_, channel) => channel.id === thread.id ? rows : [];
+  await collect(db, state, roster, now + 100, read, async () => task);
+  const report = nextOrder(db, now + 100);
+  assert.equal(report.item.id, agent.id);
+  assert.equal(report.item.text, task);
+  db.close();
+  db = openQueue(path, now + 200);
+  assert.deepEqual(nextOrder(db, now + 200), report);
+  acknowledge(db, [agent.id]);
+  assert.equal(nextOrder(db, now + 200).item.id, message(6).id);
+  assert.equal(nextOrder(db, now + HORIZON_MS + 7), null);
+  acknowledge(db, [message(6).id]);
+  assert.equal(nextOrder(db, now + 200), null);
+  assert.deepEqual(pending(db).map(m => m.id), [-2, 2, 4].map(i => message(i).id));
+  db.close();
+});
+
+test("dispatch ignores other guilds", async () => {
+  const db = openQueue(":memory:", now);
+  await poll(db, { [root]: [message(1, "1", "Mac de Daniel: crea un workspace")] });
+  assert.equal(nextOrder(db, now + 100), null);
+  db.close();
+});
+
+test("dispatch accepts MCP replies inline and in message.txt only for the matching webhook context", async () => {
+  const db = openQueue(":memory:", now);
+  const id = "1583604830772011060";
+  const header = `-# ↪ <@1> https://discord.com/channels/${id}/${thread.id}/123`;
+  const task = "Mac de Daniel: toma la tarea";
+  const inline = header + "\n" + task;
+  const agent = { webhook_id: TEAM_WEBHOOK_ID, author: { username: "Claude de Diego (model@user)" } };
+  const rows = [message(1, "2", inline), { ...message(2, "1", inline.replace("/5/", "/8/")), ...agent },
+    { ...message(3, "1", inline), ...agent }, { ...message(4, "1", header), ...agent,
+      attachments: [{ filename: "message.txt", size: 2100, url: "https://cdn.discordapp.com/attachments/test" }] }];
+  await collect(db, { guilds: [{ ...guild, id }] }, roster, now + 100,
+    (_, channel) => channel.id === thread.id ? rows : [], async () => task);
+  for (const row of rows.slice(2)) {
+    const report = nextOrder(db, now + 100);
+    assert.equal(report.item.id, row.id);
+    assert.equal(report.item.text, task);
+    acknowledge(db, [row.id]);
+  }
+  assert.equal(nextOrder(db, now + 100), null);
   db.close();
 });

@@ -8,12 +8,37 @@ export function openQueue(path, start = Date.now()) {
   const db = new DatabaseSync(path);
   db.exec(`PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS installation (singleton INTEGER PRIMARY KEY, started INTEGER);
+    CREATE TABLE IF NOT EXISTS dispatch_activation (singleton INTEGER PRIMARY KEY, started INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, messageId TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS requests (
       id TEXT PRIMARY KEY, sender TEXT, received INTEGER, payload TEXT
     )`);
   db.prepare("INSERT OR IGNORE INTO installation VALUES (1, ?)").run(start);
+  // Upgrades must leave previously collected mentions for manual handling.
+  db.prepare("INSERT OR IGNORE INTO dispatch_activation VALUES (1, ?)").run(start);
   return db;
+}
+
+function isOrder(text) {
+  return /^(?:Mac|Codex|Claude) de Daniel\s*[:,]\s*(?:toma(?:r)?|delega(?:r)?|crea(?:r)? (?:un )?workspace|encargo|tarea|handoff|implementa|revisa)\b/i.test(text.trimStart());
+}
+
+function dispatchStart(db) {
+  return db.prepare("SELECT started FROM dispatch_activation WHERE singleton = 1").get().started;
+}
+
+export function nextOrder(db, now = Date.now()) {
+  const since = Math.max(dispatchStart(db), now - HORIZON_MS);
+  const rows = db.prepare(`SELECT id, sender, payload FROM requests
+    WHERE received >= ? AND payload IS NOT NULL ORDER BY received, id`).iterate(since);
+  for (const row of rows) {
+    if (/^(Claude|Codex) de (Daniel|Devin OG)$/.test(row.sender)) continue;
+    const item = JSON.parse(row.payload);
+    if (item.link.startsWith("https://discord.com/channels/1583604830772011060/") && isOrder(item.text)) {
+      return nextReport(db, row.id);
+    }
+  }
+  return null;
 }
 
 const retryAfter = new Map();
@@ -31,6 +56,7 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
   const threads = agentChatThreads(guild).filter(c => c.parent_id === AGENT_CHAT_ID && c.name !== "secrets");
   const { started } = db.prepare("SELECT started FROM installation").get();
   const since = snowflakeAt(Math.max(started, now - HORIZON_MS));
+  const activated = dispatchStart(db);
   const seen = db.prepare("SELECT 1 FROM requests WHERE id = ?");
   // A retried attachment may predate accepted requests. Check every possible
   // last message in a 60-second window containing the candidate.
@@ -63,11 +89,16 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
         continue;
       }
     }
-    if (!mentionedAgents(content, "Daniel", roster.nombres).length) {
+    const sent = timeOf(m.id);
+    // The team MCP prepends reply_to metadata, even when the body is attached.
+    const reply = m.webhook_id && /^-# ↪ <@\d+> https:\/\/discord\.com\/channels\/(\d+)\/(\d+)\/\d+\n/.exec(content);
+    const body = reply && reply[1] === guild.id && reply[2] === channel.id ? content.slice(reply[0].length) : content;
+    const addressed = sent >= activated && isOrder(body);
+    if (addressed) content = body;
+    if (!addressed && !mentionedAgents(content, "Daniel", roster.nombres).length) {
       if (file) insert.run(m.id, null, null, null);
       continue;
     }
-    const sent = timeOf(m.id);
     const sender = m.webhook_id ? m.author.username.split(" (")[0].split(" ·")[0] : m.author.id;
     const limited = exceedsLimit.get({ sent, sender });
     const payload = limited ? null : JSON.stringify({
