@@ -93,6 +93,7 @@
                 <button type="button" data-plan-nav="orbit" aria-pressed="true">Orbitar</button>
                 <button type="button" data-plan-nav="walk" aria-pressed="false">Caminar</button>
               </div>
+              <button type="button" class="plan-source" data-plan-source hidden>Ver esquema</button>
               <div class="plan-move" role="group" aria-label="Moverse" hidden>
                 <button type="button" data-move="left" aria-label="Izquierda">←</button>
                 <button type="button" data-move="forward" aria-label="Avanzar">↑</button>
@@ -102,7 +103,7 @@
               <p id="plan-hint" class="plan-hint">Arrastra para girar · Rueda para acercar</p>
             </div>
           </div>
-          <div class="plan-meta"><span>Esquema no a escala</span><span id="plan-sum"></span></div>
+          <div class="plan-meta"><span id="plan-source" role="status">Esquema no a escala</span><span id="plan-sum"></span></div>
           <div class="plan-detail" id="plan-detail"></div>
           <div class="plan-media" id="plan-media" hidden></div>
         </section>

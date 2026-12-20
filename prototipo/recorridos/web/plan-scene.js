@@ -53,14 +53,15 @@ export function createPlanScene(host, { select, selected, label, status }) {
   host.append(tags);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#17212b");
-  scene.fog = new THREE.Fog("#17212b", 23, 67);
+  const fog = new THREE.Fog("#17212b", 23, 67);
   scene.add(new THREE.HemisphereLight("#eaf4ff", "#657689", 2));
   const sun = new THREE.DirectionalLight("#fff1d8", 2.25);
   sun.position.set(-9, 14, 5);
   scene.add(sun);
   const body = new THREE.Group();
   const wallGroup = new THREE.Group();
-  scene.add(body);
+  const capture = new THREE.Group();
+  scene.add(body, capture);
   const grid = new THREE.GridHelper(100, 100, "#44617a", "#293b4a");
   grid.position.y = -.41;
   scene.add(grid);
@@ -78,8 +79,9 @@ export function createPlanScene(host, { select, selected, label, status }) {
   const geometry = new THREE.BoxGeometry(1, 1, 1);
   const edges = new THREE.EdgesGeometry(geometry);
   let rooms = [], walls = [], markers = [], mode = "orbit", visible = false;
+  let floor, scan;
   let distance = 23, yaw = -.66, pitch = .79, drag;
-  let walkX = 0, walkZ = 0, walkYaw = 0, walkPitch = 0;
+  let walkX = 0, walkZ = 0, walkY = EYE, walkYaw = 0, walkPitch = 0;
   let frame = 0, previous = 0;
   const pressed = new Map();
 
@@ -101,7 +103,8 @@ export function createPlanScene(host, { select, selected, label, status }) {
     }
     draw();
   }
-  function setLevel(floor, nextRooms) {
+  function setLevel(nextFloor, nextRooms) {
+    floor = nextFloor;
     markers.forEach(({ surface }) => surface.dispose());
     tags.replaceChildren();
     markers = [];
@@ -110,10 +113,6 @@ export function createPlanScene(host, { select, selected, label, status }) {
     body.add(wallGroup);
     rooms = nextRooms;
     walls = wallsFor(rooms);
-    center.set(floor.w / 2, .1, floor.h / 2);
-    distance = Math.max(floor.w, floor.h) * 1.67;
-    yaw = -.66;
-    pitch = .79;
     for (const room of rooms) {
       const { x, y, w, h, id } = room;
       if (room.void) continue;
@@ -154,11 +153,72 @@ export function createPlanScene(host, { select, selected, label, status }) {
           wall.w ? .012 : WALL + .005, h * .98, wall.h ? .012 : WALL + .005);
       }
     }
-    placeWalker();
+    resetCamera();
     update();
+  }
+  function disposeModel(model) {
+    const resources = new Set();
+    model.traverse((object) => {
+      if (!object.isMesh) return;
+      resources.add(object.geometry);
+      for (const mat of [object.material].flat()) {
+        resources.add(mat);
+        for (const value of Object.values(mat)) if (value?.isTexture) resources.add(value);
+      }
+    });
+    resources.forEach((resource) => resource.dispose());
+  }
+  function setModel(model, aligned) {
+    if (model === capture.children[0] || (!model && !scan)) return;
+    if (model) {
+      const bounds = new THREE.Box3().setFromObject(model, true);
+      if (bounds.isEmpty()) { disposeModel(model); throw new Error("Modelo 3D vacío"); }
+      const size = bounds.getSize(new THREE.Vector3()).length();
+      const anchor = model.getObjectByName("Recorrido");
+      const viewpoints = anchor?.userData.viewpoints ? JSON.parse(anchor.userData.viewpoints) : [];
+      const walkBounds = bounds.clone();
+      for (const { position } of viewpoints) walkBounds.expandByPoint(new THREE.Vector3(...position));
+      walkBounds.expandByScalar(size * .15);
+      model.traverse((object) => {
+        if (!object.isMesh) return;
+        const fromMaterial = (mat) => {
+          const unlit = new THREE.MeshBasicMaterial({ map: mat.map, color: mat.color, vertexColors: mat.vertexColors, side: THREE.DoubleSide });
+          mat.dispose();
+          return unlit;
+        };
+        object.material = Array.isArray(object.material) ? object.material.map(fromMaterial) : fromMaterial(object.material);
+      });
+      scan = { bounds, walkBounds, size, aligned, viewpoints };
+    } else scan = null;
+    for (const previous of capture.children) disposeModel(previous);
+    capture.clear();
+    if (model) capture.add(model);
+    body.visible = grid.visible = !scan;
+    tags.hidden = !!scan && !scan.aligned;
+    resetCamera();
+    draw();
+  }
+  function resetCamera() {
+    if (scan) scan.bounds.getCenter(center);
+    else center.set(floor.w / 2, .1, floor.h / 2);
+    distance = scan ? scan.size * 1.2 : Math.max(floor.w, floor.h) * 1.67;
+    const entry = scan?.viewpoints[0]?.position;
+    yaw = entry ? Math.atan2(entry[0] - center.x, entry[2] - center.z) : -.66;
+    pitch = scan ? .41 : .79;
+    placeWalker();
   }
   function placeWalker() {
     if (!rooms.length) return;
+    if (scan && !scan.aligned) {
+      const { position, direction } = scan.viewpoints[0] || {
+        position: [center.x, center.y, scan.bounds.max.z],
+        direction: [0, 0, -1],
+      };
+      [walkX, walkY, walkZ] = position;
+      walkYaw = Math.atan2(-direction[0], -direction[2]);
+      walkPitch = Math.asin(clamp(direction[1], -1, 1));
+      return;
+    }
     const room = rooms.find((r) => r.id === selected() && !r.stairs) || rooms.find((r) => r.id && !r.stairs);
     walkX = room.x + room.w / 2;
     walkZ = room.y + room.h * .78;
@@ -172,7 +232,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
     draw();
   }
   function wallBefore(point) {
-    const hit = ray.intersectObjects(wallGroup.children, false)[0];
+    const hit = scan ? ray.intersectObject(capture)[0] : ray.intersectObjects(wallGroup.children, false)[0];
     return hit && hit.distance < ray.ray.origin.distanceTo(point);
   }
   function draw() {
@@ -183,12 +243,14 @@ export function createPlanScene(host, { select, selected, label, status }) {
     }
     camera.aspect = width / height;
     camera.fov = mode === "walk" ? 67 : 47;
+    camera.far = scan ? Math.max(scan.size * 5, 112) : 112;
+    scene.fog = scan ? null : fog;
     camera.updateProjectionMatrix();
     wallGroup.scale.y = mode === "walk" ? 1 : .34;
     if (mode === "walk") {
       const stairs = rooms.find((r) => r.stairs && contains(r, walkX, walkZ));
       const rise = stairs ? stairRise(stairs, walkZ) : 0;
-      camera.position.set(walkX, EYE + rise, walkZ);
+      camera.position.set(walkX, scan && !scan.aligned ? walkY : EYE + rise, walkZ);
       camera.rotation.set(walkPitch, walkYaw, 0);
     } else {
       const sin = Math.cos(pitch) * distance * Math.max(1, .92 / camera.aspect);
@@ -196,6 +258,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
       camera.lookAt(center);
     }
     renderer.render(scene, camera);
+    if (scan && !scan.aligned) return;
     const labels = [];
     for (const { button, x, z, room } of markers) {
       projected.set(x, mode === "walk" ? .58 : room.stairs ? 1.46 : .36, z);
@@ -226,6 +289,14 @@ export function createPlanScene(host, { select, selected, label, status }) {
     }
   }
   function canStand(x, z) {
+    if (scan && !scan.aligned) {
+      const { min, max } = scan.walkBounds;
+      if (x < min.x || x > max.x || z < min.z || z > max.z) return false;
+      ray.ray.origin.set(walkX, walkY, walkZ);
+      const point = new THREE.Vector3(x, walkY, z);
+      ray.ray.direction.subVectors(point, ray.ray.origin).normalize();
+      return !wallBefore(point);
+    }
     if (!rooms.some((r) => !r.void && contains(r, x, z))) return false;
     for (const wall of walls) {
       const nearX = clamp(x, wall.x, wall.x + wall.w), nearZ = clamp(z, wall.y, wall.y + wall.h);
@@ -294,6 +365,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
   canvas.addEventListener("pointerup", (e) => {
     if (drag?.id !== e.pointerId) return;
     if (!drag.moved) {
+      if (scan && !scan.aligned) { drag = null; return; }
       const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2), camera);
       const point = ray.ray.intersectPlane(ground, new THREE.Vector3());
@@ -306,13 +378,13 @@ export function createPlanScene(host, { select, selected, label, status }) {
   canvas.addEventListener("wheel", (e) => {
     if (mode !== "orbit") return;
     e.preventDefault();
-    distance = clamp(distance * Math.exp(e.deltaY * .001), 8, 43);
+    distance = clamp(distance * Math.exp(e.deltaY * .001), scan ? scan.size * .16 : 8, scan ? scan.size * 3 : 43);
     draw();
   }, { passive: false });
   const resize = new ResizeObserver(draw);
   resize.observe(host);
   return {
-    setLevel, setMode, step, update,
+    setLevel, setMode, setModel, disposeModel, step, update,
     setVisible(next) {
       visible = next;
       if (visible) draw();

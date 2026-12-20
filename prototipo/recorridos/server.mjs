@@ -13,12 +13,13 @@ const DATA = path.join(ROOT, "data");
 const WEB = path.join(ROOT, "web");
 const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
+const MODELS = path.resolve(process.env.RECONSTRUCTIONS_DIR || path.join(DATA, "modelos"));
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
 const COMMITTED = new Set(["r1", "r2"]);
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".glb": "model/gltf-binary" };
 
 const readJson = async (file) => JSON.parse(await fsp.readFile(file, "utf8"));
 const obra = await readJson(path.join(DATA, "obra.json"));
@@ -68,6 +69,15 @@ function framesDirFor(id) {
   return COMMITTED.has(id) ? path.join(DATA, "recorridos", id, "frames") : path.join(UPLOADS, id, "frames");
 }
 
+async function modelExists(file) {
+  try {
+    return (await fsp.stat(file)).isFile();
+  } catch (error) {
+    if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error;
+    return false;
+  }
+}
+
 function send(res, status, body) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
@@ -95,6 +105,8 @@ function stamp() {
 
 const routes = [
   ["GET", /^\/vendor\/(three\.(?:module|core)\.js)$/, (req, res, url, [file]) =>
+    serveFile(res, path.join(THREE, file))],
+  ["GET", /^\/vendor\/(addons\/(?:loaders\/GLTFLoader|utils\/(?:BufferGeometryUtils|SkeletonUtils))\.js)$/, (req, res, url, [file]) =>
     serveFile(res, path.join(THREE, file))],
 
   ["GET", /^\/api\/estado$/, (req, res) =>
@@ -145,6 +157,15 @@ const routes = [
 
   ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/frames\/(t\d{3}\.jpg)$/, (req, res, url, [id, file]) =>
     serveFile(res, path.join(framesDirFor(id), file), "public, max-age=3600")],
+
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos$/, async (req, res, url, [id]) => {
+    const names = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb"];
+    const files = await Promise.all(names.map(async (name) =>
+      await modelExists(path.join(MODELS, id, name)) ? name : null));
+    send(res, 200, { files: files.filter(Boolean) });
+  }],
+  ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/modelos\/(modelo|piso-[0-2])\.glb$/, (req, res, url, [id, model]) =>
+    serveFile(res, path.join(MODELS, id, `${model}.glb`))],
 
   ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
     if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });

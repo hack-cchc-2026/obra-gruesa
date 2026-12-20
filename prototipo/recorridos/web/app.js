@@ -177,7 +177,8 @@ const PLAN_STATUS = {
   terminado: { priority: 2, color: "#6edf9e" },
   no_visto: { priority: 1, color: "#a2aebd" },
 };
-const plan = { view: "2d", nav: "orbit", level: 0, selected: "F01", scene: null, loading: false, evidenceButton: null };
+const plan = { view: "2d", nav: "orbit", level: 0, selected: "F01", scene: null, loading: false, evidenceButton: null,
+  modelRequest: 0, showModel: true };
 const planRooms = () => ROOMS.filter((r) => r.f === plan.level);
 
 function planStatus(id, states = S.front_states) {
@@ -280,6 +281,7 @@ function showPlanLevel(level) {
   $("#plano-leer").innerHTML = planoSvg();
   for (const button of $$("[data-plan-level]")) button.setAttribute("aria-pressed", String(Number(button.dataset.planLevel) === level));
   plan.scene?.setLevel(FLOORS[level], planRooms());
+  if (plan.view === "3d") refreshPlanModel();
   closePlanMedia();
   renderPlanDetail();
 }
@@ -310,16 +312,61 @@ async function showPlanView(view) {
     }
   }
   plan.scene?.setVisible(plan.view === "3d");
+  if (plan.view === "3d") refreshPlanModel();
+  else $("#plan-source").textContent = "Esquema no a escala";
+}
+async function refreshPlanModel() {
+  if (!plan.scene) return;
+  const request = ++plan.modelRequest;
+  const button = $("[data-plan-source]");
+  const source = $("#plan-source");
+  const id = S.run?.id;
+  plan.scene.setModel(null);
+  button.hidden = true;
+  source.textContent = "Esquema no a escala";
+  if (!id || plan.view !== "3d") return;
+  const base = `/api/recorridos/${id}/modelos`;
+  const floor = `piso-${plan.level}.glb`;
+  try {
+    const response = await fetch(base);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const { files } = await response.json();
+    if (request !== plan.modelRequest || plan.view !== "3d") return;
+    const aligned = files.includes(floor);
+    if (!aligned && !files.includes("modelo.glb")) return;
+    button.hidden = false;
+    button.textContent = plan.showModel ? "Ver esquema" : "Ver reconstrucción";
+    if (!plan.showModel) return;
+    source.textContent = "Cargando reconstrucción…";
+    const { GLTFLoader } = await import("/vendor/addons/loaders/GLTFLoader.js");
+    const { scene } = await new GLTFLoader().loadAsync(`${base}/${aligned ? floor : "modelo.glb"}`);
+    if (request !== plan.modelRequest || plan.view !== "3d") {
+      plan.scene.disposeModel(scene);
+      return;
+    }
+    plan.scene.setModel(scene, aligned);
+    source.textContent = aligned ? "Reconstrucción alineada al plano" : "Reconstrucción parcial · Frentes en el esquema";
+  } catch (error) {
+    if (request !== plan.modelRequest || plan.view !== "3d") return;
+    console.warn("No se pudo abrir la reconstrucción", error);
+    plan.showModel = false;
+    button.textContent = "Ver reconstrucción";
+    source.textContent = "Reconstrucción no disponible · Esquema no a escala";
+  }
 }
 function initPlan() {
   $("#plan-levels").innerHTML = [0, 2, 1].map((i) => `<button type="button" data-plan-level="${i}">${FLOORS[i].name}</button>`).join("");
   $(".plan-wrap").addEventListener("click", (event) => {
-    const target = event.target.closest("[data-plan-view],[data-plan-level],[data-plan-front],[data-plan-nav],[data-plan-evidence],[data-plan-close],[data-move]");
+    const target = event.target.closest("[data-plan-view],[data-plan-level],[data-plan-front],[data-plan-nav],[data-plan-source],[data-plan-evidence],[data-plan-close],[data-move]");
     if (!target) return;
     if (target.dataset.planView) showPlanView(target.dataset.planView);
     else if (target.dataset.planLevel) showPlanLevel(Number(target.dataset.planLevel));
     else if (target.dataset.planFront) selectPlanFront(target.dataset.planFront);
     else if (target.dataset.planEvidence !== undefined) showPlanEvidence(target);
+    else if (target.dataset.planSource !== undefined) {
+      plan.showModel = !plan.showModel;
+      refreshPlanModel();
+    }
     else if (target.dataset.move) plan.scene?.step(target.dataset.move);
     else if (target.dataset.planClose !== undefined) {
       closePlanMedia();
@@ -1025,6 +1072,8 @@ function resetRun() {
     document.getElementById(id).hidden = true;
   }
   Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, cmpSel: null, cardIdx: 0, phone: null, entered: {} });
+  plan.showModel = true;
+  refreshPlanModel();
   $("#film-today").innerHTML = `<div class="film-empty">Los cuadros caen aquí mientras ffmpeg los corta</div>`;
   $("#today-meta").textContent = "esperando el video";
   $("#mosaic").innerHTML = "";
@@ -1048,6 +1097,7 @@ const HANDLERS = {
   reinicio: () => { const keep = $("#drop").className; resetRun(); $("#drop").className = keep; },
   "recorrido.creado": (d) => {
     S.run = d;
+    refreshPlanModel();
     $("#today-meta").textContent = `${dayLabel(d.date, true)} · ${d.file ? esc(d.file) : ""}`;
     if (!S.upload) setDrop("busy cutting", { file: `<b>${d.id === "r2" ? "Recorrido de ejemplo" : esc(d.file)}</b><span>${d.id === "r2" ? "video 2, cuadros ya cortados" : ""}</span>`, bar: 0, msg: "Cortando en cuadros", small: "" });
   },
