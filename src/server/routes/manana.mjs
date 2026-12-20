@@ -62,6 +62,10 @@ async function readTodaysPhotos(state) {
   return read;
 }
 
+// What the header counts and what the review crossed, from the same cards the deck shows.
+const countBy = (cards) => Object.fromEntries(["en_riesgo", "confirmar", "depende", "listo"]
+  .map((status) => [status, cards.filter((card) => card.status === status).length]));
+
 export async function runAudit(store) {
   const snapshot = store.snapshot();
   const state = { ...snapshot, site_updates: [...snapshot.site_updates, ...await readTodaysPhotos(snapshot)] };
@@ -80,7 +84,10 @@ export async function runAudit(store) {
   store.replace({
     ...state,
     findings: [...kept, ...fresh],
-    meta: { ...state.meta, audit: { tomorrow, simulado, ran_at: state.meta.now } },
+    meta: { ...state.meta, audit: { tomorrow, simulado, ran_at: state.meta.now, counts: countBy(fresh), read: {
+      items: fresh.length, constraints: input.constraints.length, workers: input.workers.length,
+      messages: state.messages.filter((m) => m.chat_id === "grupo" && SITE_DAY.format(new Date(m.at)) === input.today).length,
+    } } },
   });
   return { simulado, cards: fresh };
 }

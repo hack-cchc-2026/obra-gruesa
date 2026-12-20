@@ -150,3 +150,11 @@ test("the audit reads today's group photos from the cache and puts Luis's 08:40 
   assert.deepEqual(s.findings.filter((c) => c.status === "en_riesgo").map((c) => c.item_id).sort(), ["P02", "P04", "P07"]);
   assert.deepEqual(s.findings.filter((c) => c.status === "depende").map((c) => c.item_id).sort(), ["P03", "P05"]);
 });
+
+test("the audit stores the counts for the header and what it crossed", async () => {
+  await reset();
+  await post("/api/audit");
+  const { audit } = (await state()).meta;
+  assert.deepEqual(audit.counts, { en_riesgo: 3, confirmar: 0, depende: 2, listo: 0 });
+  assert.deepEqual(audit.read, { items: 5, constraints: 11, workers: 11, messages: 13 });
+});
