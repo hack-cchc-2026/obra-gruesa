@@ -29,8 +29,8 @@ const PAGES = [
   { prefix: "/reporte", dir: "reporte" },
 ];
 
-export async function start({ port = PORT, store = createStore() } = {}) {
-  if (!store.meta().now) store.replace(buildSeed());
+export async function start({ port = PORT, store = createStore(), reset = false } = {}) {
+  if (reset || !store.meta().now) store.replace(buildSeed());
   // Keep saved scenes intact when upgrading from the original photo seed.
   if (store.get("messages", "M13")?.photo === "foto-05.jpg") {
     const { text } = buildSeed().messages.find((m) => m.id === "M13");
@@ -76,8 +76,9 @@ export async function start({ port = PORT, store = createStore() } = {}) {
     }
   });
 
-  await new Promise((resolve) => server.listen(port, process.env.HOST || "127.0.0.1", resolve));
-  console.log(`Torre de control en http://localhost:${server.address().port}/manana`);
+  const host = reset ? "127.0.0.1" : process.env.HOST || "127.0.0.1";
+  await new Promise((resolve) => server.listen(port, host, resolve));
+  console.log(`Torre de control en http://${host}:${server.address().port}/manana`);
   return { server, store };
 }
 
@@ -147,4 +148,4 @@ function loadEnv(file) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) start();
+if (process.argv[1] === fileURLToPath(import.meta.url)) start({ reset: process.argv.includes("--reset") });
