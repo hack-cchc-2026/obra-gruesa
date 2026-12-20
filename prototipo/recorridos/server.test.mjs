@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmod, copyFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+async function isolatedState(t) {
+  const dir = await mkdtemp(path.join(tmpdir(), "recorridos-state-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return path.join(dir, "estado.json");
+}
+
 test("the server listens on IPv4 loopback by default, not a wildcard address", { timeout: 5000 }, async (t) => {
-  const env = { ...process.env, PORT: "0" };
+  const env = { ...process.env, PORT: "0", RECORRIDOS_STATE_FILE: await isolatedState(t) };
   delete env.HOST;
   const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], {
     env,
@@ -26,10 +32,10 @@ test("the server listens on IPv4 loopback by default, not a wildcard address", {
   assert.fail("The server exited before it started listening");
 });
 
-async function startServer(t, server = fileURLToPath(new URL("./server.mjs", import.meta.url)), onChild = () => {}) {
-  const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: "0" };
+async function startServer(t, { stateFile, onChild = () => {} } = {}) {
+  const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: "0", RECORRIDOS_STATE_FILE: stateFile ?? await isolatedState(t) };
   delete env.HOST;
-  const child = spawn(process.execPath, [server], { env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], { env, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => child.kill());
   onChild(child);
   for await (const line of createInterface({ input: child.stdout })) {
@@ -102,16 +108,7 @@ test("the fuentes routes load, add, stream and clear the sources", { timeout: 15
 });
 
 test("estado keeps the accepted plan separate until a reset or a new run", { timeout: 15000 }, async (t) => {
-  // Keep the server's write to data/estado.json outside the developer's demo.
-  const dir = await mkdtemp(path.join(tmpdir(), "recorridos-estado-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const server = path.join(dir, "server.mjs");
-  await copyFile(new URL("./server.mjs", import.meta.url), server);
-  await mkdir(path.join(dir, "data"));
-  for (const entry of ["lib", "routes", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
-    await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
-  }
-  const base = await startServer(t, server);
+  const base = await startServer(t);
   const state = () => fetch(base + "/api/estado").then((res) => res.json());
   const events = sseEvents((await fetch(base + "/api/eventos")).body);
   t.after(() => events.close());
@@ -141,16 +138,9 @@ test("estado keeps the accepted plan separate until a reset or a new run", { tim
 });
 
 test("reviews and Mañana actions survive a server restart and reset clears both", { timeout: 15000 }, async (t) => {
-  const dir = await mkdtemp(path.join(tmpdir(), "recorridos-follow-up-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const server = path.join(dir, "server.mjs");
-  await copyFile(new URL("./server.mjs", import.meta.url), server);
-  await mkdir(path.join(dir, "data"));
-  for (const entry of ["lib", "routes", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
-    await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
-  }
+  const stateFile = await isolatedState(t);
   let child;
-  const start = () => startServer(t, server, (process) => { child = process; });
+  const start = () => startServer(t, { stateFile, onChild: (process) => { child = process; } });
   let base = await start();
   const restart = async () => {
     const exited = once(child, "exit");
@@ -176,6 +166,9 @@ test("reviews and Mañana actions survive a server restart and reset clears both
   assert.ok(revisiones.length);
   const { id } = revisiones[0];
   assert.equal((await post("/api/revision/decision", { id, decision: "aceptado" })).status, 200);
+  const anotherDay = await startServer(t);
+  assert.equal((await fetch(anotherDay + "/api/estado").then((res) => res.json())).decisiones, undefined);
+  assert.equal((await fetch(anotherDay + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
   await restart();
   const draft = await get("/api/estado");
   assert.equal(draft.decisiones[id], "aceptado");
@@ -222,7 +215,7 @@ test("reconstructions are optional and belong to one walkthrough", { timeout: 50
   await writeFile(path.join(dir, "r2", "paradas.json"), "[]");
   await writeFile(path.join(dir, "r2", "private.spz"), "private");
   const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], {
-    env: { ...process.env, HOST: "127.0.0.1", PORT: "0", RECONSTRUCTIONS_DIR: dir },
+    env: { ...process.env, HOST: "127.0.0.1", PORT: "0", RECONSTRUCTIONS_DIR: dir, RECORRIDOS_STATE_FILE: path.join(dir, "estado.json") },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => child.kill());
@@ -254,7 +247,7 @@ test("a model that becomes unreadable leaves the server and schematic fallback a
   const model = path.join(dir, "r2", "modelo.glb");
   await writeFile(model, "glTF");
   const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], {
-    env: { ...process.env, HOST: "127.0.0.1", PORT: "0", RECONSTRUCTIONS_DIR: dir },
+    env: { ...process.env, HOST: "127.0.0.1", PORT: "0", RECONSTRUCTIONS_DIR: dir, RECORRIDOS_STATE_FILE: path.join(dir, "estado.json") },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(async () => {

@@ -16,7 +16,7 @@ import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo, tarje
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
-const STATE_FILE = path.join(DATA, "estado.json");
+const STATE_FILE = path.resolve(process.env.RECORRIDOS_STATE_FILE || path.join(DATA, "estado.json"));
 const WEB = path.join(ROOT, "web");
 const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
