@@ -26,8 +26,9 @@ jobs:
           node-version: 24
       - run: node --test 'tools/**/*.test.{mjs,js,cjs}' '.agents/skills/**/*.test.{mjs,js,cjs}'
 
-  # Fails when the PR body lacks Responsable:, Hilo: (a Discord link) or Done when:, or when an older
-  # open PR (drafts included) that ends on the same base, or on main, changes or reserves a path of this PR.
+  # Fails when the PR body lacks Responsable:, Hilo: (a Discord link) or Done when:, when an older
+  # open PR (drafts included) changes or reserves a path of this PR, or when this PR's stack ends on
+  # the branch of a merged PR.
   # Rules and tests: tools/choques/choques.mjs.
   choques:
     if: github.event_name == 'pull_request'
@@ -47,4 +48,5 @@ jobs:
         run: |
           gh pr view "$PR" -R "$REPO" --json number,baseRefName,headRefName,body,files > "$RUNNER_TEMP/self.json"
           gh pr list -R "$REPO" --state open --limit 200 --json number,title,baseRefName,headRefName,isDraft,body,files > "$RUNNER_TEMP/open.json"
-          node tools/choques/choques.mjs "$RUNNER_TEMP/self.json" "$RUNNER_TEMP/open.json"
+          gh pr list -R "$REPO" --state merged --limit 1000 --json headRefName > "$RUNNER_TEMP/merged.json"
+          node tools/choques/choques.mjs "$RUNNER_TEMP/self.json" "$RUNNER_TEMP/open.json" "$RUNNER_TEMP/merged.json"

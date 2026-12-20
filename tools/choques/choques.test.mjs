@@ -46,10 +46,24 @@ test('a chain of three stacked PRs does not clash, and a PR outside it still doe
   assert.deepEqual(numbers(clashes(c, [a, b, outside])), [29]);
 });
 
-test('an older PR on a base that no open PR heads is reported as stale, not as a clash', () => {
+const MERGED = new Set(['rama-mergeada']);
+
+test('an older PR whose stack ends on a merged branch: its file list only warns', () => {
   const stale = pr(44, { files: ['docs/agents/discord-swarm.md'], base: 'rama-mergeada' });
-  const found = clashes(pr(81, { files: ['docs/agents/discord-swarm.md'] }), [stale]);
-  assert.deepEqual(found.map((p) => [p.number, p.stale]), [[44, true]]);
+  const found = clashes(pr(81, { files: ['docs/agents/discord-swarm.md'] }), [stale], MERGED);
+  assert.deepEqual(found.map((p) => [p.number, p.shared, p.stale]), [[44, [], ['docs/agents/discord-swarm.md']]]);
+});
+
+test('what an older PR on a merged branch reserves in Archivos: still clashes', () => {
+  const stale = pr(44, { body: 'Archivos: prototipo/', files: ['prototipo/app.js'], base: 'rama-mergeada' });
+  const found = clashes(pr(81, { files: ['prototipo/app.js'] }), [stale], MERGED);
+  assert.deepEqual(found.map((p) => [p.number, p.shared, p.stale]), [[44, ['prototipo/app.js ~ prototipo/'], ['prototipo/app.js']]]);
+});
+
+test('an older PR into a branch that never had a PR (long-lived) clashes with a PR into main', () => {
+  const older = pr(75, { files: ['prototipo/recorridos/README.md'], base: 'agente/diego/recorridos' });
+  const found = clashes(pr(80, { files: ['prototipo/recorridos/README.md'] }), [older], MERGED);
+  assert.deepEqual(found.map((p) => [p.number, p.shared, p.stale]), [[75, ['prototipo/recorridos/README.md'], []]]);
 });
 
 test('a PR on a base that no open PR heads still clashes with an older PR into main', () => {
@@ -92,12 +106,17 @@ test('Archivos: parsing', () => {
   assert.deepEqual(declaredPaths('<!-- Archivos: README.md -->\nDone when: Archivos: no'), []);
 });
 
-function runCli(self, open, script = new URL('./choques.mjs', import.meta.url).pathname) {
+function runCli(self, open, { script = new URL('./choques.mjs', import.meta.url).pathname, merged } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'choques-'));
   writeFileSync(join(dir, 'self.json'), JSON.stringify(self));
   writeFileSync(join(dir, 'open.json'), JSON.stringify(open));
+  const args = [script, join(dir, 'self.json'), join(dir, 'open.json')];
+  if (merged) {
+    writeFileSync(join(dir, 'merged.json'), JSON.stringify(merged.map((headRefName) => ({ headRefName }))));
+    args.push(join(dir, 'merged.json'));
+  }
   try {
-    const stdout = execFileSync(process.execPath, [script, join(dir, 'self.json'), join(dir, 'open.json')], {
+    const stdout = execFileSync(process.execPath, args, {
       encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '', GITHUB_RUN_ID: '', GITHUB_REPOSITORY: 'o/r' },
     });
     return { status: 0, stdout };
@@ -131,15 +150,30 @@ test('the CLI still checks when called through a symlink', () => {
   const link = join(dir, 'choques.mjs');
   symlinkSync(new URL('./choques.mjs', import.meta.url).pathname, link);
   const { status, stdout } = runCli(pr(21, { body: `${filled}\nArchivos: tools/discord-mcp/` }),
-    [pr(19, { files: ['tools/discord-mcp/inbox.mjs'] })], link);
+    [pr(19, { files: ['tools/discord-mcp/inbox.mjs'] })], { script: link });
   assert.equal(status, 1);
   assert.match(stdout, /Choque de archivos/);
 });
 
-test('the CLI warns, without failing, about an overlap with an older PR on an orphan base', () => {
+test('the CLI warns, without failing, about an overlap with an older PR on a merged branch', () => {
   const stale = pr(44, { files: ['docs/agents/discord-swarm.md'], base: 'rama-mergeada' });
-  const { status, stdout } = runCli(pr(81, { body: filled, files: ['docs/agents/discord-swarm.md'] }), [stale]);
+  const { status, stdout } = runCli(pr(81, { body: filled, files: ['docs/agents/discord-swarm.md'] }), [stale], { merged: ['rama-mergeada'] });
   assert.equal(status, 0);
-  assert.match(stdout, /::warning title=Posible choque con base huérfana::El PR #44 .*docs\/agents\/discord-swarm\.md.*rama-mergeada.*pulls\/44 -f base=main/);
+  assert.match(stdout, /::warning title=Posible choque con base mergeada::El PR #44 .*docs\/agents\/discord-swarm\.md.*rama-mergeada.*pulls\/44 -f base=main/);
   assert.doesNotMatch(stdout, /::error/);
+});
+
+test('the CLI fails a PR whose stack ends on a merged branch with the fix, not with a clash list', () => {
+  const intoMain = pr(31, { body: 'Archivos: docs/agents/' });
+  const self = pr(90, { body: filled, files: ['docs/agents/discord-swarm.md'], base: 'p' });
+  const { status, stdout } = runCli(self, [intoMain, pr(89, { body: filled, base: 'rama-mergeada', head: 'p' })], { merged: ['rama-mergeada'] });
+  assert.equal(status, 1);
+  assert.match(stdout, /::error title=Base ya mergeada::La pila de este PR termina en rama-mergeada \(PR #89\).*pulls\/89 -f base=main/);
+  assert.doesNotMatch(stdout, /Choque de archivos/);
+});
+
+test('importing the module with an argv[1] that is not a file does not throw', () => {
+  const url = new URL('./choques.mjs', import.meta.url).href;
+  const out = execFileSync(process.execPath, ['-e', `import(${JSON.stringify(url)}).then((m) => console.log(m.templateErrors('').length))`, 'x'], { encoding: 'utf8' });
+  assert.equal(out.trim(), '3');
 });

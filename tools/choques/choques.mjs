@@ -1,9 +1,10 @@
 // Checks of the CI workflow. A PR fails when its body lacks a template line, or when an older open PR
-// that ends on the same branch changes or reserves one of its paths. A PR that ends on a branch no
-// open PR heads (other than main) is also compared with the PRs that end on main.
-// Usage: node tools/choques/choques.mjs <self.json> <open.json>
+// that ends on the same branch, or on main, changes or reserves one of its paths. A PR whose stack
+// ends on a merged branch fails until its bottom PR is set back to main.
+// Usage: node tools/choques/choques.mjs <self.json> <open.json> [merged.json]
 //   self.json: `gh pr view --json number,baseRefName,headRefName,body,files`
 //   open.json: `gh pr list --state open --json number,title,baseRefName,headRefName,isDraft,body,files`
+//   merged.json: `gh pr list --state merged --json headRefName`; without it no base counts as merged.
 import { readFileSync, appendFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -76,50 +77,70 @@ function stackBottom(pr, byHead) {
 
 const headsOf = (self, openPrs) => new Map([...openPrs, self].map((pr) => [pr.headRefName, pr]));
 
-export function clashes(self, openPrs) {
+// A stack that ends on the head branch of a merged PR is stale: GitHub diffs it against that old
+// branch, so main's later changes can show up as the PR's files once it merges main in. A branch
+// with no PR, merged or open (a long-lived integration branch), is not stale.
+function endsOnMerged(pr, byHead, mergedHeads) {
+  const base = stackBottom(pr, byHead).baseRefName;
+  return base !== 'main' && mergedHeads.has(base);
+}
+
+function shared(mine, theirs) {
+  const hits = new Set();
+  for (const b of theirs) for (const a of mine) {
+    const hit = overlap(a, b);
+    if (hit) hits.add(hit);
+  }
+  return [...hits].sort();
+}
+
+// Older open PRs that share a path with `self`. `shared` is a clash. `stale` lists overlaps that come
+// only from the file list of a PR whose stack ends on a merged branch: a warning, since those files
+// may be main's. Paths a PR reserves in `Archivos:` were written by its author and always clash.
+export function clashes(self, openPrs, mergedHeads = new Set()) {
   const byHead = headsOf(self, openPrs);
   const mine = pathsOf(self);
   const below = stackBelow(self, byHead);
-  const bases = new Set([stackBottom(self, byHead).baseRefName, 'main']);
   const found = [];
   for (const other of openPrs) {
     if (other.number >= self.number || below.has(other.number)) continue;
     if (stackBelow(other, byHead).has(self.number)) continue;
-    // An older PR on a base no open PR heads may list main's later changes as its own files
-    // (GitHub diffs against the stale base): report the overlap as a warning, not a failure.
-    const stale = !bases.has(stackBottom(other, byHead).baseRefName);
-    const shared = new Set();
-    for (const b of pathsOf(other)) for (const a of mine) {
-      const hit = overlap(a, b);
-      if (hit) shared.add(hit);
-    }
-    if (shared.size) found.push({ ...other, shared: [...shared].sort(), stale });
+    const stale = endsOnMerged(other, byHead, mergedHeads);
+    const strict = shared(mine, stale ? declaredPaths(other.body).filter((p) => !isLessonCard(p)) : pathsOf(other));
+    const loose = stale ? shared(mine, pathsOf(other)).filter((hit) => !strict.includes(hit)) : [];
+    if (strict.length || loose.length) found.push({ ...other, shared: strict, stale: loose });
   }
   return found;
 }
 
-function main([selfFile, openFile]) {
+const retarget = (number) => `gh api -X PATCH repos/${process.env.GITHUB_REPOSITORY || '<repo>'}/pulls/${number} -f base=main (gh pr edit --base falla en este repo)`;
+
+function main([selfFile, openFile, mergedFile]) {
   const self = JSON.parse(readFileSync(selfFile, 'utf8'));
   const openPrs = JSON.parse(readFileSync(openFile, 'utf8'));
+  const mergedHeads = new Set(mergedFile ? JSON.parse(readFileSync(mergedFile, 'utf8')).map((pr) => pr.headRefName) : []);
+  const byHead = headsOf(self, openPrs);
   console.log(`Archivos de este PR: ${pathsOf(self).join(', ') || '(ninguno)'}`);
-  const bottom = stackBottom(self, headsOf(self, openPrs));
-  if (bottom.baseRefName !== 'main') {
-    const repo = process.env.GITHUB_REPOSITORY || '<repo>';
-    const where = bottom === self ? `La base ${bottom.baseRefName}` : `La pila de este PR termina en ${bottom.baseRefName} (PR #${bottom.number}), que`;
-    console.log(`::warning title=Base sin PR abierto::${where} no es la rama de un PR abierto. Si ya se mergeó, cambia la base del PR #${bottom.number} a main: gh api -X PATCH repos/${repo}/pulls/${bottom.number} -f base=main (gh pr edit --base falla en este repo).`);
-  }
   const missing = templateErrors(self.body);
   for (const line of missing) {
     console.log(`::error title=Plantilla del PR::Falta la línea ${line} en el cuerpo del PR #${self.number}, o tiene el texto de ejemplo de .github/pull_request_template.md.${line === 'Hilo:' ? ' Pon el link al hilo (https://discord.com/channels/<servidor>/<hilo>), no el de un mensaje; "sin hilo" no sirve.' : ''}`);
   }
-  const all = clashes(self, openPrs);
-  const byHead = headsOf(self, openPrs);
-  for (const pr of all.filter((p) => p.stale)) {
-    const bottom = stackBottom(pr, byHead);
-    const repo = process.env.GITHUB_REPOSITORY || '<repo>';
-    console.log(`::warning title=Posible choque con base huérfana::El PR #${pr.number} «${pr.title}» comparte archivos con este PR (${pr.shared.join(', ')}), pero su pila termina en ${bottom.baseRefName}, que no es la rama de un PR abierto: GitHub puede contar cambios de main como suyos. Si esa base ya se mergeó, cambia la base del PR #${bottom.number} a main (gh api -X PATCH repos/${repo}/pulls/${bottom.number} -f base=main) y vuelve a correr este check.`);
+  const bottom = stackBottom(self, byHead);
+  const where = bottom === self ? `La base ${bottom.baseRefName}` : `La pila de este PR termina en ${bottom.baseRefName} (PR #${bottom.number}), que`;
+  if (endsOnMerged(self, byHead, mergedHeads)) {
+    // Its file list may hold main's later changes, so a clash list would name files it never touched.
+    console.log(`::error title=Base ya mergeada::${where} es la rama de un PR ya mergeado. Cambia la base del PR #${bottom.number} a main: ${retarget(bottom.number)}. Los choques se revisan después de ese cambio.`);
+    return 1;
   }
-  const found = all.filter((p) => !p.stale);
+  if (bottom.baseRefName !== 'main') {
+    console.log(`::warning title=Base sin PR abierto::${where} no es la rama de un PR abierto. Si ya se mergeó, cambia la base del PR #${bottom.number} a main: ${retarget(bottom.number)}.`);
+  }
+  const all = clashes(self, openPrs, mergedHeads);
+  for (const pr of all.filter((p) => p.stale.length)) {
+    const under = stackBottom(pr, byHead);
+    console.log(`::warning title=Posible choque con base mergeada::El PR #${pr.number} «${pr.title}» comparte archivos con este PR (${pr.stale.join(', ')}), pero su pila termina en ${under.baseRefName}, la rama de un PR ya mergeado: GitHub puede contar cambios de main como suyos. Cambia la base del PR #${under.number} a main (${retarget(under.number)}) y vuelve a correr este check.`);
+  }
+  const found = all.filter((p) => p.shared.length);
   if (!found.length) {
     console.log('Sin choques con PRs abiertos anteriores.');
     return missing.length ? 1 : 0;
@@ -142,5 +163,14 @@ function main([selfFile, openFile]) {
   return 1;
 }
 
-// realpath: through a symlink (macOS /var -> /private/var) the URL check never matched and the CLI exited 0 unchecked.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+// realpath: through a symlink (macOS /var -> /private/var) the URL check never matched and the CLI
+// exited 0 unchecked. An argv[1] that is not a file (`node -e`) means this module was imported.
+function isEntryPoint() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) process.exitCode = main(process.argv.slice(2));
