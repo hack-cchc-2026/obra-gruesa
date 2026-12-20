@@ -231,6 +231,25 @@ test("restarting an interrupted recorrido preserves loaded sources", { timeout: 
   assert.deepEqual(await fetch(restarted + "/api/fuentes").then((res) => res.json()), fuentes);
 });
 
+test("restarting after a partial reading starts without an incomplete recorrido", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  let child;
+  const base = await startServer(t, { stateFile, pace: "200", onChild: (process) => { child = process; } });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  assert.equal((await fetch(base + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  await events.next("lectura.listo");
+  const exited = once(child, "exit");
+  child.kill();
+  await exited;
+  await events.close();
+  const restarted = await startServer(t, { stateFile });
+  const day = await fetch(restarted + "/api/estado").then((res) => res.json());
+  assert.equal(day.en_proceso, false);
+  assert.deepEqual(day.recorridos.map((r) => r.id), ["r1"]);
+  assert.equal(day.plan_update, undefined);
+  assert.equal(day.manana, undefined);
+});
+
 test("reconstructions are optional and belong to one walkthrough", { timeout: 5000 }, async (t) => {
   const dir = await mkdtemp(path.join(tmpdir(), "recorridos-modelos-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

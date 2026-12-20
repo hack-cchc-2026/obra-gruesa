@@ -78,7 +78,13 @@ try {
 
 function saveDay(next = state) {
   const temporary = `${STATE_FILE}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify({ state: next, fuentes, reviews: orquestador.snapshot() }));
+  const incomplete = next.run && !next.manana;
+  const committed = {
+    state: incomplete ? freshState() : next,
+    fuentes: incomplete ? { ...fuentes, fuentes: fuentes.fuentes.filter((f) => f.id !== `video-${next.run.id}`) } : fuentes,
+    reviews: orquestador.snapshot(),
+  };
+  fs.writeFileSync(temporary, JSON.stringify(committed));
   fs.renameSync(temporary, STATE_FILE);
   state = next;
 }
@@ -99,7 +105,7 @@ function emit(event, data) {
   if (event === "comparacion.listo") state.changes = data.changes;
   if (event === "plan.propuesto") state.plan_update = data.plan_update;
   if (event === "manana.listo") state.manana = data.manana;
-  if (["lectura.listo", "comparacion.listo", "plan.propuesto", "manana.listo", "revisiones.actualizadas"].includes(event)) saveDay();
+  if (event === "revisiones.actualizadas") saveDay();
   for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
@@ -133,7 +139,7 @@ function videoAgent(event, data, walkthrough, fuente) {
   if (event === "lectura.lote") estado.paso("video", `Leí ${data.frames.length} cuadros: ${data.observaciones.length} observaciones.`, fuente.id);
   if (event === "comparacion.listo") estado.paso("video", `Comparé con el recorrido anterior: ${data.changes.length} cambios.`, fuente.id);
   if (event === "error") estado.estado("video", "error", fuente.id);
-  if (event !== "plan.propuesto") return;
+  if (event !== "manana.listo") return;
   const observaciones = observacionesDeVideo(state.changes, walkthrough);
   estado.paso("video", `Entregué ${observaciones.length} observaciones al orquestador.`, fuente.id);
   estado.estado("video", "listo", fuente.id);
