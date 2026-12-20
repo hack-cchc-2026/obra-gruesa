@@ -57,6 +57,14 @@ function hasMergeBase(cwd) {
   }
 }
 
+function topLevel(cwd) {
+  try {
+    return git(cwd, ["rev-parse", "--show-toplevel"]);
+  } catch {
+    return null;
+  }
+}
+
 function hasOriginMain(cwd) {
   try {
     git(cwd, ["rev-parse", "--verify", "--quiet", "origin/main^{commit}"]);
@@ -70,7 +78,10 @@ function hasOriginMain(cwd) {
 // working tree, or null when there are none. A branch that edits a rule file itself is ahead, not stale.
 // Without a merge base (a shallow clone) the checkout cannot show it has main's rules, so every rule
 // file that differs from origin/main counts.
-export function staleRules(cwd, { fetchTimeout = FETCH_TIMEOUT_MS } = {}) {
+export function staleRules(start, { fetchTimeout = FETCH_TIMEOUT_MS } = {}) {
+  // Pathspecs are relative to the directory git runs in, and a session may start in a subdirectory.
+  const cwd = topLevel(start);
+  if (!cwd) return null;
   const fetched = fetchMain(cwd, fetchTimeout);
   if (!hasOriginMain(cwd)) return null;
   const changed = (range) => lines(git(cwd, ["diff", "--no-renames", "--name-only", ...range, "--", ...RULE_PATHS]));

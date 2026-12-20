@@ -60,6 +60,13 @@ test("a checkout behind on a rule file gets the files, how far behind and the fi
   assert.match(text, /git show origin\/main:<ruta>/);
 });
 
+test("a session that starts in a subdirectory still sees the rule files of the whole repo", () => {
+  const { work, pushMain } = setup();
+  pushMain({ "src/app.mjs": "v2\n", "docs/rules/git.md": "v2\n" }, "regla nueva");
+  const stale = staleRules(join(work, "src"));
+  assert.deepEqual(stale, { files: ["docs/rules/git.md"], behind: 1, ruleCommits: 1, fetched: true });
+});
+
 test("a checkout equal to origin/main is silent", () => {
   const { work } = setup();
   assert.equal(staleRules(work), null);
