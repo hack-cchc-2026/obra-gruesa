@@ -1296,7 +1296,7 @@ function renderPlanStatus() {
   el.className = `plan-status ${S.aceptado ? "ok" : ""}`;
   el.innerHTML = S.aceptado
     ? `${icon("check", 18)}Programa actualizado · aceptado por ${esc(actor(S.aceptado.accepted_by).name)} a las ${clockOf(S.aceptado.accepted_at)}`
-    : `${icon("clock", 18)}Propuesta: nada se guarda hasta que la OT acepte`;
+    : `${icon("clock", 18)}Propuesta: el programa no se actualiza hasta que la OT acepte`;
 }
 function showStampPop(btn) {
   const [kind, id] = btn.dataset.ref.split(":");

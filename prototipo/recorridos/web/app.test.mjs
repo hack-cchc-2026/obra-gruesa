@@ -234,6 +234,12 @@ test("a review from other sources may report a percentage or no state", () => {
   assert.equal(run('changeLabel({ kind: "partida", item_id: "I1", to: null }).label'), "Pintura");
 });
 
+test("the Gantt proposal banner distinguishes program acceptance from saving decisions", () => {
+  const { context, elements } = pageContext();
+  runInContext(`${GANTT_SETUP} renderPlanStatus();`, context);
+  assert.match(elements.get("#plan-status").innerHTML, /Propuesta: el programa no se actualiza hasta que la OT acepte/);
+});
+
 test("both Gantt views show the affected rows' Mañana follow-ups without changing the accepted plan", () => {
   const { context, elements, run } = pageContext();
   runInContext(`${GANTT_SETUP}
