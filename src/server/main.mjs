@@ -1,6 +1,7 @@
+import { once } from "node:events";
 import { createServer } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
-import { dirname, join, extname, normalize } from "node:path";
+import { basename, dirname, join, extname, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createStore } from "../store/store.mjs";
 import { buildSeed, PHOTO_DIR } from "../store/seed.mjs";
@@ -9,10 +10,9 @@ import { bindStore } from "../llamada/servicio.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..");
 const WEB = join(SRC, "web");
-const PORT = Number(process.env.PORT || 4100);
-const HOST = process.env.HOST || "127.0.0.1";
-
 loadEnv(join(SRC, ".env"));
+
+const PORT = Number(process.env.PORT || 4100);
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -32,14 +32,13 @@ const PAGES = [
   { prefix: "/reporte", dir: "reporte" },
 ];
 
-export async function start({ port = PORT, host = HOST, store = createStore() } = {}) {
-  if (!store.meta().now) store.replace(buildSeed());
+export async function start({ port = PORT, host: hostOption, store = createStore(), reset = false } = {}) {
   bindStore(store);
   const routes = await loadRoutes();
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host}`);
     try {
+      const url = new URL(req.url, `http://${req.headers.host}`);
       if (url.pathname === "/") return redirect(res, "/manana");
       if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) {
         const match = matchRoute(routes, req.method, url.pathname);
@@ -62,14 +61,39 @@ export async function start({ port = PORT, host = HOST, store = createStore() } 
       }
       sendJson(res, 404, { error: "not found" });
     } catch (err) {
+      if (err.code === "ERR_INVALID_URL" || err instanceof URIError) {
+        return sendJson(res, 400, { error: "invalid URL" });
+      }
       console.error(err);
       if (!res.headersSent) sendJson(res, 500, { error: err.message });
     }
   });
 
-  await new Promise((resolve) => server.listen(port, host, resolve));
+  const host = hostOption || (reset ? "127.0.0.1" : process.env.HOST || "127.0.0.1");
+  server.listen(port, host);
+  await once(server, "listening");
+  try {
+    prepareScene(store, reset);
+  } catch (error) {
+    server.close();
+    throw error;
+  }
   console.log(`Torre de control en http://${host}:${server.address().port}/manana`);
   return { server, store };
+}
+
+function prepareScene(store, reset) {
+  if (reset || !store.meta().now) store.replace(buildSeed());
+  // Keep saved scenes intact when upgrading from the original photo seed.
+  if (store.get("messages", "M13")?.photo === "foto-05.jpg") {
+    const { text } = buildSeed().messages.find((m) => m.id === "M13");
+    for (const update of store.all("site_updates")) {
+      if (update.message_id === "M13" && update.raw?.photo === "foto-05.jpg") {
+        store.update("site_updates", update.id, { source_kind: "entered", raw: { text } });
+      }
+    }
+    store.update("messages", "M13", { text, photo: null });
+  }
 }
 
 async function loadRoutes() {
@@ -81,7 +105,14 @@ async function loadRoutes() {
     for (const r of mod.routes || []) all.push({ ...r, file: f, parts: r.path.split("/").filter(Boolean) });
   }
   all.push({ method: "GET", path: "/media/fotos/:file", parts: ["media", "fotos", ":file"],
-    handler: (req, res, ctx) => serveFile(res, join(PHOTO_DIR, normalize(ctx.params.file))) });
+    handler: (req, res, ctx) => {
+      const { file } = ctx.params;
+      if (file !== basename(file) || /[\\\0]/.test(file) || !/\.(jpe?g|png|webp)$/i.test(file)) {
+        return ctx.send(404, { error: "not found" });
+      }
+      return serveFile(res, join(PHOTO_DIR, file));
+    },
+  });
   return all;
 }
 
@@ -131,4 +162,8 @@ export function loadEnv(file) {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) start();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const reset = process.argv.includes("--reset");
+  if (reset) process.env.LLM_MODE = "cache";
+  await start({ reset });
+}

@@ -63,6 +63,8 @@ async function askApi({ system, prompt, images, schema }) {
   try {
     ({ default: Anthropic } = await import("@anthropic-ai/sdk"));
   } catch (err) {
+    if (err.code !== "ERR_MODULE_NOT_FOUND" || !err.message.includes("'@anthropic-ai/sdk'")) throw err;
+    if (await cliAvailable()) return askCli({ system, prompt, images, schema });
     throw new LlmUnavailable(`ANTHROPIC_API_KEY está definida pero falta el paquete @anthropic-ai/sdk (${err.code || err.message})`);
   }
   const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 2 });

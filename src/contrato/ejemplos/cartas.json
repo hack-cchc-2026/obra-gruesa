@@ -24,7 +24,7 @@
         ]
       }
     ],
-    "title": "Se cierra el tabique sobre una canalización sin terminar",
+    "title": "Canalización pendiente",
     "face_evidence": {
       "kind": "mensaje",
       "text": "Jorge Muñoz, 16:45: \"no alcanzamos a terminar la canalización, faltaron cajas de derivación\"",
@@ -97,7 +97,7 @@
         ]
       }
     ],
-    "title": "Llega 1 de 3 carpinteros a la única subida",
+    "title": "Llega 1 de 3 carpinteros",
     "face_evidence": {
       "kind": "tarja",
       "text": "Tarja de mañana: Luis Pérez P · Hugo Castro L · Iván Torres TR",
@@ -169,7 +169,7 @@
         ]
       }
     ],
-    "title": "Los focos del hall no reportaron hoy",
+    "title": "Focos sin reporte",
     "face_evidence": {
       "kind": "programa",
       "text": "Focos empotrados hall 2º piso · lun 21 a mar 22 · sin mensajes hoy",

@@ -70,7 +70,7 @@ test("with the key the browser gets a token and never the key, also when ElevenL
   const ok = await get(`/api/llamadas/${rang.json.llamada_id}/token`);
   assert.equal(upstreamKey, KEY);
   assert.equal(ok.json.conversationToken, "token-corto");
-  assert.match(ok.json.variables.apertura, /tabique/);
+  assert.match(ok.json.variables.apertura, /canalización/);
 
   upstreamStatus = 401;
   const failed = await get(`/api/llamadas/${rang.json.llamada_id}/token`);

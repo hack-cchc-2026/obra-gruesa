@@ -16,7 +16,7 @@
     document.getElementById("role").textContent = actor ? [actor.role_label, actor.company].filter(Boolean).join(" · ") : "";
     const rows = s.messages.filter((m) => m.chat_id === actorId).sort((a, b) => a.at.localeCompare(b.at));
     if (!rows.length) {
-      chat.innerHTML = `<p class="empty">Todavía no hay mensajes. Cuando la oficina técnica envíe un WhatsApp desde la revisión de mañana, aparece aquí.</p>`;
+      chat.innerHTML = `<p class="empty">Aquí verás los mensajes que envíe la oficina técnica desde la revisión de mañana.</p>`;
       return;
     }
     let lastDay = "";
@@ -25,7 +25,7 @@
       const sep = day !== lastDay ? `<div class="day">${esc(day)}</div>` : "";
       lastDay = day;
       const mine = m.from_id === s.meta.owner_id;
-      return `${sep}<div class="msg ${mine ? "out" : "in"} ${n >= seen ? "new" : ""}"><span class="txt">${esc(m.text)}</span><span class="meta">${esc(hour(m.at))}${mine ? Icon("checks", 16, "tick") : ""}</span>
+      return `${sep}<div class="msg ${mine ? "out" : "in"} ${n >= seen ? "new" : ""}"><span class="sr">${mine ? "Oficina técnica" : esc(actor?.name)}. </span><span class="txt">${esc(m.text)}</span><span class="meta">${esc(hour(m.at))}${mine ? Icon("checks", 16, "tick") : ""}</span>
       </div>`;
     }).join("");
     seen = rows.length;

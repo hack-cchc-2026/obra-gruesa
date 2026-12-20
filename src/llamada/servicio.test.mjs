@@ -29,12 +29,21 @@ test("llamar returns the contract shape and states the oficina 7 card from the s
   const c = store.get("llamadas", r.llamada_id);
   assert.equal(c.to_id, "A02");
   assert.equal(c.status, "sonando");
-  assert.match(c.opening, /tabique/);
+  assert.match(c.opening, /canalización pendiente/);
   assert.match(c.opening, /cajas de derivación/);
-  assert.match(c.variables.acciones, /confirmar_accion\(finding_id="C-oficina7"\)/);
+  assert.match(c.variables.acciones, /confirmar_accion\(finding_id="C-P07"\)/);
 });
 
 test("mover_partida (the card's recommended option) moves it to 14:00, closes it and tells Jorge and Pedro", async () => {
+  // The audit's P07 card carries no move option; add one so the dispatcher path is exercised.
+  await runAudit(store);
+  const p07 = store.snapshot().findings.find((f) => f.item_id === "P07");
+  store.update("findings", p07.id, {
+    options: [
+      { text: "Mover tabiquería oficina 7 a las 14:00", pro: "la canalización se termina en la mañana", contra: "se mueve el cierre de segunda cara", recommended: true },
+      ...p07.options.map((o) => ({ ...o, recommended: false })),
+    ],
+  });
   const { llamada_id } = await call("incidencia");
   const c = store.get("llamadas", llamada_id);
   assert.equal(c.botones.si.tool, "mover_partida");
