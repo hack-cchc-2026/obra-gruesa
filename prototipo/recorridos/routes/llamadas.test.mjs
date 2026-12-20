@@ -3,6 +3,25 @@ import { Readable } from "node:stream";
 import { test } from "node:test";
 import { routes } from "./llamadas.mjs";
 
+test("a photo reminder carries the worker and preserves the phone access gate", async (t) => {
+  t.mock.method(globalThis, "fetch", async (_url, { body }) => {
+    assert.deepEqual(JSON.parse(body), {
+      to_actor_id: "A06", motivo: "foto_pendiente", contexto: { worker_id: "T16" }, ensayo: true,
+    });
+    return Response.json({ llamada_id: "one", transporte: "webrtc" });
+  });
+  const path = "/api/llamadas/marcajes";
+  const [, , handler] = routes.find(([verb, pattern]) => verb === "POST" && pattern.test(path));
+  const req = Readable.from(['{"capataz_id":"A06","worker_id":"T16","motivo":"foto_pendiente"}']);
+  req.headers = { host: "localhost", "content-type": "application/json", "x-forwarded-for": "192.0.2.1" };
+  req.socket = { remoteAddress: "127.0.0.1" };
+  const response = await handler(req, {}, new URL(path, "http://localhost"), [], {
+    send: (_res, status, body) => ({ status, body }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.llamada_id, "one");
+});
+
 test("attendance proxy rejects remote HTTP before making any upstream request", async (t) => {
   const previous = process.env.TORRE_LLAMADAS_URL;
   process.env.TORRE_LLAMADAS_URL = "http://torre.example";

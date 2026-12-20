@@ -29,6 +29,7 @@ const MOTIVOS = {
   compromiso_en_riesgo: "un compromiso en riesgo para mañana",
   posible_adicional: "un trabajo fuera de programa de hoy",
   marcaje_pendiente: "el marcaje de hoy",
+  foto_pendiente: "la foto del avance de hoy",
 };
 const spokenMotivo = (m) => MOTIVOS[m] || String(m).replace(/_/g, " ");
 
@@ -46,8 +47,24 @@ export function attendanceCrews(state) {
   })).filter(crew => crew.trabajadores.length);
 }
 
-function attendanceContext(state, foreman, workerId) {
+function photoPending(worker, date) {
+  return worker.photo_pending_date === date && ["P", "SM"].includes(worker.days?.[date]);
+}
+
+export function pendingPhotos(state) {
+  return state.workers.filter(w => photoPending(w, state.meta.date)).map(w => ({
+    capataz_id: w.foreman_id, id: w.id, nombre: w.name,
+  }));
+}
+
+function attendanceContext(state, foreman, workerId, photo) {
   if (foreman.role !== "capataz") fail(400, "El destinatario debe ser el capataz de la cuadrilla");
+  if (photo) {
+    const workers = state.workers.filter(w =>
+      w.id === workerId && w.foreman_id === foreman.id && photoPending(w, state.meta.date));
+    if (!workers.length) fail(409, "No hay una foto pendiente para este trabajador");
+    return { workers, photo };
+  }
   const workers = pendingMarks(state, foreman.id).filter(w => workerId == null || w.id === workerId);
   if (!workers.length) fail(409, "No hay marcajes pendientes para este destinatario");
   return { workers };
@@ -87,8 +104,17 @@ async function readContext(state, contexto = {}) {
 /** The facts the torre says and the big screen shows. */
 function facts(ctx) {
   if (ctx.attendance) {
-    const { workers, direct } = ctx.attendance;
+    const { workers, direct, photo } = ctx.attendance;
     const names = new Intl.ListFormat("es-CL").format(workers.map(w => w.name));
+    if (photo) {
+      const principal = direct ? "No he recibido tu foto del avance de hoy en el grupo de WhatsApp"
+        : `No he recibido la foto del avance de hoy de ${names} en el grupo de WhatsApp`;
+      return {
+        chip: "WhatsApp", title: "Foto de avance pendiente", big: null, small: "",
+        principal, propuesta: "", lines: [`${principal}.`],
+        evidence: workers.map(w => ({ kind: "chat", ref: w.id, label: `${w.name} · Foto pendiente` })),
+      };
+    }
     const reminder = direct ? "revisé la tarja y vi que falta tu marcaje de hoy"
       : `revisé la tarja y vi que ${names} no ${workers.length === 1 ? "ha marcado" : "han marcado"} hoy`;
     return {
@@ -179,7 +205,9 @@ export const ACTIONS = {
     decision: true,
     offer: (ctx) => ctx.attendance && {
       args: {}, boton: "Recibido", dice: "Recibido.",
-      pregunta: "¿Me confirmas que recibiste el recordatorio?",
+      pregunta: ctx.attendance.photo
+        ? (ctx.attendance.direct ? "¿Me la puedes mandar?" : "¿Le puedes pedir que la mande?")
+        : "¿Me confirmas que recibiste el recordatorio?",
       describe: "confirmar_recordatorio(): registrar que recibiste el recordatorio, sin cambiar la tarja",
     },
     run: () => ({
@@ -464,6 +492,9 @@ const outboundOpening = ({ obra, nombre, motivo, f, pregunta }) => [
   `Te llamo por ${motivo}${f.principal ? `: ${f.principal}` : ""}.`, f.propuesta, pregunta,
 ].filter(Boolean).join(" ");
 
+const photoOpening = ({ obra, nombre, f, pregunta }) =>
+  `Hola, ${nombre}, te habla la torre de control de ${obra}. ${f.principal}. ${pregunta}`;
+
 /**
  * Starts a call. contexto: { finding_id?, adicional_message_id?, aviso_id?, foto?, notas? } points to
  * rows of the state. acciones_permitidas: names in ACTIONS; the torre offers only those. Without
@@ -476,9 +507,10 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   if (!to) throw new CallError(400, "Falta a quién llamar (to_actor_id)");
   if (!motivo) throw new CallError(400, "Falta el motivo de la llamada");
   let attendance;
-  if (motivo === "marcaje_pendiente") {
+  const photo = motivo === "foto_pendiente";
+  if (motivo === "marcaje_pendiente" || photo) {
     const workerId = contexto?.worker_id;
-    attendance = attendanceContext(state, to, workerId);
+    attendance = attendanceContext(state, to, workerId, photo);
     const worker = workerId != null ? attendance.workers[0] : null;
     const canDial = !ensayo && (transporte ?? process.env.LLAMADA_TRANSPORTE) === "telefono" && phoneReady();
     if (worker && canDial && phoneDestination(worker)) {
@@ -509,7 +541,7 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   const ctx = attendance ? { attendance } : await readContext(state, contexto);
   // Facts the calling piece guarantees, e.g. D6: "si a las 13:00 el protocolo sigue pendiente, la torre vuelve a llamar".
   const notes = Array.isArray(contexto.notas) ? contexto.notas.filter((n) => typeof n === "string" && n.trim()) : [];
-  const script = callScript(state, to, { motivo, ctx, notes, acciones_permitidas, opening: outboundOpening });
+  const script = callScript(state, to, { motivo, ctx, notes, acciones_permitidas, opening: photo ? photoOpening : outboundOpening });
   if (!script.decisions.length) throw new CallError(400, "Ninguna acción permitida aplica a este contexto");
 
   const queued = transporte === "webrtc" && store.all("llamadas").some(c =>

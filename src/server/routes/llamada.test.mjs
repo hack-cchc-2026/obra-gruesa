@@ -87,6 +87,7 @@ beforeEach(async () => {
   delete process.env.LLAMADA_NUMBER_A02;
   delete process.env.LLAMADA_NUMBER_A06;
   delete process.env.LLAMADA_NUMBER_T12;
+  delete process.env.LLAMADA_NUMBER_T16;
   delete process.env.ELEVENLABS_PHONE_NUMBER_ID;
   upstreamStatus = 200;
   await post("/api/scene/reset");
@@ -197,6 +198,37 @@ test("a worker number routes only their reminder to the authorized phone; otherw
   call = (await state()).llamadas.at(-1);
   assert.equal(call.to_id, "A06");
   assert.ok(call.opening.includes((await state()).workers.find(w => w.id === "T13").name));
+});
+
+test("a pending WhatsApp photo offers a reminder, falls back to the capataz, and dials only the authorized worker number", async () => {
+  const { json } = await get("/api/llamadas/marcajes");
+  assert.deepEqual(json.fotos, [{ capataz_id: "A06", id: "T16", nombre: "Daniel Toribio" }]);
+  const photo = { ...attendance("A06", "T16"), motivo: "foto_pendiente" };
+  assert.equal((await post("/api/llamadas", { ...photo, contexto: { worker_id: "T12" } })).status, 409);
+  let response = await post("/api/llamadas", photo);
+  assert.equal(response.status, 200);
+  let call = (await state()).llamadas.at(-1);
+  assert.equal(call.to_id, "A06");
+  assert.match(call.opening, /Daniel Toribio.*grupo de WhatsApp/);
+  await answer(call.id);
+  const workers = (await state()).workers;
+  assert.equal((await post(`/api/llamadas/${call.id}/herramientas/confirmar_recordatorio`)).status, 200);
+  assert.deepEqual((await state()).workers, workers);
+
+  await authorizePhone();
+  process.env.ELEVENLABS_API_KEY = KEY;
+  process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
+  process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
+  process.env.LLAMADA_TRANSPORTE = "telefono";
+  process.env.LLAMADA_NUMBER_T16 = "+12025550116";
+  response = await post("/api/llamadas", photo);
+  assert.equal(response.status, 200);
+  assert.equal(response.json.transporte, "telefono");
+  assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_T16);
+  call = (await state()).llamadas.at(-1);
+  assert.equal(call.to_id, "T16");
+  assert.match(call.opening, /Hola, Daniel.*tu foto del avance de hoy en el grupo de WhatsApp.*¿Me la puedes mandar\?/);
+  assert.doesNotMatch(JSON.stringify({ apertura: call.opening, variables: call.variables, hechos: call.hechos }), /simulad|simulación/i);
 });
 
 test("without the key the token route reports the browser fallback", async () => {

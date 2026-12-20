@@ -31,6 +31,8 @@ const ESTADO = { procesando: "Procesando", listo: "Listo", error: "Error" };
 const AUDIO_VIDEO = /\.(mp3|m4a|ogg|opus|wav|aac|amr|mp4|mov|m4v|webm|avi|mkv|3gp)$/i;
 const EJEMPLO_OK = /\.(pdf|jpe?g|png|csv|txt)$/i;
 const EJEMPLO_DEMO = { tipo: "Guía de despacho", archivo: "guia-despacho-simulada.txt" };
+export const nombreFuente = (nombre) => nombre?.replace(EJEMPLO_DEMO.archivo, "Guía de despacho de ejemplo");
+export const textoFuente = (texto) => texto?.replace("(subcontrato simulado)", "(subcontrato de referencia)");
 
 /** The plain message for an example the creator cannot read, or null when it can. */
 export function rechazoEjemplo(file) {
@@ -154,7 +156,6 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
         <h1>Fuentes de información</h1>
         <p>Lo que llega de la obra: el video del recorrido, fotos, documentos y los mensajes del equipo. El agente cruza todo para recomendar qué avances aceptar.</p>
       </div>
-      <span class="fz-sim">Simulado: todo salvo el video</span>
     </header>
 
     <div class="fz-menu" role="group" aria-label="Fuentes">
@@ -193,7 +194,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
           <input type="file" data-nuevo-file accept=".pdf,.jpg,.jpeg,.png,.csv,.txt" hidden>
           <button type="submit" class="fz-btn primary" data-nuevo-crear>Crear agente</button>
         </form>
-        <button type="button" class="fz-btn quiet fz-demo" data-nuevo-demo>Probar con una guía de despacho de ejemplo (simulada)</button>
+        <button type="button" class="fz-btn quiet fz-demo" data-nuevo-demo>Leer una guía de despacho de ejemplo</button>
         <div data-propuesta></div>
       </div>
     </section>
@@ -204,8 +205,8 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     </section>
 
     <section class="fz-card" id="fz-p-contactos" data-panel="contactos" aria-labelledby="fz-con-t" hidden>
-      <div class="fz-card-h"><h2 id="fz-con-t">Contactos de WhatsApp</h2><span class="fz-sim">Simulado: no se envía nada</span></div>
-      <p class="fz-note">Agrega a quienes escriben por WhatsApp para conectar el chat de la obra. Sus mensajes llegan como fuentes de las revisiones. Los números quedan solo en este navegador mientras dure la demo.</p>
+      <div class="fz-card-h"><h2 id="fz-con-t">Contactos de WhatsApp</h2></div>
+      <p class="fz-note">Organiza los contactos del chat de la obra. Los números se guardan solo en esta pestaña.</p>
       <div class="fz-who" data-autores></div>
       <form class="fz-row fz-contact-form" data-contacto novalidate>
         <label class="fz-field">Nombre<input name="nombre" maxlength="60" autocomplete="off" required></label>
@@ -238,8 +239,8 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     const who = persona(f.autor_id);
     const plan = f.tipo === "planificacion" && data.planificacion?.fuente_id === f.id ? data.planificacion : null;
     return `${f.media && f.formato !== "audio" ? `<img class="fz-thumb" src="${esc(f.media)}" alt="">` : ""}
-      <p><b>${esc(f.titulo)}</b>${who ? ` · ${esc(who.name)}` : ""}</p>
-      ${f.resumen ? `<p>${esc(f.resumen)}</p>` : ""}
+      <p><b>${esc(nombreFuente(f.titulo))}</b>${who ? ` · ${esc(who.name)}` : ""}</p>
+      ${f.resumen ? `<p>${esc(textoFuente(f.resumen))}</p>` : ""}
       ${mensajes.length ? `<p>${mensajes.length} ${mensajes.length === 1 ? "mensaje" : "mensajes"} del chat.</p>` : ""}
       ${plan ? `<ol class="fz-plan">${plan.items.map((p) => `<li><b>${esc(item(p.item_id)?.name ?? "Partida sin nombre")}</b><span>${esc(p.meta)}</span></li>`).join("")}</ol>` : ""}
       ${evs.length ? `<ul class="fz-evs" aria-label="Lo que dice sobre el avance">${evs.map(evidenceHtml).join("")}</ul>` : ""}`;
@@ -266,14 +267,13 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
   const contarTexto = (n) => (n == null ? "Sin conteo de observaciones" : `${n} ${n === 1 ? "observación" : "observaciones"}`);
 
   function boxHtml(a) {
-    const sim = a.fuente ? a.fuente.simulado : a.prueba ? a.prueba.ejemplo.simulado : false;
     const detalle = a.fuente ? detalleFuente(a.fuente, a.mensajes)
       : a.prueba ? `<p>Ejemplo con el que el creador probó el agente.</p><ul class="fz-obss">${a.prueba.ejemplo.observaciones.map(obsHtml).join("")}</ul>`
       : `<p>${esc(a.mensaje || "El agente está leyendo el archivo.")}</p>`;
     return `<li class="fz-box ${a.estado}">
-      <div class="fz-box-top"><b class="fz-box-name">${esc(a.nombre)}</b><span class="fz-estado ${a.estado}">${ESTADO[a.estado]}</span></div>
+      <div class="fz-box-top"><b class="fz-box-name">${esc(nombreFuente(a.nombre))}</b><span class="fz-estado ${a.estado}">${ESTADO[a.estado]}</span></div>
       <small>${cuando(a.recibido_at)} · ${contarTexto(a.observaciones)}</small>
-      <div class="fz-box-tags">${a.prueba ? `<span class="fz-tag">Ejemplo de prueba</span>` : ""}${sim ? `<span class="fz-tag">Simulado</span>` : a.fuente ? `<span class="fz-tag real">Real</span>` : ""}</div>
+      ${a.prueba ? '<div class="fz-box-tags"><span class="fz-tag">Ejemplo de lectura</span></div>' : ""}
       <details class="fz-more"><summary>Ver más</summary><div class="fz-more-b">${detalle}</div></details>
     </li>`;
   }
@@ -301,9 +301,8 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     const borrador = ficha.estado === "borrador";
     return `<article class="fz-ficha" aria-labelledby="fz-ficha-t">
       <div class="fz-card-h"><h3 id="fz-ficha-t">${esc(ficha.nombre)}</h3><span class="fz-estado ${ficha.estado}">${borrador ? "Borrador" : "Activo"}</span></div>
-      ${ficha.simulado ? `<span class="fz-sim">Ejemplo simulado: no es un documento real</span>` : ""}
       <p>${esc(ficha.descripcion)}</p>
-      <dl class="fz-dl"><dt>Lee</dt><dd>${[...new Set(ficha.acepta.map((e) => e.slice(1).toUpperCase().replace("JPEG", "JPG")))].map(esc).join(", ")}</dd><dt>Ejemplo</dt><dd>${esc(ficha.ejemplo.archivo)}</dd></dl>
+      <dl class="fz-dl"><dt>Lee</dt><dd>${[...new Set(ficha.acepta.map((e) => e.slice(1).toUpperCase().replace("JPEG", "JPG")))].map(esc).join(", ")}</dd><dt>Ejemplo</dt><dd>${esc(nombreFuente(ficha.ejemplo.archivo))}</dd></dl>
       <details class="fz-more"><summary>Ver lo que el agente busca</summary><p class="fz-pre">${esc(ficha.instrucciones)}</p></details>
       <h4>Prueba con el ejemplo · ${contarTexto(ficha.ejemplo.observaciones.length)}</h4>
       ${ficha.ejemplo.observaciones.length ? `<ul class="fz-obss">${ficha.ejemplo.observaciones.map(obsHtml).join("")}</ul>` : `<p class="fz-empty">El agente no sacó observaciones de este ejemplo. Prueba con otro antes de activarlo.</p>`}
@@ -321,7 +320,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
       ? `<small>Escriben en el chat de la obra</small>${pending.map((p) => `<button type="button" class="fz-chip" data-autor="${esc(p.name)}">${esc(p.name)} · ${esc(p.role)}</button>`).join("")}`
       : "";
     $("[data-contactos]").innerHTML = contacts.length
-      ? contacts.map((c, i) => `<li><span class="fz-avatar" aria-hidden="true">${esc(c.nombre.slice(0, 1).toUpperCase())}</span><div><b>${esc(c.nombre)}</b><small>${esc(c.telefono)} · chat conectado (simulado)</small></div><button type="button" class="fz-btn quiet" data-quitar="${i}" aria-label="Quitar a ${esc(c.nombre)}">Quitar</button></li>`).join("")
+      ? contacts.map((c, i) => `<li><span class="fz-avatar" aria-hidden="true">${esc(c.nombre.slice(0, 1).toUpperCase())}</span><div><b>${esc(c.nombre)}</b><small>${esc(c.telefono)}</small></div><button type="button" class="fz-btn quiet" data-quitar="${i}" aria-label="Quitar a ${esc(c.nombre)}">Quitar</button></li>`).join("")
       : `<li class="fz-empty">Sin contactos todavía.</li>`;
     $("[data-ccount]").textContent = contacts.length ? `${contacts.length} ${contacts.length === 1 ? "contacto conectado" : "contactos conectados"}` : "Para conectar el WhatsApp";
   }
@@ -411,7 +410,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
 
   function elegirEjemplo(file) {
     ejemploNuevo = file ?? null;
-    $("[data-nuevo-nombre]").textContent = file ? file.name : "Elegir ejemplo";
+    $("[data-nuevo-nombre]").textContent = file ? nombreFuente(file.name) : "Elegir ejemplo";
     const problema = file && rechazoEjemplo(file);
     if (problema) status(problema, "err");
   }
@@ -421,7 +420,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     if (problema) return status(problema, "err");
     const botones = rootEl.querySelectorAll("[data-nuevo-crear], [data-nuevo-demo]");
     for (const b of botones) b.disabled = true;
-    status(`El creador está leyendo ${file.name} y probando el agente…`);
+    status(`El creador está leyendo ${nombreFuente(file.name)} y probando el agente…`);
     try {
       const qs = new URLSearchParams({ nombre_tipo: nombreTipo, archivo: file.name });
       const { ficha, prueba } = await call(`/api/agentes/crear?${qs}`, { method: "POST", body: file });
@@ -475,7 +474,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     saveContacts(contacts);
     form.reset();
     renderContacts();
-    status(`${nombre} quedó conectado al chat de la obra (simulado: no se envía nada).`, "ok");
+    status(`Guardé a ${nombre} en los contactos de esta pestaña.`, "ok");
   });
   $("[data-autores]").addEventListener("click", (e) => {
     const chip = e.target.closest("[data-autor]");

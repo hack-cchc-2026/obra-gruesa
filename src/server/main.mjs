@@ -90,7 +90,8 @@ function prepareScene(store, reset) {
     const { meta, actors, workers } = buildSeed();
     if (store.meta().date === meta.date) {
       for (const worker of workers) {
-        if (worker.days[meta.date] !== "SM" || store.get("workers", worker.id)) continue;
+        if (store.get("workers", worker.id) ||
+            (worker.days[meta.date] !== "SM" && worker.photo_pending_date !== meta.date)) continue;
         if (!store.get("actors", worker.foreman_id)) {
           store.insert("actors", actors.find((actor) => actor.id === worker.foreman_id));
         }

@@ -977,7 +977,7 @@ function renderReviewCard(animate) {
     <div class="cd-sub">${c.kind === "restriccion" ? `Restricción: ${esc(constraint(c.constraint_id)?.description || "sin nombre")}` : KIND_WORD[c.kind]} · ${esc(front(c.front_id)?.name || "Frente sin nombre")}</div>`;
   $("#rv-body").innerHTML = `
     ${recommendationHtml(rec)}
-    ${said ? `<p class="rv-obs"><small>Dice el mensaje</small>${esc(said.texto)}</p>` : c.source === "fuentes" ? "" : `<p class="rv-obs"><small>Hoy se ve</small>${esc(observationText(c.observed_after))}</p>`}
+    ${said ? `<p class="rv-obs"><small>Dice el mensaje</small>${esc(panel.textoFuente(said.texto))}</p>` : c.source === "fuentes" ? "" : `<p class="rv-obs"><small>Hoy se ve</small>${esc(observationText(c.observed_after))}</p>`}
     ${impactHtml(c)}
     ${sources.length ? `<div class="sources-wrap"><small>Fuentes</small><ul class="sources">${sources.join("")}</ul></div>` : ""}
     ${planningNote(c)}
@@ -1319,7 +1319,7 @@ function showStampPop(btn) {
     ? `<div class="shot" style="width:${w}px;height:${h}px"><img src="${esc(media)}" alt="" draggable="false"></div>`
     : shotHtml(c?.after, w, h, { color: c ? VERDICT[c.verdict].color : "#fff", anim: true, frontId: c?.front_id });
   const foot = c?.after ? `Cuadro ${mmss(c.after.frame_t)} del recorrido de hoy · confianza ${confWord(c.confidence)}`
-    : reportId ? "Sin cuadro del recorrido: lo respalda el reporte que aceptó la OT · simulado" : "Sin cuadro: se pide una foto";
+    : reportId ? "Sin cuadro del recorrido: lo respalda el reporte que aceptó la OT" : "Sin cuadro: se pide una foto";
   pop.innerHTML = `${shot}
     <div class="pop-body"><span class="verdict ${c?.verdict || (reportId ? "avance" : "no_visto")}" style="height:32px;font-size:15px">${m.glyph} ${m.word}</span><h3>${esc(title)}</h3><p>${esc(text)}</p>
     ${extra ? `<p style="color:var(--ink)">${esc(extra)}</p>` : ""}
@@ -1364,7 +1364,7 @@ function renderSide() {
 }
 
 let tomorrowView;
-const attendance = { crews: [], busy: false, call: null, error: "" };
+const attendance = { crews: [], photos: [], busy: false, call: null, error: "" };
 
 function attendanceSection() {
   const call = attendance.call;
@@ -1381,10 +1381,16 @@ function attendanceSection() {
         Llamar a ${esc(crew.nombre.split(" ")[0])}
       </button>
     </div>`).join("")}
+    ${attendance.photos.length ? `<h3>${icon("camera", 18)}Fotos de avance pendientes</h3>
+      ${attendance.photos.map(worker => `<div class="aviso">
+        <div class="av-main"><b>${esc(worker.nombre)} no ha subido la foto del avance de hoy al grupo de WhatsApp</b></div>
+        <button class="aviso-btn" data-marcaje="${esc(worker.capataz_id)}" data-worker="${esc(worker.id)}" data-photo
+          ${attendance.busy ? "disabled" : ""}>Llamar a ${esc(worker.nombre.split(" ")[0])}</button>
+      </div>`).join("")}` : ""}
     <div role="status">
       ${attendance.busy ? '<p class="sl-note">Iniciando llamada…</p>' : ""}
       ${attendance.error ? `<p class="sl-note">${esc(attendance.error)}</p>` : ""}
-      ${call ? `<p class="sl-note"><b>${esc(call.resultado || (call.apertura ? "Recordatorio de marcaje" : "Llamada iniciada"))}</b>
+      ${call ? `<p class="sl-note"><b>${esc(call.resultado || (call.apertura ? "Recordatorio" : "Llamada iniciada"))}</b>
         ${call.destinatario ? ` · ${esc(call.destinatario)}` : ""}</p>
         ${call.apertura ? `<p class="sl-note">${esc(call.apertura)}</p>` : ""}
         ${call.pantalla ? `<p><a class="tr-btn" href="${esc(call.pantalla)}" target="_blank" rel="noopener">Ver llamada</a>
@@ -1399,14 +1405,16 @@ async function loadAttendance() {
   try {
     const response = await fetch("/api/llamadas/marcajes");
     if (!response.ok) throw new Error("No se pudo leer la tarja");
-    attendance.crews = (await response.json()).cuadrillas;
+    const { cuadrillas, fotos = [] } = await response.json();
+    attendance.crews = cuadrillas;
+    attendance.photos = fotos;
   } catch {
     attendance.error = "No se pudo leer la tarja.";
   }
   if (S.tab === "manana") renderTomorrow();
 }
 
-async function attendanceAction(crew, worker) {
+async function attendanceAction(crew, worker, photo) {
   if (attendance.busy) return;
   attendance.busy = true;
   attendance.error = "";
@@ -1416,7 +1424,7 @@ async function attendanceAction(crew, worker) {
     const base = "/api/llamadas/marcajes";
     const response = await fetch(crew ? base : `${base}/${encodeURIComponent(attendance.call.llamada_id)}/confirmar`, {
       method: "POST", headers: { "content-type": "application/json" },
-      ...(crew && { body: JSON.stringify({ capataz_id: crew, worker_id: worker }) }),
+      ...(crew && { body: JSON.stringify({ capataz_id: crew, worker_id: worker, ...(photo && { motivo: "foto_pendiente" }) }) }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.mensaje || "No se pudo completar la llamada");
@@ -1454,7 +1462,7 @@ function renderTomorrow() {
     esc, dayLabel, icon, changes: S.changes, confirmed: Boolean(S.aceptado),
   }) + attendanceSection() +
     `<section class="sl avisos"><h3>${icon("whatsapp", 18)}Avisos para hoy<b>${av.length}</b></h3>
-      <p class="sl-note">Mensajes simulados. Nada se envía.</p>
+      <p class="sl-note">${av.length ? "Avisos listos para enviar" : "Reviso el plan de mañana para preparar los avisos."}</p>
       ${av.length ? av.join("") : `<p class="sl-empty">${S.manana ? "Sin riesgos para mañana" : S.run || S.loading ? "Calculando los riesgos de mañana" : "Carga el recorrido en Fuentes para ver los avisos."}</p>`}
     </section>`;
 }
@@ -1482,16 +1490,16 @@ function renderPhone(anim = true) {
   const f = m.follow[S.phone.idx];
   const who = actor(f.to_id);
   const msg = msgFor(m.id, f.to_id);
-  let chat = `<span class="ph-day">Hoy</span><span class="ph-notice">Escrito por el agente desde el recorrido de hoy. Lo envías tú.</span>`;
+  let chat = `<span class="ph-day">Hoy</span><span class="ph-notice">Preparé este aviso a partir del recorrido de hoy. El mensaje queda en esta vista.</span>`;
   if (msg) {
     chat += `<div class="bub out">${esc(msg.text)}<span class="meta">${clockOf(msg.sent_at)} <span class="ticks ${anim ? "" : "read"}" id="ticks">${ticksSvg(!anim)}</span></span></div>`;
-    if (msg.reply) chat += `<div class="bub in"><span class="sim-tag">Respuesta simulada para la demo</span>${esc(msg.reply.text)}<span class="meta">${clockOf(msg.reply.at)}</span></div>`;
+    if (msg.reply) chat += `<div class="bub in"><span class="sim-tag">Ejemplo de respuesta</span>${esc(msg.reply.text)}<span class="meta">${clockOf(msg.reply.at)}</span></div>`;
     else chat += `<span class="ph-wait" id="ph-wait" ${anim ? "hidden" : ""}><i></i>Esperando respuesta</span>`;
   }
-  el.innerHTML = `<div class="ph-band">Demo · mensajes simulados</div>
+  el.innerHTML = `<div class="ph-band">Seguimiento de avisos</div>
     <div class="ph-head"><span class="ph-ava">${initials(who.name)}</span><div class="ph-title"><b>${esc(who.name)}</b><span>${esc(who.role)}${who.specialty ? ` · ${esc(who.specialty)}` : ""}</span></div>${m.follow.length > 1 ? `<span class="ph-n">${S.phone.idx + 1} de ${m.follow.length}</span>` : ""}</div>
     <div class="ph-chat" id="ph-chat">${chat}</div>
-    ${msg ? (msg.reply ? "" : `<button class="ph-reply" id="ph-reply">Simular la respuesta de ${esc(who.name.split(" ")[0])} (demo)</button>`)
+    ${msg ? (msg.reply ? "" : `<button class="ph-reply" id="ph-reply">Ver ejemplo de respuesta de ${esc(who.name.split(" ")[0])}</button>`)
       : `<div class="ph-foot"><textarea class="ph-input" id="ph-input" rows="5">${esc(f.text)}</textarea><button class="ph-send" id="ph-send" aria-label="Enviar">${icon("send", 20)}</button></div>`}`;
   const next = m.follow[S.phone.idx + 1];
   $("#phone-side").innerHTML = next && msg ? `<button class="tr-btn" id="ph-next">${icon("whatsapp", 18)}Escribir a ${esc(actor(next.to_id).name)}</button>` : `${esc(item(m.item_id).name)} · ${STATUS[m.status].label.toLowerCase()}`;
@@ -1626,7 +1634,7 @@ async function acceptPlan() {
 /* ---------- Events ---------- */
 function resetRun() {
   clearInterval(scanTimer);
-  for (const id of ["mode-cache", "mode-comparar", "mode-aplicar"]) $(`#${id}`).hidden = true;
+  $("#mode-cache").hidden = true;
   Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, carriedReports: [], decisions: {}, reviewIdx: 0, deciding: false });
   plan.showModel = true;
   plan.period = "r2";
@@ -1681,7 +1689,7 @@ function citeOf(id) {
     return c && { texto: observationText(c.observed_after || c.observed_before), de: `Video del recorrido${c.after ? ` · ${mmss(c.after.frame_t)}` : ""}` };
   }
   const e = S.fuentes.evidencias.find((x) => x.id === id);
-  return e && { texto: e.texto || "Foto sin texto", de: fuente(e.fuente_id)?.titulo || agentName(e.tipo) };
+  return e && { texto: panel.textoFuente(e.texto) || "Foto sin texto", de: fuente(e.fuente_id)?.titulo || agentName(e.tipo) };
 }
 const cite = (ids = []) => ids.map(citeOf);
 async function loadAgentes() {
@@ -1808,13 +1816,11 @@ const HANDLERS = {
   },
   "comparacion.listo": (d) => {
     S.changes = d.changes;
-    $("#mode-comparar").hidden = d.simulado !== true;
     renderTabbar();
   },
   "plan.propuesto": (d, live) => {
     S.plan_update = d.plan_update;
     focusFirstOpen();
-    $("#mode-aplicar").hidden = d.simulado !== true;
     if (live) renderView();
     renderTabbar();
   },
@@ -1869,7 +1875,6 @@ async function init() {
   };
   $("#obra-name").textContent = `${st.obra.name} · ${st.obra.subtitle}`;
   $("#today-label").textContent = dayLabel(st.obra.today, true);
-  $("#mode-leer").hidden = st.modulos["leer.mjs"] !== "fixtures";
   $("#prev-meta").textContent = `Se compara con el recorrido anterior: ${dayLabel(S.prev.date, true)} · ${S.prev.frames.length} cuadros · ${mmss(S.prev.frames.at(-1).t + 2)} min`;
   try {
     R = await import("./recomendar.js");
@@ -1896,7 +1901,7 @@ async function init() {
     if (t.dataset.tab) showTab(t.dataset.tab);
     else if (t.dataset.pip) { if (S.auto) return; S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); $("#pips .on").focus({ preventScroll: true }); }
     else if (t.dataset.wa) followCard(t.dataset.wa);
-    else if (t.dataset.marcaje) attendanceAction(t.dataset.marcaje, t.dataset.worker);
+    else if (t.dataset.marcaje) attendanceAction(t.dataset.marcaje, t.dataset.worker, t.hasAttribute("data-photo"));
     else if (t.id === "confirmar-marcaje") attendanceAction();
     else if (t.dataset.close !== undefined) closePhone();
     else if (t.dataset.decision) decide(t.dataset.decision);

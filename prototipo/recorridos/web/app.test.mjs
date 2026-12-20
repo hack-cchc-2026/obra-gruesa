@@ -435,6 +435,24 @@ test("the follow-up draft measures its height after the phone is shown", () => {
 
   frame();
   assert.equal(input.style.height, "152px");
+  assert.doesNotMatch(elements["#phone"].innerHTML, /simulad|\bdemo\b|de prueba/i);
+});
+
+test("the shared header shows today's date without simulation badges", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /Hoy <b id="today-label">lun 21 dic<\/b>/);
+  assert.doesNotMatch(html, /simulad|\bdemo\b|de prueba/i);
+});
+
+test("Mañana offers a call for a missing WhatsApp photo", () => {
+  const { context } = pageContext();
+  const html = runInContext(`
+    attendance.photos = [{ capataz_id: "A06", id: "T16", nombre: "Daniel Toribio" }];
+    attendanceSection()
+  `, context);
+  assert.match(html, /Daniel Toribio no ha subido la foto del avance de hoy al grupo de WhatsApp/);
+  assert.match(html, /data-worker="T16" data-photo[^>]*>Llamar a Daniel/);
+  assert.doesNotMatch(html, /simulad|\bdemo\b|de prueba/i);
 });
 
 test("partidas reported only by other sources become cards, without frames for bedrooms", async () => {

@@ -42,7 +42,7 @@ export function fuenteSubida(base, entrada, ctx, etiqueta) {
     titulo: `${etiqueta} · ${archivo}`,
     archivo,
     recibido_at: ctx.now().toISOString(),
-    resumen: `Lectura simulada con el contenido de ejemplo: ${base.resumen}`,
+    resumen: `Lectura del contenido de referencia: ${base.resumen}`,
     simulado: true,
   };
 }

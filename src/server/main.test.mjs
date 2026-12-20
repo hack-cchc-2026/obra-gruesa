@@ -46,7 +46,7 @@ test("startup adds missing demo attendance rows without resetting saved marks", 
   const scene = buildSeed();
   const marked = scene.workers.find((worker) => worker.id === "T12");
   marked.days[scene.meta.date] = "P";
-  scene.workers = scene.workers.filter((worker) => !["T13", "T14", "T15"].includes(worker.id));
+  scene.workers = scene.workers.filter((worker) => !["T13", "T14", "T15", "T16"].includes(worker.id));
   scene.actors = scene.actors.filter((actor) => actor.id !== "A11");
   scene.meta.scene_step = 4;
   store.replace(scene);
@@ -57,6 +57,7 @@ test("startup adds missing demo attendance rows without resetting saved marks", 
   assert.deepEqual(attendanceCrews(store.snapshot()).map(({ id, trabajadores }) => [
     id, trabajadores.map((worker) => worker.id),
   ]), [["A06", ["T13"]], ["A11", ["T14", "T15"]]]);
+  assert.equal(store.get("workers", "T16").photo_pending_date, scene.meta.date);
   assert.deepEqual(store.get("workers", "T12"), marked);
   assert.deepEqual(store.meta(), scene.meta);
 });
