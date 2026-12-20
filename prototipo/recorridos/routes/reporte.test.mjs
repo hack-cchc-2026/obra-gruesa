@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import { forecast } from "../web/holguras.js";
-import { parseDecisiones, planConDecisiones, reporteDiario, reporteHtml, routes } from "./reporte.mjs";
+import { effectivePlan } from "../web/plan-dia.js";
+import { parseDecisiones, reporteDiario, reporteHtml, routes } from "./reporte.mjs";
 
 const json = async (p) => JSON.parse(await readFile(new URL(p, import.meta.url), "utf8"));
 const obra = await json("../data/obra.json");
@@ -41,14 +42,78 @@ test("before the OT accepts, the report is a draft with the page's decisions app
   assert.equal(d.generado_sin_modelo, true);
 });
 
-test("after the OT accepts, the report uses the accepted plan and decisions and ignores the page's", () => {
-  const plan_aceptado = planConDecisiones(plan_update, { C01: "por_revisar" });
-  const accepted = { ...state, aceptado: { accepted_at: "2026-12-21T21:30:00Z", accepted_by: "A01" }, plan_aceptado, decisiones: { C01: "por_revisar", C05: "aceptado" } };
-  const d = reporteDiario({ obra, state: accepted, fuentes, vigentes, decisiones: { C01: "rechazado" } });
-  assert.equal(d.estado.aceptado, true);
-  assert.equal(d.estado.texto, "Programa aceptado por Camila Rojas a las 18:30");
-  assert.deepEqual([d.decisiones.aceptadas, d.decisiones.rechazadas, d.decisiones.por_revisar], [1, 0, 1]);
-  assert.equal(d.partidas.find((p) => p.id === "P01").estado, "Por revisar");
+const itemOf = (id) => obra.items.find((i) => i.id === id);
+const accepted = (decisiones, plan_aceptado = effectivePlan(plan_update, decisiones, [], itemOf, obra.today)) => ({
+  ...state, aceptado: { accepted_at: "2026-12-21T21:30:00Z", accepted_by: "A01" }, plan_aceptado, decisiones,
+});
+
+test("after the OT accepts, the report uses the accepted plan while the page keeps the same decisions", () => {
+  const day = accepted({ C01: "por_revisar", C05: "aceptado" });
+  for (const decisiones of [{ C05: "aceptado", C01: "por_revisar" }, null]) {
+    const d = reporteDiario({ obra, state: day, fuentes, vigentes, decisiones });
+    assert.equal(d.estado.aceptado, true);
+    assert.equal(d.estado.texto, "Programa aceptado por Camila Rojas a las 18:30");
+    assert.deepEqual([d.decisiones.aceptadas, d.decisiones.rechazadas, d.decisiones.por_revisar], [1, 0, 1]);
+    assert.equal(d.partidas.find((p) => p.id === "P01").estado, "Por revisar");
+  }
+});
+
+test("a decision changed after accepting makes the sheet a draft with the page's decisions, not the old plan", () => {
+  const d = reporteDiario({ obra, state: accepted({ C01: "aceptado", C05: "aceptado" }), fuentes, vigentes, decisiones: { C01: "rechazado", C05: "aceptado" } });
+  assert.equal(d.estado.aceptado, false);
+  assert.match(d.estado.texto, /cambió una decisión después de aceptar/);
+  assert.equal(d.partidas.find((p) => p.id === "P01").estado, "Rechazado hoy");
+  assert.deepEqual([d.decisiones.aceptadas, d.decisiones.rechazadas], [1, 1]);
+});
+
+const fuentesP05 = { id: "fuentes-P05", item_id: "P05", titulo: "Aseo final dormitorio 2", cambio: { de: "sin_empezar", a: "terminado" }, recomendacion: { opcion: "aceptar", fuente_ids: [] }, comentarios: [], razonamiento: "cache" };
+
+test("the draft shows progress the OT accepted from the other sources only, as the page does", () => {
+  const withReport = { ...vigentes, revisiones: [...vigentes.revisiones.filter((r) => r.id !== "fuentes-P06"), fuentesP05] };
+  const d = reporteDiario({ obra, state, fuentes, vigentes: withReport, decisiones: { "fuentes-P05": "aceptado" } });
+  const p05 = d.partidas.find((p) => p.id === "P05");
+  assert.ok(p05, "the partida accepted from a WhatsApp is on the sheet");
+  assert.equal(p05.por_fuentes, true);
+  assert.equal(p05.visto, 100);
+  const page = effectivePlan(plan_update, { "fuentes-P05": "aceptado" }, [{ id: "fuentes-P05", item_id: "P05", to: "terminado" }], itemOf, obra.today);
+  assert.deepEqual(d.partidas.map((p) => p.id).sort(), forecast(obra, page).rows.filter((r) => r.update).map((r) => r.item.id).sort());
+  const left = reporteDiario({ obra, state, fuentes, vigentes: withReport, decisiones: { "fuentes-P05": "por_revisar" } });
+  assert.equal(left.partidas.find((p) => p.id === "P05").estado, "Por revisar");
+});
+
+test("removing the sources keeps the decisions accepted on their cards and the progress they set", () => {
+  const decisiones = { "fuentes-P05": "aceptado", C05: "aceptado" };
+  const plan_aceptado = effectivePlan(plan_update, decisiones, [{ id: "fuentes-P05", item_id: "P05", to: "terminado" }], itemOf, obra.today);
+  const day = accepted(decisiones, plan_aceptado);
+  // The sources were removed: the orchestrator no longer has the card fuentes-P05.
+  const d = reporteDiario({ obra, state: day, fuentes, vigentes, decisiones });
+  const row = d.decisiones.revisiones.find((r) => r.id === "fuentes-P05");
+  assert.deepEqual([row.titulo, row.decision, row.sin_tarjeta], ["Aseo final dormitorio 2", "aceptado", true]);
+  assert.equal(d.decisiones.aceptadas, 2);
+  assert.equal(d.partidas.find((p) => p.id === "P05").por_fuentes, true);
+  // Changing another decision reopens the acceptance and still keeps that outcome, as the page does.
+  const reopened = reporteDiario({ obra, state: day, fuentes, vigentes, decisiones: { ...decisiones, C05: "rechazado" } });
+  assert.equal(reopened.estado.aceptado, false);
+  assert.equal(reopened.partidas.find((p) => p.id === "P05").por_fuentes, true);
+  assert.match(reporteHtml(d, template), /<td>Aseo final dormitorio 2<\/td><td>Fuente quitada<\/td><td>Aceptado<\/td>/);
+});
+
+test("documents cited through an observation are cited sources, with how many times", () => {
+  const conPlano = { ...vigentes, cruces: [{ texto: "El plano muestra el hall", observacion_ids: ["obs-plano-1", "obs-plano-2"] }] };
+  const observaciones = [{ id: "obs-plano-1", fuente_id: "plano-a02" }, { id: "obs-plano-2", fuente_id: "plano-a02" }];
+  const d = reporteDiario({ obra, state, fuentes, vigentes: conPlano, observaciones });
+  const plano = d.fuentes.find((x) => x.titulo === "Plano de arquitectura · 2º piso (lámina A-02)");
+  assert.ok(plano, "the plano is listed");
+  assert.equal(plano.citas, 2);
+  assert.match(reporteHtml(d, template), /<b>Plano de arquitectura<\/b> 2º piso \(lámina A-02\)[^<]*\(2 citas\)/);
+});
+
+test("percentages print only as finite numbers from 0 to 100", () => {
+  const d = reporteDiario({ obra, state, fuentes, vigentes });
+  d.partidas = [{ nombre: "X", planificado: 150, visto: -5, informado: Number.NaN, estado: "Sin sello" }, { nombre: "Y", planificado: "50", visto: 49.6, informado: null, estado: "Sin sello" }];
+  const html = reporteHtml(d, template);
+  assert.match(html, /<td>X<\/td><td>100 %<\/td><td>0 %<\/td><td>—<\/td>/);
+  assert.match(html, /<td>Y<\/td><td>—<\/td><td>50 %<\/td><td>—<\/td>/);
 });
 
 test("delays and the milestone come from the same forecast as the Programa tab", () => {

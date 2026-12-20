@@ -1,20 +1,24 @@
 // Daily report (AGENTES.md, encargo 5): GET /api/reporte/diario gives the day's data and, with
 // ?formato=html, an A4 sheet ready to print. It is built from the state without calling the model.
 // Before the OT accepts the program it is a draft: the plan is the proposal with the decisions the page
-// sends in ?decisiones=id:decision,…; after it accepts, the accepted plan and decisions.
+// sends in ?decisiones=id:decision,…, built with the same code as the page (web/plan-dia.js). After it
+// accepts, the accepted plan and decisions, until a decision changes and the page reopens the acceptance.
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanDecisions } from "../lib/aceptar.mjs";
 import { planningComments } from "../lib/recomendar.mjs";
 
-// The slack forecast lives with the page (web/holguras.js) so Programa and the report agree. A copy of the
-// server without web/ (server.test.mjs) must still start, so the route says it is missing instead.
+// The slack forecast and the day's plan live with the page (web/holguras.js, web/plan-dia.js) so Programa and
+// the report agree. A copy of the server without web/ (server.test.mjs) must still start, so the route
+// says they are missing instead.
 let forecast = null;
+let planDia = null;
 try {
-  ({ forecast } = await import("../web/holguras.js"));
+  [{ forecast }, planDia] = await Promise.all([import("../web/holguras.js"), import("../web/plan-dia.js")]);
 } catch {
   forecast = null;
+  planDia = null;
 }
 
 const TEMPLATE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../web/reporte.html");
@@ -45,43 +49,68 @@ export function parseDecisiones(raw) {
   return cleanDecisions(Object.fromEntries(String(raw).split(",").map((pair) => pair.split(":")).filter((p) => p.length === 2)));
 }
 
-/** The proposal with the OT's decisions on the walkthrough's changes, as the page applies them. */
-export function planConDecisiones(pu, decisiones = {}) {
-  if (!pu) return null;
-  const out = (id) => decisiones[id] === "rechazado" || decisiones[id] === "por_revisar";
-  const items = pu.items.map((i) => (i.evidence_change_ids?.length && i.evidence_change_ids.every(out)
-    ? { ...i, mark: null, seen_progress: null, gap: null, discrepancy: null, ...(i.evidence_change_ids.some((id) => decisiones[id] === "por_revisar") ? { por_revisar: true } : { rejected: true }) }
-    : i));
-  return { ...pu, items, constraints: (pu.constraints ?? []).filter((c) => !out(c.evidence_change_id)), unplanned: (pu.unplanned ?? []).filter((u) => !out(u.change_id)) };
-}
+const sameDecisions = (a = {}, b = {}) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+// The cards made only from the other sources, as the page builds them from the orchestrator's revisiones
+// (app.js cardFromRevision): no change of the walkthrough behind them.
+const reportCards = (revisiones = []) => revisiones.filter((r) => !r.change_id).map((r) => ({ id: r.id, item_id: r.item_id ?? null, to: r.cambio?.a ?? null }));
 
 /**
- * reporteDiario({ obra, state, fuentes, vigentes, decisiones }) → the report's data.
- * state: the server's day state (plan_update, manana, changes, aceptado, plan_aceptado, decisiones). fuentes: /api/fuentes.
- * vigentes: the orchestrator's revisiones. decisiones: the page's, used until the OT accepts.
+ * reporteDiario({ obra, state, fuentes, vigentes, decisiones, observaciones }) → the report's data.
+ * state: the server's day state (plan_update, manana, changes, aceptado, plan_aceptado, decisiones).
+ * fuentes: /api/fuentes. vigentes: the orchestrator's revisiones and cruces. observaciones: the
+ * orchestrator's, to name the source of each cited observation. decisiones: the page's, or null when it
+ * sent none (then the server's are used).
  */
-export function reporteDiario({ obra, state = {}, fuentes = {}, vigentes = {}, decisiones = {} }) {
-  // server.mjs keeps { accepted_at, accepted_by } in state.aceptado and the accepted plan and decisions beside it.
-  const aceptado = state.aceptado ?? null;
-  const decided = aceptado ? state.decisiones ?? {} : decisiones;
+export function reporteDiario({ obra, state = {}, fuentes = {}, vigentes = {}, decisiones = null, observaciones = [] }) {
   const actor = (id) => obra.actors.find((a) => a.id === id);
   const item = (id) => obra.items.find((i) => i.id === id);
   const front = (id) => obra.fronts.find((f) => f.id === id);
+  const constraint = (id) => obra.constraints?.find((c) => c.id === id);
 
-  const revisiones = (vigentes.revisiones ?? []).map((r) => ({
-    id: r.id, titulo: r.titulo, frente: front(r.front_id)?.name ?? null,
-    recomendacion: OPCION[r.recomendacion?.opcion] ?? null, razonamiento: r.razonamiento ?? "reglas",
-    decision: decided[r.id] ?? "sin_revisar",
-  }));
+  // server.mjs keeps { accepted_at, accepted_by } in state.aceptado and the accepted plan and decisions
+  // beside it. A decision changed on the page after accepting reopens it (app.js decide()), so the sheet
+  // is a draft again with the page's decisions.
+  const reopened = Boolean(state.aceptado && decisiones && !sameDecisions(decisiones, state.decisiones ?? {}));
+  const aceptado = reopened ? null : state.aceptado ?? null;
+  const decided = aceptado ? state.decisiones ?? {} : decisiones ?? state.decisiones ?? {};
+
+  const revs = vigentes.revisiones ?? [];
+  const reports = reportCards(revs);
+  // Reports accepted before, whose source was removed since: their outcome stays, as on the page.
+  const carried = (state.plan_aceptado?.items ?? []).filter((i) => i.report_id);
+  const plan = aceptado && state.plan_aceptado ? state.plan_aceptado
+    : planDia ? planDia.withCarriedReports(planDia.effectivePlan(state.plan_update, decided, reports, item, obra.today), carried, decided, reports) : null;
+
+  const change = (id) => (state.changes ?? []).find((c) => c.id === id);
+  const tituloDe = (id) => {
+    const c = change(id);
+    const itemId = c?.item_id ?? (id.startsWith("fuentes-") ? id.slice("fuentes-".length) : null);
+    return item(itemId)?.name ?? constraint(c?.constraint_id)?.name ?? (c ? `Cambio en ${front(c.front_id)?.name ?? "la obra"}` : "Revisión");
+  };
+  const shown = new Set(revs.map((r) => r.id));
+  const revisiones = [
+    ...revs.map((r) => ({
+      id: r.id, titulo: r.titulo, frente: front(r.front_id)?.name ?? null,
+      recomendacion: OPCION[r.recomendacion?.opcion] ?? null, razonamiento: r.razonamiento ?? "reglas",
+      decision: decided[r.id] ?? "sin_revisar",
+    })),
+    // Decisions whose card is gone, as when its sources were removed: they still count.
+    ...Object.entries(decided).filter(([id]) => !shown.has(id)).map(([id, decision]) => ({
+      id, titulo: tituloDe(id), frente: null, recomendacion: null, razonamiento: null, decision, sin_tarjeta: true,
+    })),
+  ];
   const count = (d) => revisiones.filter((r) => r.decision === d).length;
 
-  const plan = (aceptado && state.plan_aceptado) || planConDecisiones(state.plan_update, decided);
   const f = plan && forecast ? forecast(obra, plan) : null;
   const partidas = (f?.rows ?? []).filter((r) => r.update).map((r) => ({
     id: r.item.id, nombre: r.item.name, frente: front(r.item.front_id)?.name ?? null,
     responsable: actor(r.item.responsible_id)?.name ?? null,
     planificado: r.planned, visto: r.actual, informado: r.item.reported_progress ?? null,
     estado: r.update.rejected ? "Rechazado hoy" : r.update.por_revisar ? "Por revisar" : MARK[r.update.mark] ?? "Sin sello",
+    por_fuentes: Boolean(r.update.report_id),
   }));
   const atrasos = (f?.rows ?? []).filter((r) => r.delay > 0).sort((x, y) => y.critical - x.critical || y.delay - x.delay).map((r) => ({
     nombre: r.item.name, atraso: days(r.delay), critica: r.critical,
@@ -94,9 +123,9 @@ export function reporteDiario({ obra, state = {}, fuentes = {}, vigentes = {}, d
     atrasado: Boolean(m.shift),
   } : null;
 
-  const conTarjeta = new Set((vigentes.revisiones ?? []).map((r) => r.item_id).filter(Boolean));
+  const conTarjeta = new Set(revs.map((r) => r.item_id).filter(Boolean));
   const comentarios = [
-    ...(vigentes.revisiones ?? []).flatMap((r) => (r.comentarios ?? []).filter((c) => c?.texto).map((c) => ({ partida: r.titulo, texto: c.texto }))),
+    ...revs.flatMap((r) => (r.comentarios ?? []).filter((c) => c?.texto).map((c) => ({ partida: r.titulo, texto: c.texto }))),
     ...planningComments(fuentes.planificacion, state.changes ?? [], fuentes.evidencias ?? [])
       .filter((p) => !conTarjeta.has(p.item_id))
       .map((p) => ({ partida: item(p.item_id)?.name ?? "Partida", texto: `${CASO[p.caso] ?? ""}${p.meta ? ` Meta: ${sentence(p.meta)}` : ""}`.trim() })),
@@ -109,32 +138,42 @@ export function reporteDiario({ obra, state = {}, fuentes = {}, vigentes = {}, d
       motivo: sentence(a.reasons?.[0]?.text), para: a.follow?.[0] ? actor(a.follow[0].to_id)?.name ?? null : null,
     }));
 
-  const citadas = new Set((vigentes.revisiones ?? []).flatMap((r) => r.recomendacion?.fuente_ids ?? []));
-  const lista = fuentes.fuentes ?? [];
-  const citas = lista.filter((x) => citadas.has(x.id) || x.tipo === "video").map((x) => ({
-    titulo: x.titulo, tipo: x.tipo, recibido: x.recibido_at ? `${shortDate(x.recibido_at)} ${clock(x.recibido_at)}` : null, simulado: x.simulado !== false,
+  // A source is cited when a recommendation names it or cites one of its observations, in a recommendation
+  // or in a cross between sources: documents (plano, orden de compra, Gantt) are cited this way.
+  const sourceOf = new Map((fuentes.evidencias ?? []).map((e) => [e.id, e.fuente_id]));
+  for (const o of observaciones) if (o?.id && o.fuente_id) sourceOf.set(o.id, o.fuente_id);
+  const citedObs = [...revs.flatMap((r) => r.recomendacion?.observacion_ids ?? []), ...(vigentes.cruces ?? []).flatMap((x) => x.observacion_ids ?? [])];
+  const citas = new Map();
+  for (const id of revs.flatMap((r) => r.recomendacion?.fuente_ids ?? [])) citas.set(id, citas.get(id) ?? 0);
+  for (const id of citedObs) { const fid = sourceOf.get(id); if (fid) citas.set(fid, (citas.get(fid) ?? 0) + 1); }
+  const citadas = (fuentes.fuentes ?? []).filter((x) => citas.has(x.id) || x.tipo === "video").map((x) => ({
+    titulo: x.titulo, tipo: x.tipo, recibido: x.recibido_at ? `${shortDate(x.recibido_at)} ${clock(x.recibido_at)}` : null,
+    simulado: x.simulado !== false, citas: citas.get(x.id) ?? 0,
   }));
 
   return {
     obra: `${obra.name} · ${obra.subtitle}`,
     fecha: obra.today, fecha_texto: dateLabel(obra.today),
     estado: aceptado ? { aceptado: true, texto: `Programa aceptado por ${actor(aceptado.accepted_by)?.name ?? "la OT"} a las ${clock(aceptado.accepted_at)}` }
-      : { aceptado: false, texto: "Borrador: falta que la OT acepte la actualización del programa" },
+      : reopened ? { aceptado: false, texto: "Borrador: cambió una decisión después de aceptar y falta que la OT acepte de nuevo" }
+        : { aceptado: false, texto: "Borrador: falta que la OT acepte la actualización del programa" },
     decisiones: { aceptadas: count("aceptado"), rechazadas: count("rechazado"), por_revisar: count("por_revisar"), sin_revisar: count("sin_revisar"), revisiones },
-    partidas, atrasos, hito, comentarios, avisos, fuentes: citas,
+    partidas, atrasos, hito, comentarios, avisos, fuentes: citadas,
     razonamiento: vigentes.razonamiento ?? null,
     generado_sin_modelo: true,
   };
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const pct = (n) => (n == null ? "—" : `${n} %`);
+// A percentage on the sheet: a finite number from 0 to 100, rounded; anything else prints as a dash.
+const pct = (n) => (typeof n === "number" && Number.isFinite(n) ? `${Math.round(Math.min(100, Math.max(0, n)))} %` : "—");
+const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
 // "WhatsApp · Luis (capataz)" and "WhatsApp · Jorge (capataz)" share one line, so the list fits the sheet.
 function fuenteGrupos(fuentes) {
   const groups = new Map();
   for (const f of fuentes) {
     const [grupo, ...rest] = String(f.titulo ?? "").split(" · ");
-    const detalle = [rest.join(" · "), f.recibido].filter(Boolean).join(" ");
+    const detalle = [rest.join(" · "), f.recibido, f.citas ? `(${f.citas} ${f.citas === 1 ? "cita" : "citas"})` : ""].filter(Boolean).join(" ");
     groups.set(grupo, [...(groups.get(grupo) ?? []), detalle]);
   }
   return [...groups].map(([grupo, list]) => ({ grupo, detalle: list.filter(Boolean).join("; ") }));
@@ -150,16 +189,16 @@ export function reporteHtml(d, template) {
     <span class="st ${d.estado.aceptado ? "ok" : "draft"}">${esc(d.estado.texto)}</span>
   </header>
   <section class="kpis">
-    <div class="ok"><b>${dec.aceptadas}</b>aceptadas</div><div class="no"><b>${dec.rechazadas}</b>rechazadas</div>
-    <div class="rev"><b>${dec.por_revisar}</b>por revisar</div><div><b>${dec.sin_revisar}</b>sin revisar</div>
+    <div class="ok"><b>${count(dec.aceptadas)}</b>aceptadas</div><div class="no"><b>${count(dec.rechazadas)}</b>rechazadas</div>
+    <div class="rev"><b>${count(dec.por_revisar)}</b>por revisar</div><div><b>${count(dec.sin_revisar)}</b>sin revisar</div>
     ${d.hito ? `<div class="goal ${d.hito.atrasado ? "late" : ""}"><small>Próximo hito · ${esc(d.hito.fecha)}</small><b>${esc(d.hito.nombre)}</b>${esc(d.hito.efecto)}</div>` : ""}
   </section>
   <div class="cols">
     <section><h2>Decisiones del día</h2>
-      ${dec.revisiones.length ? `<table class="dec"><thead><tr><th>Revisión</th><th>Recomendó</th><th>Decisión</th></tr></thead><tbody>${dec.revisiones.map((r) => `<tr class="${r.decision}"><td>${esc(r.titulo)}</td><td>${esc(r.recomendacion ?? "—")}</td><td>${DECISION[r.decision]}</td></tr>`).join("")}</tbody></table>` : '<p class="none">No hubo revisiones hoy.</p>'}
+      ${dec.revisiones.length ? `<table class="dec"><thead><tr><th>Revisión</th><th>Recomendó</th><th>Decisión</th></tr></thead><tbody>${dec.revisiones.map((r) => { const k = DECISION[r.decision] ? r.decision : "sin_revisar"; return `<tr class="${k}"><td>${esc(r.titulo)}</td><td>${r.sin_tarjeta ? "Fuente quitada" : esc(r.recomendacion ?? "—")}</td><td>${DECISION[k]}</td></tr>`; }).join("")}</tbody></table>` : '<p class="none">No hubo revisiones hoy.</p>'}
     </section>
     <section><h2>Avance por partida</h2>
-      ${d.partidas.length ? `<table class="av"><thead><tr><th>Partida</th><th>Plan</th><th>Visto</th><th>Inf.</th><th>Estado</th></tr></thead><tbody>${d.partidas.map((p) => `<tr><td>${esc(p.nombre)}</td><td>${pct(p.planificado)}</td><td>${pct(p.visto)}</td><td>${pct(p.informado)}</td><td>${esc(p.estado)}</td></tr>`).join("")}</tbody></table>` : '<p class="none">Sin recorrido de hoy: no hay avance medido.</p>'}
+      ${d.partidas.length ? `<table class="av"><thead><tr><th>Partida</th><th>Plan</th><th>Visto</th><th>Inf.</th><th>Estado</th></tr></thead><tbody>${d.partidas.map((p) => `<tr><td>${esc(p.nombre)}</td><td>${pct(p.planificado)}</td><td>${pct(p.visto)}</td><td>${pct(p.informado)}</td><td>${esc(p.estado)}${p.por_fuentes ? " · fuentes" : ""}</td></tr>`).join("")}</tbody></table>` : '<p class="none">Sin recorrido de hoy: no hay avance medido.</p>'}
       <h2>Atrasos y efecto en el hito</h2><ul>${rows(d.atrasos, (a) => `<li><b>${esc(a.nombre)}</b> +${esc(a.atraso)}${a.critica ? " · crítica" : ""}${a.afecta.length ? `<small>Mueve: ${esc(a.afecta.join(", "))}</small>` : ""}</li>`, "Sin atrasos estimados.")}</ul>
     </section>
   </div>
@@ -178,9 +217,11 @@ export function reporteHtml(d, template) {
 export const routes = [
   ["GET", /^\/api\/reporte\/diario$/, async (req, res, url, params, { send, obra, dia, orquestador }) => {
     if (!obra || !dia) return send(res, 503, { mensaje: "El servidor no entrega la obra ni el estado del día a las rutas." });
-    if (!forecast) return send(res, 503, { mensaje: "Falta web/holguras.js: sin él el reporte no puede estimar atrasos." });
+    if (!forecast || !planDia) return send(res, 503, { mensaje: "Faltan web/holguras.js o web/plan-dia.js: sin ellos el reporte no puede armar el programa del día." });
     const { state, fuentes } = dia();
-    const data = reporteDiario({ obra, state, fuentes, vigentes: orquestador.vigentes(), decisiones: parseDecisiones(url.searchParams.get("decisiones")) });
+    // The page always sends its decisions, even none: without the parameter, the server's are used.
+    const decisiones = url.searchParams.has("decisiones") ? parseDecisiones(url.searchParams.get("decisiones")) : null;
+    const data = reporteDiario({ obra, state, fuentes, vigentes: orquestador.vigentes(), decisiones, observaciones: orquestador.observaciones?.() ?? [] });
     if (url.searchParams.get("formato") !== "html") return send(res, 200, data);
     const html = reporteHtml(data, await fsp.readFile(TEMPLATE, "utf8"));
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });

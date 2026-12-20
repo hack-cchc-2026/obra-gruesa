@@ -5,6 +5,7 @@ import { createContext, runInContext } from "node:vm";
 
 import * as scheduleModule from "./holguras.js";
 import * as panelModule from "./fuentes-panel.js";
+import * as planDiaModule from "./plan-dia.js";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
@@ -204,8 +205,9 @@ function pageContext(extra = {}) {
   });
   context.scheduleModule = scheduleModule;
   context.panelModule = panelModule;
+  context.planDiaModule = planDiaModule;
   runInContext(app, context);
-  runInContext("schedule = scheduleModule; panel = panelModule", context);
+  runInContext("schedule = scheduleModule; panel = panelModule; planDia = planDiaModule", context);
   return { context, elements, run: (code) => JSON.parse(runInContext(`JSON.stringify(${code})`, context)) };
 }
 
@@ -695,7 +697,7 @@ test("with the orchestrator's revisiones the deck follows its order and its reco
 
 test("the daily report opens with the page's decisions in its address", () => {
   const { context, run } = pageContext();
-  assert.equal(run("reportUrl()"), "/api/reporte/diario?formato=html");
+  assert.equal(run("reportUrl()"), "/api/reporte/diario?formato=html&decisiones=");
   runInContext(`S.decisions = { C01: "aceptado", "fuentes-P05": "por_revisar" };`, context);
   assert.equal(run("reportUrl()"), "/api/reporte/diario?formato=html&decisiones=C01%3Aaceptado%2Cfuentes-P05%3Apor_revisar");
 });

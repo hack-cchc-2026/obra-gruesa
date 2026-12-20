@@ -134,54 +134,10 @@ function reviewCards(changes, planItems, evidencias = [], evidenceSignal) {
   return [...list, ...extra];
 }
 
-// Same mark table as lib/aplicar.mjs, for a partida whose state today comes from an accepted report.
-const REPORT_MARKS = {
-  debia_terminar: { terminado: "cumplido", en_curso: "no_cumplido" },
-  en_ventana: { terminado: "adelantado", en_curso: "en_plazo" },
-  futura: { terminado: "adelantado", en_curso: "adelantado" },
-};
-const REPORT_PROGRESS = { terminado: 100, en_curso: 50 };
-const planWindowOf = ({ start, end } = {}, today) => (end <= today ? "debia_terminar" : start <= today ? "en_ventana" : "futura");
-
-// A card made only from the other sources (WhatsApp, fotos) changes the program as the OT decides it:
-// accepted, its state sets today's stamp, as a video reading would; left por revisar, the partida keeps
-// its previous state and shows as por revisar; rejected, nothing changes.
-function applyReports(items, reports, decisions, itemOf, today) {
-  const byItem = new Map(items.map((i) => [i.id, i]));
-  for (const c of reports) {
-    const decision = decisions[c.id];
-    const { rejected, por_revisar, ...prev } = byItem.get(c.item_id) || {};
-    const it = itemOf(c.item_id) || {};
-    const base = { evidence_change_ids: [], reported_progress: it.reported_progress ?? null, ...prev, id: c.item_id };
-    if (decision === "aceptado" && c.to in REPORT_PROGRESS) {
-      const window = base.window ?? planWindowOf(it, today);
-      const seen = REPORT_PROGRESS[c.to];
-      const gap = base.reported_progress === null ? null : seen - base.reported_progress;
-      const discrepancy = gap === null ? null : gap <= -40 ? "sobre_informado" : gap >= 40 ? "sub_informado" : null;
-      byItem.set(c.item_id, { ...base, window, seen_state: c.to, seen_progress: seen, mark: REPORT_MARKS[window]?.[c.to] ?? null, gap, discrepancy, report_id: c.id });
-    } else if (decision === "por_revisar") {
-      byItem.set(c.item_id, { ...base, mark: null, seen_progress: null, gap: null, discrepancy: null, por_revisar: true });
-    }
-  }
-  return [...byItem.values()];
-}
-
-// The plan update with the OT's decisions applied: a partida whose evidence was all rejected or left por
-// revisar keeps its row and its previous state, without today's stamp. Reports are the cards made only
-// from the other sources (see applyReports).
+// The plan update with the OT's decisions applied. The logic lives in plan-dia.js (loaded in init), shared
+// with the daily report so the printed sheet shows the plan on screen.
 function effectivePlan(pu, decisions = {}, reports = [], itemOf = (id) => item(id), today = S.obra?.today) {
-  if (!pu) return null;
-  const out = (id) => decisions[id] === "rechazado" || decisions[id] === "por_revisar";
-  const fromVideo = pu.items.map((i) => (i.evidence_change_ids?.length && i.evidence_change_ids.every(out)
-    ? { ...i, mark: null, seen_progress: null, gap: null, discrepancy: null, ...(i.evidence_change_ids.some((id) => decisions[id] === "por_revisar") ? { por_revisar: true } : { rejected: true }) }
-    : i));
-  const items = reports.length ? applyReports(fromVideo, reports, decisions, itemOf, today) : fromVideo;
-  return {
-    ...pu,
-    items,
-    constraints: pu.constraints.filter((c) => !out(c.evidence_change_id)),
-    unplanned: pu.unplanned.filter((u) => !out(u.change_id)),
-  };
+  return planDia.effectivePlan(pu, decisions, reports, itemOf, today);
 }
 
 function planGroups(planItems) {
@@ -223,17 +179,8 @@ const change = (id) => S.changes?.find((c) => c.id === id);
 function programPlan() {
   if (S.aceptado?.plan_aceptado) return S.aceptado.plan_aceptado;
   const reports = reviewList().filter((c) => c.source === "fuentes");
-  const proposal = effectivePlan(S.plan_update, S.decisions, reports);
-  if (!proposal || !S.carriedReports.length) return proposal;
-
   // Keep the accepted outcome of a removed report without restoring its source or review card.
-  const items = new Map(proposal.items.map((i) => [i.id, i]));
-  for (const saved of S.carriedReports) {
-    if (S.decisions[saved.report_id] === "aceptado" && !reports.some((c) => c.item_id === saved.id)) {
-      items.set(saved.id, saved);
-    }
-  }
-  return { ...proposal, items: [...items.values()] };
+  return planDia.withCarriedReports(effectivePlan(S.plan_update, S.decisions, reports), S.carriedReports, S.decisions, reports);
 }
 const planItem = (id) => programPlan()?.items.find((i) => i.id === id);
 const reviewReady = () => Boolean(S.changes && S.plan_update);
@@ -1168,7 +1115,7 @@ function initWipe() {
 /* ---------- Programa: two views of the Gantt ---------- */
 // Principal: the lookahead with the day's stamps on today's line. Más detalle: real against plan,
 // dependencies, slack and the next milestone (holguras.js).
-let schedule, panel, ag;
+let schedule, panel, ag, planDia;
 function renderGantt(animate = false) {
   const detail = S.ganttView === "detalle";
   const mode = $("#gantt-mode");
@@ -1743,10 +1690,11 @@ function renderAgentes() {
   const src = ag.RAZONAMIENTO[S.orq?.razonamiento];
   $("#ag-orq-src").textContent = src ? src.long : "";
 }
-// The daily report, built on the server without the model: GET /api/reporte/diario?formato=html.
+// The daily report, built on the server without the model: GET /api/reporte/diario?formato=html. The
+// page always sends its decisions, even none, so a decision changed after accepting reaches the sheet.
 function reportUrl() {
   const d = Object.entries(S.decisions).map(([id, v]) => `${id}:${v}`).join(",");
-  return `/api/reporte/diario?formato=html${d ? `&decisiones=${encodeURIComponent(d)}` : ""}`;
+  return `/api/reporte/diario?formato=html&decisiones=${encodeURIComponent(d)}`;
 }
 
 const HANDLERS = {
@@ -1838,7 +1786,7 @@ function connect() {
 async function init() {
   $$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18)));
   const st = await (await fetch("/api/estado")).json();
-  [{ tomorrowView }, schedule, panel, ag] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js")]);
+  [{ tomorrowView }, schedule, panel, ag, planDia] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js"), import("./plan-dia.js")]);
   S.obra = st.obra;
   S.prev = st.recorridos.find((r) => r.id === "r1");
   S.modulos = st.modulos;
