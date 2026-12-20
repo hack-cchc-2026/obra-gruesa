@@ -1,0 +1,29 @@
+{
+  "key": "desperfectos-75768dd7e39a",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 7611,
+    "cost_usd": 0.0144778,
+    "created_at": "2026-12-19T23:58:16.093Z"
+  },
+  "answer": {
+    "visto": "Escalera con peldaños de terminación gris claro y baranda de madera con pasamanos metálico. En los peldaños inferiores izquierdos hay un frasco o botella, una bandeja o material de pintura, un objeto amarillo y una herramienta oscura, probablemente un taladro. No veo grietas ni cables.",
+    "hallazgos": [
+      {
+        "tipo": "seguridad",
+        "descripcion": "Herramientas y material (botella, bandeja o útiles de pintura y una herramienta oscura) apoyados en los peldaños inferiores de la escalera.",
+        "box": [
+          0,
+          0.66,
+          0.36,
+          0.27
+        ],
+        "confianza": "alta",
+        "descartado": false,
+        "razon": "Hay objetos sobre peldaños de una vía de tránsito. Pueden provocar tropiezos o caer escalera abajo.",
+        "norma": null
+      }
+    ]
+  }
+}
