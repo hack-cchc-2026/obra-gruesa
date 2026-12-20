@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { inboxDirectory, snapshot } from "../discord-mcp/inbox.mjs";
-import { acknowledge, collect, nextReport, openQueue, pending } from "./queue.mjs";
+import { acknowledge, collect, localPersona, nextReport, openQueue, pending } from "./queue.mjs";
 
 process.umask(0o077);
 const support = join(homedir(), "Library/Application Support");
@@ -15,6 +15,7 @@ const [, , command, ...ids] = process.argv;
 async function run() {
   inboxDirectory(process.env.DISCORD_BOT_TOKEN);
   delete process.env.DISCORD_BOT_TOKEN;
+  const persona = localPersona();
   let offlineSince;
   let online;
   for (;;) {
@@ -26,7 +27,7 @@ async function run() {
     if (state) {
       offlineSince = undefined;
       const roster = JSON.parse(readFileSync(join(support, "obra-gruesa-granola/equipo.json"), "utf8"));
-      const dropped = await collect(db, state, roster);
+      const dropped = await collect(db, state, { ...roster, persona });
       if (dropped) console.error("Descartados por límite", dropped);
     } else {
       // Let launchd reload the Keychain after a token rotation.

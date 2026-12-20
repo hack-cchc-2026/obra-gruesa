@@ -185,3 +185,29 @@ test("dispatch accepts MCP replies inline and in message.txt only for the matchi
   assert.equal(nextOrder(db, now + 100), null);
   db.close();
 });
+
+test("dispatch orders addressed to this Mac's persona and skip its own agents", async () => {
+  const guildId = "1583604830772011060";
+  const orders = async (persona, rows) => {
+    const db = openQueue(":memory:", now);
+    await collect(db, { guilds: [{ ...guild, id: guildId }] }, { ...roster, persona }, now + 100,
+      (_, channel) => channel.id === thread.id ? rows : []);
+    const ids = [];
+    for (let report; (report = nextOrder(db, now + 100, persona)); acknowledge(db, [report.item.id])) ids.push(report.item.id);
+    db.close();
+    return ids;
+  };
+  const own = (i, name, content) => ({ ...message(i, "99", content), webhook_id: TEAM_WEBHOOK_ID,
+    author: { username: `${name} (model@user)` } });
+  const rows = [message(1, "1", "Mac de Diego: crea un workspace para el mapa de grúas"),
+    message(2, "2", "Claude de Diego, revisa la vista"), message(3, "1", "Mac de Daniel: toma esta tarea"),
+    own(4, "Claude de Diego", "Codex de Diego: implementa el filtro"),
+    own(5, "Claude de Diego · mapa", "Mac de Diego: toma esta tarea"),
+    own(6, "Claude de Daniel", "Mac de Diego: toma esta tarea")];
+  assert.deepEqual(await orders("Diego", rows), [1, 2, 6].map(i => message(i).id));
+  assert.deepEqual(await orders(undefined, rows), [message(3).id]);
+  // A persona typed in another case still skips this Mac's own agents.
+  assert.deepEqual(await orders("diego", rows), [1, 2, 6].map(i => message(i).id));
+  assert.deepEqual(await orders("Matías", [message(1, "1", "mac de MATÍAS: toma esta tarea"),
+    message(2, "1", "Mac de Matías F: toma esta tarea")]), [message(1).id]);
+});

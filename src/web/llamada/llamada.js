@@ -10,45 +10,62 @@
     app.textContent = (await access.json()).error;
     return;
   }
+  const Tono = await import("/llamada/tono.mjs");
+  const Pantalla = await import("/llamada/pantalla.mjs");
   const live = await Live.connect();
   const esc = Live.esc;
   const ui = {
     armed: false, mine: sessionStorage.getItem("llamada-mine"), mode: null, busy: false,
-    answeredAt: null, conv: null, rejected: null, note: "",
+    answeredAt: null, conv: null, rejected: null, note: "", screenOn: false,
   };
 
-  // --- sound -------------------------------------------------------------------------------
+  // --- sound and screen ----------------------------------------------------------------------
   let audio = null;
-  let ringTimer = null;
-  function ringOnce() {
-    const t0 = audio.currentTime + 0.02;
-    for (const start of [0, 0.5]) {
-      for (const f of [440, 480]) {
-        const o = audio.createOscillator();
-        const g = audio.createGain();
-        o.frequency.value = f;
-        g.gain.setValueAtTime(0, t0 + start);
-        g.gain.linearRampToValueAtTime(0.18, t0 + start + 0.03);
-        g.gain.setValueAtTime(0.18, t0 + start + 0.4);
-        g.gain.linearRampToValueAtTime(0, t0 + start + 0.45);
-        o.connect(g).connect(audio.destination);
-        o.start(t0 + start);
-        o.stop(t0 + start + 0.5);
-      }
-    }
-    navigator.vibrate?.([400, 100, 400]);
+  let sounds = null;
+  let ring = null;
+
+  // navigator.audioSession: Safari 16.4+, absent in Chrome (MDN browser-compat-data). By default an
+  // AudioContext is "ambient" and a microphone track is "play-and-record".
+  // https://developer.mozilla.org/en-US/docs/Web/API/Audio_Session_API
+  // https://developer.mozilla.org/en-US/docs/Web/API/AudioSession/type
+  // On iOS the ambient category is silenced by the Ring/Silent switch; playback and playAndRecord
+  // keep playing. https://developer.apple.com/documentation/avfaudio/avaudiosession/category-swift.struct/playback
+  function audioSession(type) {
+    if (navigator.audioSession) navigator.audioSession.type = type;
+  }
+
+  // iOS suspends the context in the background and Safari adds an "interrupted" state.
+  function wakeAudio() {
+    if (audio && audio.state !== "running") audio.resume().catch((err) => console.warn("Audio:", err.message));
+  }
+  function play(samples, loop = false) {
+    wakeAudio();
+    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.loop = loop;
+    source.connect(audio.destination);
+    source.start();
+    return source;
   }
   function startRing() {
-    if (ringTimer || !audio) return;
-    ringOnce();
-    ringTimer = setInterval(ringOnce, 2500);
+    if (ring || !audio) return;
+    const buzz = () => navigator.vibrate?.(Tono.RING_VIBRATION);
+    buzz();
+    ring = { source: play(sounds.ring, true), buzz: setInterval(buzz, Tono.RING_PERIOD * 1000) };
   }
   function stopRing() {
-    if (!ringTimer) return;
-    clearInterval(ringTimer);
-    ringTimer = null;
+    if (!ring) return;
+    ring.source.stop();
+    clearInterval(ring.buzz);
+    ring = null;
     navigator.vibrate?.(0);
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (ui.armed && document.visibilityState === "visible") wakeAudio();
+  });
 
   function spanishVoice() {
     const voices = speechSynthesis.getVoices();
@@ -93,6 +110,7 @@
   async function answer() {
     const call = current();
     stopRing();
+    play(sounds.click);
     ui.mine = call.id;
     try {
       const { session } = await post(`/api/llamadas/${call.id}/contestar`);
@@ -115,6 +133,7 @@
   }
 
   async function realCall(call) {
+    audioSession("play-and-record");
     const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
     mic.getTracks().forEach((t) => t.stop());
     const token = await api("GET", `/api/llamadas/${call.id}/token`);
@@ -143,6 +162,8 @@
   }
 
   async function rehearse(call) {
+    audioSession("playback");
+    await new Promise((resolve) => setTimeout(resolve, 700));
     ui.mode = "speaking";
     render();
     await line("agente", call.opening);
@@ -188,11 +209,17 @@
   }
 
   function arm() {
+    audioSession("playback");
     audio = new (window.AudioContext || window.webkitAudioContext)();
-    audio.resume();
+    play(new Float32Array(Math.round(audio.sampleRate * 0.05)));
+    sounds = { ring: Tono.ringtone(audio.sampleRate), click: Tono.connectClick(audio.sampleRate) };
     if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
     ui.armed = true;
     render();
+    Pantalla.screenKeeper(navigator, document, (on) => {
+      ui.screenOn = on;
+      render();
+    }).request();
   }
 
   // --- screens -------------------------------------------------------------------------------
@@ -222,10 +249,10 @@
 
   function screenWait(note = ui.note) {
     return `
-      <section class="screen calm">
-        ${caller("")}
-        <div class="wait"><span class="dot"></span> Esperando la llamada</div>
-        <p class="hint">Deja la pantalla encendida y el volumen arriba.</p>
+      <section class="screen standby">
+        <span class="ava xs">${Icon("tower", 16)}</span>
+        <p class="ready"><span class="dot"></span>Listo</p>
+        ${ui.screenOn ? "" : '<p class="hint">Deja la pantalla encendida y el volumen arriba.</p>'}
         ${note ? `<p class="note">${esc(note)}</p>` : ""}
       </section>`;
   }
@@ -295,6 +322,7 @@
         ${o.detalle ? `<p class="facts">${esc(o.detalle)}</p>` : ""}
         ${ok && o.evidencia?.length ? `<ul class="ev">${o.evidencia.map((e) => `<li>${Icon(evIcon(e.kind), 20)}<span>${esc(e.text)}</span></li>`).join("")}</ul>` : ""}
         ${o.aviso ? `<p class="warn">${esc(o.aviso)}</p>` : ""}
+        ${ok && o.adicional_id ? `<a class="big ghost" href="/api/adicionales/${encodeURIComponent(o.adicional_id)}/respaldo" target="_blank" rel="noopener">Ver hoja de respaldo</a>` : ""}
         ${ok ? "" : '<p class="hint">La evidencia queda guardada en la torre de control.</p>'}
       </section>`;
   }

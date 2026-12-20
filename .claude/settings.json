@@ -18,6 +18,14 @@
           {
             "type": "command",
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && git config core.hooksPath .githooks; test -f GLOSSARY.md && printf 'Términos del glosario (definición: grep -n -i -A3 \"^\\\\*\\\\*Término\" GLOSSARY.md; nuevos: hilo 📖 glosario): %s\\n' \"$(grep -oE '^\\*\\*[^*]+\\*\\*:' GLOSSARY.md | tr -d '*:' | paste -sd ',' - | sed 's/,/, /g')\" || true"
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/tools/reglas-frescas/reglas-frescas.mjs"
+            ],
+            "timeout": 10
           }
         ]
       }
@@ -35,6 +43,19 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"
+            ]
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -46,7 +67,31 @@
       "Bash(git push *refs/heads/main*)",
       "Bash(git push *+main*)",
       "Bash(git push *--no-verify*)",
-      "Bash(*ALLOW_MAIN_PUSH*)"
+      "Bash(*ALLOW_MAIN_PUSH*)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(/.mcp.local.json)",
+      "Bash(git reset --hard*)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git clean *)",
+      "Bash(git stash)",
+      "Bash(git stash pop*)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git add -A*)",
+      "Bash(git add --all*)",
+      "Bash(git add .)",
+      "Bash(railway up*)",
+      "Bash(railway down*)",
+      "Bash(railway delete*)",
+      "Bash(railway service delete*)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/scripts/check.sh)"
     ]
   }
 }

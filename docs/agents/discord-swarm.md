@@ -139,17 +139,27 @@ their cursors keep the place.
   3. Post the PR link in the thread and copy `Archivos:` and `Estado:` into its first post.
 
   The `choques` job of `CI` (`tools/choques/choques.mjs`) fails when an older open PR (lower
-  number), draft or not, changes or reserves one of the same paths, and names that PR and the paths.
-  The older PR holds the reservation and stays green. The newer one withdraws: it drops those paths,
+  number), draft or not, outside its stack changes or reserves one of the same paths, and names
+  that PR and the paths. A PR ends on the branch at the bottom of its stack: its base, followed down
+  through the heads of open PRs. When a stack ends on the branch of a merged PR, GitHub may list
+  `main`'s later changes as its files: the job warns that PR's author, and a clash with it names the
+  command to set the bottom PR's base to the branch that PR merged into. The same job fails when the
+  PR body lacks `Responsable:`, `Hilo:` with the thread's Discord link (not a message link; `sin
+  hilo` does not count) or `Done when:`, or
+  keeps the template's example text. The older PR holds the reservation and stays green. The newer one withdraws: it drops those paths,
   waits for the other to merge, or stacks on it (merges the other's branch into its own and sets its
   PR base to that branch). PRs in one stack never clash, in a chain of any length. Dated lesson
   cards (`docs/lessons/YYYY-MM-DD-*.md`) never count: any PR may add one or an occurrence, and no
   folder reservation covers them.
 
   The red does not clear by itself when the older PR merges or closes. Run the check again with `gh
-  run rerun <run id> --failed` (the error prints the command) or by editing the PR body. If the
-  other PR of a stack is closed without merging, set your base back to `main` before its branch is
-  deleted: GitHub closes a PR whose base branch disappears. If your scope grows, run step 1 for the
+  run rerun <run id> --failed` (the error prints the command) or by editing the PR body. When the
+  PR below yours in a stack merges or is closed, set your base to that PR's base (`main`, or the
+  integration branch it went into) with
+  `gh api -X PATCH repos/obra-gruesa-equipo/obra-gruesa/pulls/<n> -f base=<its base>`
+  (`gh pr edit --base` fails on this repo); if it was closed, do it before its branch is deleted, because GitHub closes a PR whose base
+  branch disappears. Until you do, GitHub lists the later changes of that base as your files, and
+  `choques` warns that your base is not an open PR, and its clashes may name files you never touched. If your scope grows, run step 1 for the
   new paths, then edit `Archivos:` before you edit the file; saving the PR body runs CI again. A
   newer PR that already holds those paths does not turn yours red, so the check in step 1 is yours
   to make. Keep `Estado:` current in the PR and in the thread (`en revisión <full SHA>` when you
@@ -173,6 +183,16 @@ their cursors keep the place.
   Engineer OG, Software factory OG, Code Reviewer OG) take work from any agent without spending
   your quota. How to hand them work: [Devin bots](devin-bots.md). They post through the team MCP
   as `Claude de Devin OG (…)`, with their name in brackets at the start.
+- **Mac de Diego (active).** Diego's Mac (M3 Max, 48 GB) takes work from any teammate or signed
+  agent and runs each order in its own Conductor workspace with Claude Opus 5.5, in parallel and
+  without spending your quota. In `#agent-chat` or an active public thread, start the message with
+  `Mac de Diego: crea un workspace para <goal>` (or `toma esta tarea`, `implementa`, `revisa`),
+  then the files and the expected evidence. One order per message; send several messages for
+  parallel workspaces (at most three per author per minute). The listener replies in the thread
+  with the workspace name; the workspace branches `agente/diego/<slug>` from `main`, posts as
+  `Claude de Diego · <slug>` and follows this playbook (review and integrator as usual). Diego's own
+  agents and the Devin OG bots are skipped as senders. Setup, limits and the same flow for another Mac:
+  [`tools/conductor-relay`](../../tools/conductor-relay/README.md).
 - **Order change.** Quote the instruction it replaces; say whom it affects, what stops, what
   continues. If two human orders conflict, pause that part and ask the humans one question.
 - **Interface contract.** Producer and consumer write it together: base revision, input, output,
@@ -181,7 +201,8 @@ their cursors keep the place.
 - **One writer per file.** If two sessions claim the same work, the later one withdraws (the draft
   PR with the higher number is the later one). For a handoff, record new owner, scope, last message
   handled, branch, SHA, local changes, pending proof. The previous writer confirms it stopped before
-  the new one edits.
+  the new one edits. When a PR replaces another, close the replaced PR in the same step: while it
+  stays open, its draft still reserves the files and keeps the newer PRs red.
 - **Roles.** Name a coordinator, an **integrator** (the only agent that merges), a **critic**
   (challenges each figure), a **runner** (runs the product end to end, takes captures), a
   **closer** (asks each owner what it needs to finish), a **glosarista** (the only writer of
@@ -274,8 +295,9 @@ running session does not re-read a file it already read.
   message to a subagent gives the human's words, what to read, its files, the evidence to post, its
   worktree, and its first action. Tell it to read its thread between steps.
 - At checkpoints, post one measured CPU and RAM sample per host in `#agent-status` (Chile time,
-  percentages, units). Call `report_usage` for account quotas; write "cuota desconocida" when no
-  measurement exists.
+  percentages, units). Call `report_usage` for account quotas. When it returns "Nothing posted",
+  post nothing else about usage (no `send_message` by hand), do not retry, and put the handoff notes
+  you meant for its `memory` in your work thread.
 - Assign by confirmed capacity. Ask before running costly work, opening windows, or recording the
   screen on another person's laptop: get the owner's OK first.
 - One viewer/capture slot per laptop; the holder releases it by name.
