@@ -259,7 +259,13 @@
     </form>`;
   }
 
-  function render() {
+  app.innerHTML = `<section class="panel">
+    <div class="head"></div>
+    <div id="composer"></div>
+    <div id="board"></div>
+  </section>`;
+
+  function render(refreshForm = false) {
     const s = live.state;
     syncClock(s);
     renderBar(s);
@@ -282,8 +288,7 @@
           <button class="btn dark" data-act="toggle-compose">${I("send", 16)} Crear primer aviso</button>
         </div>`;
 
-    app.innerHTML = `<section class="panel">
-      <div class="head">
+    app.querySelector(".head").innerHTML = `
         <div>
           <h1>Avisos en curso</h1>
           <p>Plazo visible desde 3 m · si no hay acuse completo a tiempo, escala a llamada al jefe de obra.</p>
@@ -295,11 +300,18 @@
             <span class="stat green ${acked ? "" : "zero"}"><b>${acked}</b> acusados</span>
           </div>
           <button class="btn dark" data-act="toggle-compose">${I("send", 16)} Nuevo aviso</button>
-        </div>
-      </div>
-      ${composeHtml(s)}
-      ${body}
-    </section>`;
+        </div>`;
+    const form = document.getElementById("compose-form");
+    if (refreshForm && form) {
+      ui.draftText = form.querySelector("#aviso-texto").value;
+      ui.draftPlazo = form.querySelector("#aviso-plazo").value;
+      ui.draftWatchHora = form.querySelector("#aviso-hora").value;
+      ui.draftWatchConstraint = form.querySelector("#aviso-constraint").value;
+    }
+    if (refreshForm || ui.showCompose !== Boolean(form)) {
+      document.getElementById("composer").innerHTML = composeHtml(s);
+    }
+    document.getElementById("board").innerHTML = body;
   }
 
   function tickClocks() {
@@ -399,7 +411,7 @@
 
   live.onChange((state, ev) => {
     if (ev && ev.type !== "reset" && !["avisos", "actors", "constraints", "meta"].includes(ev.table)) return;
-    render();
+    render(ev?.type === "reset" || ev?.table === "actors" || ev?.table === "constraints");
   });
 
   setInterval(tickClocks, 1000);

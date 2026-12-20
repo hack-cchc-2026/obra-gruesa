@@ -24,7 +24,7 @@ button { cursor: pointer; }
 .bar-tags { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .tag { font-size: 13px; font-weight: 600; color: var(--ink-2); border: 1px dashed var(--ink-4); border-radius: 6px; padding: 4px 10px; white-space: nowrap; }
 .tag.live-clock { border-style: solid; border-color: var(--ink); background: var(--ink); color: #fff; font-variant-numeric: tabular-nums; }
-.nav-link { font-size: 13px; font-weight: 600; color: var(--ink-2); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; min-height: 36px; display: inline-flex; align-items: center; }
+.nav-link { font-size: 13px; font-weight: 600; color: var(--ink-2); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; min-height: 44px; display: inline-flex; align-items: center; }
 .nav-link:hover { background: #f3f2ee; }
 
 /* panel */
@@ -48,14 +48,16 @@ button { cursor: pointer; }
 .btn.dark:hover { background: #33312d; }
 
 /* compose form */
-.compose { margin-top: 20px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: #faf9f6; display: grid; gap: 14px; }
+.compose { grid-template-columns: minmax(0, 1fr); margin-top: 20px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: #faf9f6; display: grid; gap: 14px; }
 .compose h2 { margin: 0; font-size: 18px; }
 .compose-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; }
-.field { display: flex; flex-direction: column; gap: 6px; }
+.field { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); }
 .field textarea, .field input, .field select { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+.field select { min-width: 0; }
+.field select, .field input:not([type="checkbox"]) { min-height: 44px; }
 .actor-checks { display: flex; flex-wrap: wrap; gap: 8px; }
-.actor-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; cursor: pointer; }
+.actor-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; cursor: pointer; }
 .actor-chip input { margin: 0; }
 .compose-foot { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 
@@ -142,5 +144,7 @@ button { cursor: pointer; }
   .head h1 { font-size: 26px; }
   .grid { grid-template-columns: 1fr; }
   .compose-grid { grid-template-columns: 1fr; }
+  .clock-box, .sec-h { flex-wrap: wrap; }
+  .rec-actions { flex-wrap: wrap; justify-content: flex-end; }
   .clock-digits { font-size: 42px; }
 }
