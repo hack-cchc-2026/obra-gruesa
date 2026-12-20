@@ -91,6 +91,23 @@ function frontIssues(item, items, updates) {
   });
 }
 
+// Same threshold as lectura/fotos.mjs ASK_BELOW: below it the reader asks the author instead of placing the photo.
+const PHOTO_CONFIDENCE = 0.6;
+
+// A photo the reader placed on this partida (or on its frente) goes in as evidence; it never adds a reason.
+function photoEvidence(item, updates) {
+  return updates.filter((update) => update.raw?.photo && update.useful_for_decisions !== false &&
+    update.confidence >= PHOTO_CONFIDENCE &&
+    (update.item_id === item.id || (update.item_id == null && update.front_id === item.front_id)))
+    .map((update) => {
+      const seen = String(update.what_happened || "").split(/(?<=\.)\s/)[0];
+      const text = update.raw.text ? `"${update.raw.text}"`
+        : `sin texto; según la lectura, ${seen.charAt(0).toLowerCase()}${seen.slice(1)}`;
+      return { ...evidence("foto", text, update.message_id), photo: update.raw.photo,
+        author_id: update.author_id ?? null, at: update.occurred_at ?? null };
+    });
+}
+
 function constraintIssues(item, constraints, tomorrow) {
   return constraints.filter((row) => row.item_id === item.id && row.status === "pendiente" &&
     row.needed_by && row.needed_by <= tomorrow).map((row) =>
@@ -202,7 +219,7 @@ function sign(proof, actors, contact = null) {
   return { ...proof, text: `Foto de ${who}${proof.text.startsWith("sin texto") ? ", " : ": "}${proof.text}` };
 }
 
-function makeCard(item, commitment, found, id, actors) {
+function makeCard(item, commitment, found, id, actors, photos = []) {
   const issues = found.map((row) => ({ ...row, proof: sign(row.proof, actors, row.contact) }));
   const primary = issues[0];
   const blockedBy = issues.length === 1 ? primary.blockedBy ?? null : null;
@@ -221,7 +238,7 @@ function makeCard(item, commitment, found, id, actors) {
     status, blocked_by: blockedBy, severity,
     reasons: issues.map(({ type, proof, refs }) => ({ type, text: proof.text, refs })),
     title: cardTitle(item, primary), face_evidence: primary?.proof || schedule,
-    evidence: [...issues.map(({ proof }) => proof), schedule],
+    evidence: [...issues.map(({ proof }) => proof), ...photos.map((proof) => sign(proof, actors)), schedule],
     action: whatsapp(item, commitment, primary, actors), options, state: "pendiente", history: [],
   };
 }
@@ -250,6 +267,6 @@ export function reviewTomorrow({ items, constraints, workers, updates, commitmen
     }
     issues.push(...accessIssues(item, links));
     const id = links.find(({ blocker }) => blocker === item)?.id ?? cardId(item);
-    return makeCard(item, commitment, issues, id, actors);
+    return makeCard(item, commitment, issues, id, actors, photoEvidence(item, todaysUpdates));
   }).sort((a, b) => a.severity - b.severity || byTime(a.item_id, b.item_id));
 }

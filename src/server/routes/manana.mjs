@@ -1,6 +1,8 @@
 // D1.a: review tomorrow before committing. Runs the rules, keeps the cards in `findings` and
 // sends the WhatsApp the oficina técnica approves into the simulated chat of its responsable.
 import { readFileSync } from "node:fs";
+import { readMessage } from "../../lectura/texto.mjs";
+import { LlmUnavailable } from "../../lectura/llm.mjs";
 
 const RULES_URL = new URL("../../auditoria/reglas.mjs", import.meta.url);
 const EXAMPLE_CARDS = new URL("../../contrato/ejemplos/cartas.json", import.meta.url);
@@ -40,8 +42,29 @@ async function reviewTomorrow(input) {
   return { cards: await rules.reviewTomorrow(input), simulado: false };
 }
 
+const SITE_DAY = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
+
+// The reader turns today's group photos into novedades (frente, partida, what they show) from its cache.
+// A photo without a stored reading stays out of the review instead of stopping it.
+async function readTodaysPhotos(state) {
+  const read = [];
+  for (const message of state.messages) {
+    if (message.chat_id !== "grupo" || !message.photo) continue;
+    if (SITE_DAY.format(new Date(message.at)) !== state.meta.date) continue;
+    if (state.site_updates.some((update) => update.message_id === message.id)) continue;
+    try {
+      read.push(...await readMessage({ message, state }));
+    } catch (err) {
+      if (!(err instanceof LlmUnavailable)) throw err;
+      console.warn(`Foto ${message.id} sin lectura: ${err.message}`);
+    }
+  }
+  return read;
+}
+
 export async function runAudit(store) {
-  const state = store.snapshot();
+  const snapshot = store.snapshot();
+  const state = { ...snapshot, site_updates: [...snapshot.site_updates, ...await readTodaysPhotos(snapshot)] };
   const input = auditInput(state);
   const { cards, simulado } = await reviewTomorrow(input);
   const tomorrow = input.tomorrow;

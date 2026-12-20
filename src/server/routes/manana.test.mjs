@@ -137,3 +137,16 @@ test("the server cards say who wrote each message and at what Chile time", async
   assert.equal(card.face_evidence.author_id, "A05");
   assert.match(card.face_evidence.text, /^Jorge Muñoz, 16:45: "/);
 });
+
+test("the audit reads today's group photos from the cache and puts Luis's 08:40 photo on the escalera card", async () => {
+  await reset();
+  await post("/api/audit");
+  const s = await state();
+  assert.ok(s.site_updates.some((u) => u.message_id === "M05" && u.front_id === "F03" && u.item_id === "P02"));
+  const escalera = s.findings.find((c) => c.item_id === "P02");
+  const photo = escalera.evidence.find((e) => e.kind === "foto" && e.ref === "M05");
+  assert.equal(photo?.photo, "foto-03.jpg");
+  assert.equal(photo.author_id, "A03");
+  assert.deepEqual(s.findings.filter((c) => c.status === "en_riesgo").map((c) => c.item_id).sort(), ["P02", "P04", "P07"]);
+  assert.deepEqual(s.findings.filter((c) => c.status === "depende").map((c) => c.item_id).sort(), ["P03", "P05"]);
+});

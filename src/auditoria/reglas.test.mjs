@@ -185,3 +185,18 @@ test("message and constraint evidence say who reported it and when, in Chile tim
   assert.ok(card.evidence.includes(card.face_evidence));
   assert.equal(card.evidence.find((row) => row.kind === "restriccion").owner_id, "A07");
 });
+
+test("a confident photo of the partida is evidence and never changes the decision; a doubtful one stays out", () => {
+  const input = scene();
+  const before = decisionFields(reviewTomorrow(input));
+  const photo = { author_id: "A03", item_id: "P02", front_id: "F03", role: "avance", useful_for_decisions: true,
+    occurred_at: "2026-12-21T11:40:00Z", what_happened: "Revestimiento en los peldaños. Herramientas encima.", raw: { photo: "foto-03.jpg" } };
+  input.updates.push({ ...photo, message_id: "MZ", confidence: 0.9 }, { ...photo, message_id: "MW", confidence: 0.4 });
+  const cards = reviewTomorrow(input);
+  assert.deepEqual(decisionFields(cards), before);
+  const photos = cards.find((card) => card.item_id === "P02").evidence.filter((row) => row.kind === "foto");
+  const sure = photos.find((row) => row.ref === "MZ");
+  assert.equal(sure.photo, "foto-03.jpg");
+  assert.match(sure.text, /^Foto de Luis Pérez, 08:40, sin texto/);
+  assert.ok(!photos.some((row) => row.ref === "MW"));
+});
