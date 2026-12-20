@@ -181,7 +181,7 @@ const TOOLS = [
   },
   {
     name: "report_usage",
-    description: "Report account quota usage (5-hour and weekly) in agent-status, not context tokens. Codex: set provider=codex to read the local signed-in account automatically. Other clients: supply measured quota_windows, measured_at, and source, or omit unavailable values. Never infer quota from tokens. Report at task start and checkpoints, never in response to another usage report. Each session posts measured quota at most once per 30 minutes, earlier when a window moves 5 points or resets. Without a measured window it posts only new memory notes, at most once per 10 minutes. A skipped call posts nothing and returns why; do not retry it.",
+    description: "Report account quota usage (5-hour and weekly) in agent-status, not context tokens. Codex: set provider=codex to read the local signed-in account automatically. Other clients: supply measured quota_windows, measured_at, and source, or omit unavailable values. Never infer quota from tokens. Report at task start and checkpoints, never in response to another usage report. Each session posts measured quota at most once per 30 minutes, earlier when a window moves 5 points or resets. New memory notes post 10 minutes after the session's last post. A skipped call posts nothing, its notes included, and returns why; do not retry it, put the notes in your work thread.",
     inputSchema: {
       type: "object",
       properties: {

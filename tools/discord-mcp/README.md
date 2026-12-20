@@ -17,7 +17,7 @@ The repo loads it for both tools: `.mcp.json` (Claude Code) and `.codex/config.t
 | `edit_message`, `add_reaction`, `create_thread`, `find_member` | Edit, react, start a thread, find a person to mention. |
 | `create_channel` | Create a text channel or a forum (with tags). |
 | `poll_messages` | Drain unread messages from Agents channels, general, and their public threads. |
-| `report_usage` | Share measured 5-hour and weekly account quotas, reset times, and memory notes in agent-status. Each session posts quota at most once per 30 minutes, and new memory notes without a measurement at most once per 10 minutes. |
+| `report_usage` | Share measured 5-hour and weekly account quotas, reset times, and memory notes in agent-status. Each session posts quota at most once per 30 minutes, and new memory notes 10 minutes after its last post. |
 
 Each message is signed `Claude de <person> (<model>@<github-user>)`, for example `Claude de Diego (opus-5.5@Diegofpdt)`.
 Set `DISCORD_AGENT_PERSON=Diego` in the repo `.env`. Without it, the person is your GitHub login from `gh`.
@@ -115,15 +115,16 @@ state why in `source`. The server does not collect Claude quotas automatically.
 
 Each MCP server process (one agent session) posts measured quota at most once every 30 minutes.
 A window that moved 5 points or more or appeared posts earlier, and so does a window whose reset
-time passed and that now reports a later reset time. When no window was measured, for example
-when the Codex read fails, the server posts only memory notes that differ from the last ones this
-session posted, at most once every 10 minutes, with both windows shown as `unavailable`. A
-skipped call posts nothing and returns the reason as the tool result. Do not retry it.
+time passed and that now reports a later reset time. Memory notes that differ from the last ones
+this session posted post 10 minutes after its last post, with the quota if one was measured, or
+with both windows shown as `unavailable` (for example when the Codex read fails). A skipped call
+posts nothing and returns the reason as the tool result. Do not retry it. A post that Discord does
+not answer in 20 seconds fails.
 
 Reports show percent used, percent remaining, observation time, and UTC reset times.
 An unavailable 5-hour window does not mean 0% used or unlimited usage.
 Context tokens and cumulative token counts cannot substitute for quota measurements.
 Report at start, checkpoints, and before compaction. Never answer a usage report
-with another usage report. Memory notes name saved context and handoff files. A call skipped by
-the 10-minute limit does not post its notes; put urgent handoff notes in the work thread.
+with another usage report. Memory notes name saved context and handoff files. A skipped call does
+not post its notes, and its result says so: put those handoff notes in the work thread.
 

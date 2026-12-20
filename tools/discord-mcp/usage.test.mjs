@@ -26,12 +26,13 @@ test("posts the first measured report of the session", () => {
   assert.equal(posts({ windows: [fiveHour(20)], memory: "" }, undefined, start), true);
 });
 
-test("with a measured quota, new memory notes wait for the next quota report", () => {
+test("with a measured quota, new memory notes post 10 minutes after the last post, and a skip says where they go", () => {
   const first = usageDecision({ windows: [fiveHour(20), weekly(40)], memory: "a" }, undefined, start).state;
   assert.equal(posts({ windows: [fiveHour(20), weekly(40)], memory: "b" }, first, start + MINUTE), false);
-  assert.equal(posts({ windows: [fiveHour(20), weekly(40)], memory: "c" }, first, start + 11 * MINUTE), false);
-  assert.match(usageDecision({ windows: [fiveHour(20), weekly(40)], memory: "c" }, first, start + 11 * MINUTE).reason, /go with that report/);
-  assert.equal(posts({ windows: [fiveHour(20), weekly(40)], memory: "c" }, first, start + 30 * MINUTE), true);
+  assert.match(usageDecision({ windows: [fiveHour(20), weekly(40)], memory: "b" }, first, start + MINUTE).reason, /not posted either: put them in your work thread/);
+  const second = usageDecision({ windows: [fiveHour(20), weekly(40)], memory: "c" }, first, start + 10 * MINUTE).state;
+  assert.ok(second);
+  assert.equal(posts({ windows: [fiveHour(20), weekly(40)], memory: "d" }, second, start + 15 * MINUTE), false, "the 10 minutes count from any post");
 });
 
 test("posts measured quota at most once per 30 minutes while usage moves less than 5 points", () => {
@@ -65,6 +66,14 @@ test("an overlapping call waits for the pending post and still posts when it fai
   fail(new Error("Discord answered 500"));
   await assert.rejects(failing, /500/);
   assert.deepEqual(await waiting, { sent: "sent" });
+});
+
+test("a post that never answers times out and frees the next call", async () => {
+  const report = usageReporter(() => start, 20);
+  const stuck = report({ windows: [fiveHour(20)], memory: "m" }, () => new Promise(() => {}));
+  const next = report({ windows: [fiveHour(20)], memory: "m" }, async () => "sent");
+  await assert.rejects(stuck, /did not answer/);
+  assert.deepEqual(await next, { sent: "sent" });
 });
 
 test("an overlapping call after a sent post sees it and skips", async () => {
