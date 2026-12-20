@@ -102,6 +102,7 @@ test("an uploaded plan sets the day's plan; a loose photo is listed without evid
   const withPlan = withUpload(emptyFuentes(), { tipo: "planificacion", nombre: "plan.xlsx" }, { ejemplo, now: NOW });
   assert.deepEqual(withPlan.planificacion, ejemplo.planificacion);
   assert.equal(withPlan.fuentes[0].recibido_at, NOW.toISOString());
+  assert.match(withPlan.fuentes[0].titulo, /plan\.xlsx/);
 
   const withPhoto = withUpload(withPlan, { nombre: "IMG_2041.jpg" }, { ejemplo, now: NOW });
   const foto = withPhoto.fuentes.find((f) => f.tipo === "foto");

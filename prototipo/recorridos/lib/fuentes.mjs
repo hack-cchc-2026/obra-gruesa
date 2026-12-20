@@ -92,7 +92,7 @@ export function withUpload(payload, { tipo, nombre, formato } = {}, { ejemplo, n
 
   const base = ejemplo.fuentes.find((f) => f.tipo === kind && ["planificacion", "gantt", "orden_compra"].includes(kind));
   if (base) {
-    const fuente = { ...base, archivo, recibido_at };
+    const fuente = { ...base, titulo: `${ETIQUETA[kind]} · ${archivo}`, archivo, recibido_at, resumen: `Lectura simulada con el contenido de ejemplo: ${base.resumen}` };
     return merge(payload, {
       fuentes: [fuente],
       evidencias: ejemplo.evidencias.filter((e) => e.fuente_id === base.id),
