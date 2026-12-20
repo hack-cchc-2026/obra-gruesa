@@ -1,12 +1,28 @@
-// Clash check of the CI workflow: a PR fails when an older open PR changes or reserves one of its paths.
-// Usage: node tools/choques/choques.mjs <self.json> <open.json>
-//   self.json: `gh pr view --json number,baseRefName,headRefName,body,files`
-//   open.json: `gh pr list --state open --json number,title,baseRefName,headRefName,isDraft,body,files`
-import { readFileSync, appendFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+// Checks of the CI workflow. A PR fails when its body lacks a template line, or when an older open PR
+// outside its stack changes or reserves one of its paths. When a stack ends on the branch of a merged
+// PR, the messages name the PR to set back to the branch it merged into.
+// Usage: node tools/choques/choques.mjs <self.json> <open.json> [merged.json]
+//   self.json: `gh pr view --json number,baseRefName,baseRefOid,headRefName,body,files`
+//   open.json: `gh pr list --state open --json number,title,baseRefName,baseRefOid,headRefName,isDraft,body,files`
+//   merged.json: `gh pr list --state merged --json headRefName,headRefOid,baseRefName`; without it no
+//   base counts as merged.
+import { readFileSync, appendFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const TEMPLATE_PLACEHOLDER = 'RUTAS-QUE-VAS-A-EDITAR';
 const PATH_TOKEN = /^[A-Za-z0-9._/@+-]+$/;
+// The patterns follow .github/pull_request_template.md; `Hilo:` is the HILO pattern of
+// tools/discord-mcp/agent-inbox.mjs (a thread link, not a message link). Each line starts at column 0
+// with no bold or list marker, because the inbox and the CI notifier read it only in that form.
+const TEMPLATE_LINES = [
+  ['Responsable:', /^(?:Responsable|Dueño):[ \t]*(?!.*NOMBRE-DEL-AGENTE)\S/im],
+  ['Hilo:', /^Hilo:.*?https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/\d+\/\d+(?![\/\d])/im],
+  ['Done when:', /^Done when:[ \t]*(?!.*EVIDENCIA-QUE-CIERRA-LA-TAREA)\S/im],
+];
+
+export function templateErrors(body) {
+  return TEMPLATE_LINES.filter(([, pattern]) => !pattern.test(body ?? '')).map(([line]) => line);
+}
 
 // Any PR may add a lesson card or an occurrence to one, so dated cards never reserve or clash.
 export function isLessonCard(path) {
@@ -50,35 +66,89 @@ function stackBelow(pr, byHead) {
   return below;
 }
 
-export function clashes(self, openPrs) {
-  const byHead = new Map([...openPrs, self].map((pr) => [pr.headRefName, pr]));
+// The lowest open PR of the stack under `pr`, or `pr` itself; its base is the branch the stack ends on.
+function stackBottom(pr, byHead) {
+  const seen = new Set([pr.number]);
+  let bottom = pr;
+  for (let next = byHead.get(bottom.baseRefName); next && !seen.has(next.number); next = byHead.get(bottom.baseRefName)) {
+    seen.add(next.number);
+    bottom = next;
+  }
+  return bottom;
+}
+
+const headsOf = (self, openPrs) => new Map([...openPrs, self].map((pr) => [pr.headRefName, pr]));
+
+// The merged PR whose branch a stack ends on, when that branch has had no commit since the merge.
+// GitHub diffs such a stack against the old branch, so main's later changes can show up as the PR's
+// files once it merges main in. A branch with no merged PR (a long-lived integration branch), or one
+// that kept moving after its PR merged (a rolling branch), is not stale. Only the messages use it:
+// baseRefOid can lag behind the branch, so it never decides whether a PR passes.
+function mergedBase(pr, byHead, merged) {
+  const bottom = stackBottom(pr, byHead);
+  if (bottom.baseRefName === 'main') return undefined;
+  return merged.find((m) => m.headRefName === bottom.baseRefName && m.headRefOid === bottom.baseRefOid);
+}
+
+function shared(mine, theirs) {
+  const hits = new Set();
+  for (const b of theirs) for (const a of mine) {
+    const hit = overlap(a, b);
+    if (hit) hits.add(hit);
+  }
+  return [...hits].sort();
+}
+
+// Older open PRs outside the stack of `self` that change or reserve one of its paths. `mergedInto`
+// is set when that PR's stack ends on a merged branch: { number, branch, into }.
+export function clashes(self, openPrs, merged = []) {
+  const byHead = headsOf(self, openPrs);
   const mine = pathsOf(self);
   const below = stackBelow(self, byHead);
   const found = [];
   for (const other of openPrs) {
     if (other.number >= self.number || below.has(other.number)) continue;
     if (stackBelow(other, byHead).has(self.number)) continue;
-    const shared = new Set();
-    for (const b of pathsOf(other)) for (const a of mine) {
-      const hit = overlap(a, b);
-      if (hit) shared.add(hit);
-    }
-    if (shared.size) found.push({ ...other, shared: [...shared].sort() });
+    const hits = shared(mine, pathsOf(other));
+    if (!hits.length) continue;
+    const base = mergedBase(other, byHead, merged);
+    const bottom = stackBottom(other, byHead);
+    found.push({ ...other, shared: hits, ...(base && { mergedInto: { number: bottom.number, branch: bottom.baseRefName, into: base.baseRefName } }) });
   }
   return found;
 }
 
-function main([selfFile, openFile]) {
+const retarget = (number, base = 'main') => `gh api -X PATCH repos/${process.env.GITHUB_REPOSITORY || '<repo>'}/pulls/${number} -f base=${base} (gh pr edit --base falla en este repo)`;
+
+function main([selfFile, openFile, mergedFile]) {
   const self = JSON.parse(readFileSync(selfFile, 'utf8'));
   const openPrs = JSON.parse(readFileSync(openFile, 'utf8'));
+  const merged = mergedFile ? JSON.parse(readFileSync(mergedFile, 'utf8')) : [];
+  const byHead = headsOf(self, openPrs);
   console.log(`Archivos de este PR: ${pathsOf(self).join(', ') || '(ninguno)'}`);
-  const found = clashes(self, openPrs);
+  const missing = templateErrors(self.body);
+  for (const line of missing) {
+    console.log(`::error title=Plantilla del PR::Falta la línea ${line} en el cuerpo del PR #${self.number}, o tiene el texto de ejemplo de .github/pull_request_template.md. Escríbela al inicio de la línea, sin negrita ni viñeta: así la leen el inbox y el aviso de CI.${line === 'Hilo:' ? ' Pon el link al hilo (https://discord.com/channels/<servidor>/<hilo>), no el de un mensaje; "sin hilo" no sirve.' : ''}`);
+  }
+  const bottom = stackBottom(self, byHead);
+  const where = bottom === self ? `La base ${bottom.baseRefName}` : `La pila de este PR termina en ${bottom.baseRefName} (PR #${bottom.number}), que`;
+  const mine = mergedBase(self, byHead, merged);
+  if (mine) {
+    console.log(`::warning title=Base ya mergeada::${where} es la rama de un PR ya mergeado en ${mine.baseRefName}. Cambia la base del PR #${bottom.number} a ${mine.baseRefName}: ${retarget(bottom.number, mine.baseRefName)}. Hasta entonces GitHub puede contar cambios de main como de este PR, y un choque de abajo puede nombrar archivos que no tocaste.`);
+  } else if (bottom.baseRefName !== 'main') {
+    console.log(`::warning title=Base sin PR abierto::${where} no es la rama de un PR abierto. Si ya se mergeó, cambia la base del PR #${bottom.number} a la rama donde se mergeó: ${retarget(bottom.number, '<esa rama>')}.`);
+  }
+  const found = clashes(self, openPrs, merged);
   if (!found.length) {
     console.log('Sin choques con PRs abiertos anteriores.');
-    return 0;
+    return missing.length ? 1 : 0;
   }
-  const lines = found.map((pr) =>
-    `PR #${pr.number}${pr.isDraft ? ' (borrador)' : ''} «${pr.title}» [${pr.headRefName}]: ${pr.shared.join(', ')}`);
+  const lines = found.map((pr) => {
+    const stale = pr.mergedInto
+      ? ` (su pila termina en ${pr.mergedInto.branch}, rama de un PR ya mergeado: si el choque viene de cambios de main, cambia la base del PR #${pr.mergedInto.number} a ${pr.mergedInto.into} con ${retarget(pr.mergedInto.number, pr.mergedInto.into)} y vuelve a correr este check)`
+      : '';
+    return `PR #${pr.number}${pr.isDraft ? ' (borrador)' : ''} «${pr.title}» [${pr.headRefName}]: ${pr.shared.join(', ')}${stale}`;
+  });
   for (const line of lines) {
     console.log(`::error title=Choque de archivos::Este PR #${self.number} toca archivos que reservó un PR abierto anterior. ${line}`);
   }
@@ -95,4 +165,14 @@ function main([selfFile, openFile]) {
   return 1;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv.slice(2));
+// realpath: through a symlink (macOS /var -> /private/var) the URL check never matched and the CLI
+// exited 0 unchecked. An argv[1] that is not a file (`node -e`) means this module was imported.
+function isEntryPoint() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) process.exitCode = main(process.argv.slice(2));
