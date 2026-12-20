@@ -48,12 +48,21 @@ test("treats a window as reset only when its reset time passed and the new one i
   assert.equal(posts({ windows: [fiveHour(1, soon + 5 * 3600)], memory: "m" }, last, start + 11 * MINUTE), true);
 });
 
-test("a failed send does not undo a report that an overlapping call already posted", async () => {
+test("an overlapping call waits for the pending post and still posts when it failed", async () => {
   const report = usageReporter(() => start);
   let fail;
   const failing = report({ windows: [fiveHour(20)], memory: "m" }, () => new Promise((_, reject) => { fail = reject; }));
-  assert.deepEqual(await report({ windows: [fiveHour(30)], memory: "m" }, async () => "sent"), { sent: "sent" });
+  const waiting = report({ windows: [fiveHour(20)], memory: "notas" }, async () => "sent");
+  await new Promise((resolve) => setImmediate(resolve));
   fail(new Error("Discord answered 500"));
   await assert.rejects(failing, /500/);
-  assert.match((await report({ windows: [fiveHour(30)], memory: "m" }, async () => "sent again")).reason ?? "", /Nothing posted/);
+  assert.deepEqual(await waiting, { sent: "sent" });
+});
+
+test("an overlapping call after a sent post sees it and skips", async () => {
+  const report = usageReporter(() => start);
+  const first = report({ windows: [fiveHour(20)], memory: "m" }, async () => "sent");
+  const second = report({ windows: [fiveHour(20)], memory: "m" }, async () => "sent again");
+  assert.deepEqual(await first, { sent: "sent" });
+  assert.match((await second).reason, /Nothing posted/);
 });

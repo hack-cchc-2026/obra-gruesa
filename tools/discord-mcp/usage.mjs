@@ -41,20 +41,20 @@ export function usageDecision({ windows, memory = "" }, last = {}, now) {
   return { reason: "Nothing posted to agent-status: no quota window was measured and the memory notes are empty or the same as this session's last report." };
 }
 
-// One reporter per MCP server process. post() sends the message; the state is reserved before it
-// runs, so overlapping calls see each other.
+// One reporter per MCP server process. Calls run one at a time, so an overlapping call decides
+// only after the pending post was sent or failed, and a failed post never makes it skip.
 export function usageReporter(now = Date.now) {
   let last;
-  return async (call, post) => {
-    const decision = usageDecision(call, last, now());
-    if (decision.reason) return decision;
-    const previous = last;
-    last = decision.state;
-    try {
-      return { sent: await post() };
-    } catch (error) {
-      if (last === decision.state) last = previous;
-      throw error;
-    }
+  let queue = Promise.resolve();
+  return (call, post) => {
+    const run = queue.then(async () => {
+      const decision = usageDecision(call, last, now());
+      if (decision.reason) return decision;
+      const sent = await post();
+      last = decision.state;
+      return { sent };
+    });
+    queue = run.catch(() => {});
+    return run;
   };
 }

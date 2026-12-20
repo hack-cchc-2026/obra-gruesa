@@ -13,9 +13,14 @@ test("posts the first failed attempt of a run on a new commit", () => {
   assert.equal(skipReason(run(1), { earlierAttempts: [], sameCommitRuns: listed }), undefined);
 });
 
-test("skips a re-run when an earlier attempt of the same run already failed", () => {
-  assert.match(skipReason(run(2), { earlierAttempts: ["failure"], sameCommitRuns: listed }), /earlier attempt/);
-  assert.match(skipReason(run(3, "timed_out"), { earlierAttempts: ["success", "startup_failure"], sameCommitRuns: listed }), /earlier attempt/);
+test("skips a re-run when the attempt just before already failed", () => {
+  assert.match(skipReason(run(2), { earlierAttempts: ["failure"], sameCommitRuns: listed }), /previous attempt/);
+  assert.match(skipReason(run(3, "timed_out"), { earlierAttempts: ["success", "startup_failure"], sameCommitRuns: listed }), /previous attempt/);
+  assert.match(skipReason(run(3), { earlierAttempts: ["failure", "cancelled"], sameCommitRuns: listed }), /previous attempt/);
+});
+
+test("posts red again after a green attempt on the same run", () => {
+  assert.equal(skipReason(run(3), { earlierAttempts: ["failure", "success"], sameCommitRuns: listed }), undefined);
 });
 
 test("posts a re-run whose earlier attempts did not fail", () => {

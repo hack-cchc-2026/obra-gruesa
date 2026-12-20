@@ -15,8 +15,10 @@ const NOT_A_RESULT = new Set(["cancelled", "skipped"]);
 // sameCommitRuns: completed runs of the workflow on the same head SHA, each with its latest attempt.
 // A re-run keeps the run id, head SHA and created_at, so it never shows up in sameCommitRuns.
 export function skipReason(run, { earlierAttempts, sameCommitRuns }) {
-  if (earlierAttempts.some((conclusion) => FAILED.has(conclusion))) {
-    return `An earlier attempt of run ${run.id} already failed on this commit.`;
+  // Only the attempt just before counts: red, green, red again must notify the third time.
+  const previousAttempt = earlierAttempts.filter((conclusion) => !NOT_A_RESULT.has(conclusion)).at(-1);
+  if (FAILED.has(previousAttempt) && FAILED.has(run.conclusion)) {
+    return `The previous attempt of run ${run.id} already failed on this commit.`;
   }
   const previous = sameCommitRuns
     .filter((other) => other.id !== run.id && other.created_at < run.created_at && !NOT_A_RESULT.has(other.conclusion))
