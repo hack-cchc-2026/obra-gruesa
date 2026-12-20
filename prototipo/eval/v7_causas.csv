@@ -1,0 +1,13 @@
+causa_id,texto,categoria_esperada
+N01,faltaron cajas de derivación,materiales
+N02,el maestro no llegó,mano de obra
+N03,se echó a perder la betonera,equipos y herramientas
+N04,no pudimos entrar porque estaban los de pintura,falta de cancha
+N05,el tabique no se cerró porque la canalización no estaba lista,prerrequisito
+N06,nadie firmó el protocolo,condiciones
+N07,"el plano que teníamos era el antiguo, la puerta va al otro lado",información
+N08,llovió toda la tarde,clima
+N09,el mandante pidió priorizar la oficina 6,programación
+N10,llegaron 2 de los 4 carpinteros,mano de obra
+N11,no había andamio para llegar al cielo,equipos y herramientas
+N12,el ITO no vino a recibir,condiciones

@@ -1,0 +1,12 @@
+trabajador_id,nombre,especialidad,capataz_id,turno,2026-12-21,2026-12-22
+T01,Luis Pérez,Carpintería,A03,5x2,P,P
+T02,Hugo Castro,Carpintería,A03,5x2,P,L
+T03,Iván Torres,Carpintería,A03,5x2,NJ,TR
+T04,Marcela Díaz,Pintura,A04,5x2,P,P
+T05,Nicolás Vera,Pintura,A04,5x2,P,P
+T06,Jorge Muñoz,Electricidad,A05,5x2,P,P
+T07,Pedro Vidal,Tabiquería,A06,5x2,-,P
+T08,Matías Herrera,Tabiquería,A06,5x2,-,P
+T09,Sofía Navarro,Aseo,A09,5x2,P,P
+T10,Carla Ibáñez,Aseo,A09,5x2,P,P
+T11,Tomás Reyes,Pisos,A10,5x2,-,-

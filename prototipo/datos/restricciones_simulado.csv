@@ -1,0 +1,12 @@
+restriccion_id,partida_id,categoria,descripcion,responsable_id,fecha_necesaria,fecha_comprometida,estado,fecha_liberacion,evidencia
+R01,P02,materiales,Madera para peldaños en obra,A08,2026-12-22,2026-12-21,liberada,2026-12-21,M04 (foto-02)
+R02,P02,condiciones,Frente despejado: revestimiento antiguo retirado,A03,2026-12-22,2026-12-18,liberada,2026-12-18,M05 (foto-03)
+R03,P02,mano de obra,Cuadrilla de 3 carpinteros confirmada,A03,2026-12-22,2026-12-19,liberada,2026-12-17,confirmación por WhatsApp del 17 dic
+R04,P03,materiales,Pintura verde-gris en obra,A08,2026-12-21,2026-12-18,liberada,2026-12-18,guía de despacho
+R05,P04,materiales,Focos empotrados en obra,A08,2026-12-21,2026-12-18,liberada,2026-12-17,guía de despacho
+R06,P05,condiciones,Pintura y piso del dormitorio 2 terminados,A04,2026-12-22,2026-12-21,liberada,2026-12-21,M08 (foto-06)
+R07,P07,condiciones,Protocolo de recepción de la canalización eléctrica firmado antes de cerrar el tabique,A07,2026-12-22,2026-12-21,pendiente,,
+R08,P07,materiales,Placas de yeso-cartón en obra,A08,2026-12-22,2026-12-19,liberada,2026-12-19,guía de despacho
+R09,P07,mano de obra,Subcontrato de tabiquería confirmado para el 22,A06,2026-12-22,2026-12-19,liberada,2026-12-18,confirmación por WhatsApp del 18 dic
+R10,P08,materiales,Piso flotante y zócalos en obra,A08,2026-12-28,2026-12-24,pendiente,,
+R11,P11,condiciones,Terminados los trabajos de pintura sobre la pasarela,A04,2026-12-23,2026-12-21,liberada,2026-12-20,
