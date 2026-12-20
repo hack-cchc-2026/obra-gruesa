@@ -5,6 +5,7 @@ import { basename, dirname, join, extname, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createStore } from "../store/store.mjs";
 import { buildSeed, PHOTO_DIR } from "../store/seed.mjs";
+import { bindStore } from "../llamada/servicio.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..");
@@ -26,11 +27,13 @@ const PAGES = [
   { prefix: "/manana", dir: "manana" },
   { prefix: "/panel", dir: "panel" },
   { prefix: "/wsp", dir: "wsp" },
+  { prefix: "/llamada/qr", dir: "llamada-qr" },
   { prefix: "/llamada", dir: "llamada" },
   { prefix: "/reporte", dir: "reporte" },
 ];
 
-export async function start({ port = PORT, store = createStore(), reset = false } = {}) {
+export async function start({ port = PORT, host: hostOption, store = createStore(), reset = false } = {}) {
+  bindStore(store);
   const routes = await loadRoutes();
 
   const server = createServer(async (req, res) => {
@@ -66,7 +69,7 @@ export async function start({ port = PORT, store = createStore(), reset = false 
     }
   });
 
-  const host = reset ? "127.0.0.1" : process.env.HOST || "127.0.0.1";
+  const host = hostOption || (reset ? "127.0.0.1" : process.env.HOST || "127.0.0.1");
   server.listen(port, host);
   await once(server, "listening");
   try {
@@ -151,7 +154,7 @@ function redirect(res, to) {
   res.end();
 }
 
-function loadEnv(file) {
+export function loadEnv(file) {
   if (!existsSync(file)) return;
   for (const line of readFileSync(file, "utf8").split("\n")) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);

@@ -13,7 +13,8 @@ cd src && npm install && npm start      # http://localhost:4100
 - `/panel`: oficina técnica panel (desktop 1440 × 900).
 - `/wsp/<actor_id>`: WhatsApp-look chat for one actor (phone 390 × 844). `/wsp/A05` is the capataz
   eléctrico.
-- `/llamada/<actor_id>`: incoming call screen for one actor (phone).
+- `/llamada`: the phone that receives the llamadas of the torre (390 × 844). `/llamada/qr`: big
+  screen with the QR to `/llamada` and the live llamada. See `src/llamada/README.md`.
 - `/reporte`: daily report draft.
 
 ## Modes (env)
@@ -22,7 +23,9 @@ cd src && npm install && npm start      # http://localhost:4100
 |---|---|---|
 | `ANTHROPIC_API_KEY` | `src/lectura/llm.mjs` calls the API | falls back to the `claude -p` CLI, then to the cache |
 | `LLM_MODE=cache` | only cached answers (`src/lectura/cache/`), never calls a model | |
-| `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `ELEVENLABS_PHONE_NUMBER_ID` | real outbound call | browser call at `/llamada/<actor_id>` |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID` | real voice at `/llamada` (WebRTC token minted by the server) | "Llamada simulada": browser voice and buttons |
+| `ELEVENLABS_PHONE_NUMBER_ID` | enables the `telefono` transport (outbound call) | `telefono` refused with 409 |
+| `HOST` | interface the server listens on | `127.0.0.1` (exposing it is opt-in) |
 | `SUPABASE_URL`, `SUPABASE_KEY` | reserved: store adapter for Supabase | local store `src/.data/state.json` |
 | `PORT` | server port | 4100 |
 
@@ -86,10 +89,17 @@ All rows have `id` (string). Tables are arrays in `state.<table>`.
   state: "persiguiendo"|"espera_decision"|"resuelto"|"rechazado", actions: [{ at, text }],
   proposal: { text, effects: [{ table, id, patch }] } | null,
   decision: { by, at, verdict: "aprobado"|"rechazado"|"editado", note } | null, created_at }`.
-- `calls` (llamadas): `{ id, finding_ids[], to_id, provider: "navegador"|"elevenlabs", status:
-  "sonando"|"en_curso"|"terminada"|"fallida", opening, questions[], transcript: [{ who: "agente"|
-  "persona", text, at }], outcome: { summary, answers: [{ finding_id, text, intent }] } | null,
-  started_at, ended_at }`.
+- `calls`: superseded by `llamadas`; kept empty for older pieces.
+- `llamadas`: `{ id, to_id, to_nombre, to_rol, motivo, contexto: { finding_id?, adicional_message_id?,
+  aviso_id?, foto? }, acciones[], transporte: "webrtc"|"telefono", simulado, status: "sonando"|
+  "en_curso"|"terminada", opening, variables, hechos, botones, foto, foto_visible, transcript: [{ who:
+  "agente"|"persona", text, at }], decisiones: [{ tool, args, result, at }], outcome: { estado:
+  "confirmado"|"descartado", titulo, destacado, detalle, ... } | null, started_at, ended_at }`.
+  Written only by `src/llamada/servicio.mjs`.
+- `adicionales`: `{ id, respaldo, partida_id, personas, horas, hh, evidencia[], aprobado_por,
+  aprobado_at }`. `meta.next_respaldo` is the next number (simulado: starts at 7).
+- `avisos` (D6): `{ id, finding_id|null, to_actor_ids[], texto, creado_at, plazo_min, deadline_at,
+  acuses: { <actor_id>: ts }, estado, llamada_id }`.
 
 ## Events
 
@@ -108,8 +118,10 @@ over SSE at `GET /api/events` (`event: change`). Clients keep a local copy of th
 | `POST /api/findings/:id/decision` | `{ verdict, note?, text? }` | Applies or rejects the proposal |
 | `POST /api/program/infer` | | Infers the programa from the photos and fronts |
 | `PATCH /api/program/:id` | partial row | Manual edit of a partida (`source` becomes `manual`) |
-| `POST /api/calls/:id/answer` | `{ text }` | Browser call: the person answered |
-| `POST /api/calls/:id/hangup` | | Browser call ends |
+| `POST /api/llamadas` | `{ to_actor_id, motivo, contexto, acciones_permitidas, transporte?, ensayo? }` or `{ finding_id }` | Starts a llamada (`llamar()`); returns `{ llamada_id, transporte, simulado }` |
+| `POST /api/llamadas/ejemplos/:id` | `{ ensayo? }` | The two scene examples: `incidencia`, `adicional` |
+| `POST /api/llamadas/:id/herramientas/:tool` | tool args | Dispatcher: runs one allowed action of the llamada |
+| `POST /api/llamadas/:id/contestar`, `/linea`, `/ensayo`, `/colgar`; `GET /api/llamadas/:id/token` | | Phone page flow (see `src/llamada/README.md`) |
 | `POST /api/voice/webhook` | ElevenLabs post-call payload | Real call result |
 | `POST /api/scene/reset` | | Reloads the seed (the scene at 18:15 before the audit) |
 | `POST /api/scene/step` | `{ step }` | Plays the scene up to a step (see `src/escena/`) |
@@ -136,7 +148,7 @@ folder, so pieces never edit the same file.
 | `src/recorridos/aplicar.mjs` | `applyToPlan({ items, constraints, changes, date })` | The planner update, pure and reviewable before it is saved: `{ items: [{ id, seen_progress, evidence_update_ids }], constraints: [{ id, status: "liberada", evidence }], deviations: [{ item_id, planned, seen }] }`. Rules: `terminado` sets 100; `en_curso` keeps the last figure or 50 when none; a frente seen ready releases its `frente` constraint; a partida whose window started and is `sin_empezar` is a deviation. The **Gantt** draws planned vs seen bars from `items`; the **Last Planner** lookahead reads `constraints` (frente listo) and `deviations` (compromiso en riesgo). Nothing is saved without the OT accepting it in the panel. |
 | `src/auditoria/reglas.mjs` | `audit({ items, workers, constraints, updates, date, tomorrow })` | `findings[]` (pure, deterministic) |
 | `src/agente/torre.mjs` | `chase(store, findings)`, `onAnswer(store, answer)`, `decide(store, id, decision)` | The chase policy: chat first, call when severity 1 or no answer, proposals |
-| `src/voz/llamada.mjs` | `startCall(store, { finding_ids, to_id })` | Creates a `calls` row; real call if ElevenLabs is configured, else the browser call |
+| `src/llamada/servicio.mjs` | `llamar({ to_actor_id, motivo, contexto, acciones_permitidas }, store?)`, `dispatch(llamada_id, tool, args, store?)` | Starts a llamada from state facts; runs client tools through the same code as the app. `store` defaults to the one the server binds at start |
 | `src/reporte/diario.mjs` | `dailyReport(state, date)` | Report JSON; `/reporte` renders it |
 | `src/escena/conductor.mjs` | `step(store, n)`, `reset(store)` | Plays the scene deterministically |
 
