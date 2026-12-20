@@ -87,6 +87,16 @@ test("a photo reading classified as a visible blocker does not need a text patte
   assert.deepEqual(office().reasons.map(({ type }) => type), ["restriccion_pendiente"]);
 });
 
+test("missing supplies are recognized when the quantity is written in words", () => {
+  const input = scene();
+  const update = input.updates.find((row) => row.message_id === "M11");
+  for (const quantity of ["dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"]) {
+    update.raw.text = `Faltaron ${quantity} cajas`;
+    const card = reviewTomorrow(input).find((row) => row.item_id === "P07");
+    assert.deepEqual(card.reasons.map(({ type }) => type), ["frente_no_listo", "restriccion_pendiente"]);
+  }
+});
+
 test("simultaneous commitments cannot both count the same present worker", () => {
   const { today, tomorrow } = scene();
   const items = ["P-one", "P-two", "P-later"].map((id) => ({

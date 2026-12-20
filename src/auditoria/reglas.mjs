@@ -1,6 +1,6 @@
 const SITE_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
 const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar))\b/;
-const MISSING_SUPPLY = /\b(?<!\bno )falt(?:a|an|aba|aban|o|aron)\s+(?:(?:el|la|los|las|un|una|unos|unas|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?)\b/;
+const MISSING_SUPPLY = /\b(?<!\bno )falt(?:a|an|aba|aban|o|aron)\s+(?:(?:el|la|los|las|un|uno|una|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?)\b/;
 const CREW_NAMES = { "Carpintería": ["carpintero", "carpinteros"] };
 
 const OPTIONS = {
