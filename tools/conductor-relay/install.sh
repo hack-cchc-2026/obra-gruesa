@@ -22,6 +22,7 @@ cat > "$plist" <<PL
 <plist version="1.0"><dict>
 <key>Label</key><string>$label</string>
 <key>ProgramArguments</key><array><string>/bin/sh</string><string>$app/conductor-relay/run.sh</string><string>$node</string></array>
+<key>RunAtLoad</key><true/>
 <key>KeepAlive</key><true/>
 <key>ThrottleInterval</key><integer>15</integer>
 <key>StandardErrorPath</key><string>$HOME/Library/Logs/$label.log</string>
@@ -29,7 +30,8 @@ cat > "$plist" <<PL
 PL
 plutil -lint "$plist"
 for attempt in 1 2 3 4 5; do
-  launchctl bootstrap "$domain" "$plist" && exit 0
+  # bootstrap leaves the first spawn pending until the next login; kickstart starts it now.
+  launchctl bootstrap "$domain" "$plist" && launchctl kickstart "$domain/$label" && exit 0
   sleep 1
 done
 exit 1
