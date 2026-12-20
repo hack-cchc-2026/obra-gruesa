@@ -2,7 +2,7 @@
 // upload is read as the example chat of FUENTES.md.
 import path from "node:path";
 import { desdeEvidencia } from "./observacion.mjs";
-import { bitacora, contar, ejemplo, nombrePila, slug } from "./simulado.mjs";
+import { bitacora, contar, ejemplo, idSubida, nombrePila } from "./simulado.mjs";
 
 export const agente = {
   tipo: "whatsapp",
@@ -24,17 +24,19 @@ export async function procesar(entrada, ctx) {
   const { paso, pasos } = bitacora(ctx);
   const set = await ejemplo();
   const archivo = entrada.ejemplo ? null : path.basename(entrada.nombre || "chat.txt");
-  const mensajes = set.fuentes
-    .filter((f) => f.tipo === "whatsapp")
-    .map((f) => (archivo ? { ...f, archivo } : f));
+  // Each upload gets its own chat id, and its messages and observations hang from it, so two uploads
+  // never share ids. The example run keeps the example ids.
+  const chatId = archivo ? idSubida("wsp-chat", archivo, ctx) : "wsp-chat-ejemplo";
+  const origen = set.fuentes.filter((f) => f.tipo === "whatsapp");
+  const mensajes = origen.map((f) => (archivo ? { ...f, id: `${f.id}-${chatId}`, archivo } : f));
   paso(`Abrí el chat «${mensajes[0]?.chat ?? "sin nombre"}»: ${mensajes.length} mensajes.`);
 
   const observaciones = [];
-  for (const m of mensajes) {
+  for (const [i, m] of mensajes.entries()) {
     const propias = set.evidencias
-      .filter((e) => e.fuente_id === m.id)
+      .filter((e) => e.fuente_id === origen[i].id)
       .map((e) => {
-        const o = desdeEvidencia(e, m);
+        const o = desdeEvidencia(archivo ? { ...e, id: `${e.id}-${chatId}`, fuente_id: m.id } : e, m);
         return { ...o, evidencia: { ...o.evidencia, cita: o.evidencia.cita ?? m.texto ?? null } };
       });
     const quien = nombrePila(ctx.obra, m.autor_id);
@@ -45,7 +47,7 @@ export async function procesar(entrada, ctx) {
 
   const ultimo = mensajes.at(-1);
   const fuente = {
-    id: archivo ? `wsp-chat-${slug(archivo)}` : "wsp-chat-ejemplo",
+    id: chatId,
     tipo: "whatsapp",
     formato: null,
     titulo: `WhatsApp · ${ultimo?.chat ?? "chat de la obra"}`,
