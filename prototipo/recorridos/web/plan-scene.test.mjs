@@ -17,7 +17,7 @@ test("a staircase has an opening at its foot but not onto the lower floor at its
   assert.equal(wallAt(10), true);
 });
 
-test("walking on a calibrated reconstruction follows the visible mesh, not schematic walls", () => {
+test("a calibrated reconstruction starts at its own viewpoint and allows exploration across gaps", () => {
   const element = () => ({
     append() {}, replaceChildren() {}, addEventListener() {}, setAttribute() {},
     style: { setProperty() {} }, clientWidth: 640, clientHeight: 400,
@@ -47,18 +47,26 @@ test("walking on a calibrated reconstruction follows the visible mesh, not schem
   });
   view.setLevel({ w: 4, h: 4 }, [{ id: "F01", x: 0, y: 0, w: 4, h: 4 }]);
   const scan = new THREE.Group();
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(8, .1, 8));
-  slab.position.set(2, -.05, 2);
+  scan.name = "Recorrido";
+  scan.userData.viewpoints = JSON.stringify([{ position: [20, 1.55, 20], direction: [0, 0, -1] }]);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(1, .1, 1));
+  slab.position.set(20, -.05, 20);
+  const railing = new THREE.Mesh(new THREE.BoxGeometry(.05, .9, 1));
+  railing.position.set(20.25, .45, 20);
   const wall = new THREE.Mesh(new THREE.BoxGeometry(.05, 3, 1));
-  wall.position.set(2.35, 1.5, 3.12);
-  scan.add(slab, wall);
+  wall.position.set(20.4, 1.5, 20);
+  const otherSlab = slab.clone();
+  otherSlab.position.x = 23;
+  scan.add(slab, railing, wall, otherSlab);
   view.setModel(scan, true);
   view.setMode("walk");
   view.setVisible(true);
+  assert.deepEqual(position.toArray(), [20, 1.55, 20]);
   view.step("right");
-  const stoppedAtWall = position.x < 2.35;
-  view.setMode("walk");
-  view.step("back");
-  view.step("back");
-  assert.deepEqual({ stoppedAtWall, crossedOpening: position.z > 4 }, { stoppedAtWall: true, crossedOpening: true });
+  assert.ok(position.x > 20.5, "incomplete geometry does not block movement across a gap");
+  for (let i = 0; i < 12; i++) view.step("right");
+  assert.ok(position.x > 23 && position.x < 25, "the camera stays near the reconstruction");
+  view.setModel(null);
+  view.step("right");
+  assert.ok(position.x > 2 && position.x < 4, "the schematic keeps its own spawn and navigation");
 });

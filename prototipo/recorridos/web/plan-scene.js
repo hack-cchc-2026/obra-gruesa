@@ -209,7 +209,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
   }
   function placeWalker() {
     if (!rooms.length) return;
-    if (scan && !scan.aligned) {
+    if (scan) {
       const { position, direction } = scan.viewpoints[0] || {
         position: [center.x, center.y, scan.bounds.max.z],
         direction: [0, 0, -1],
@@ -235,11 +235,6 @@ export function createPlanScene(host, { select, selected, label, status }) {
     const hit = scan ? ray.intersectObject(capture)[0] : ray.intersectObjects(wallGroup.children, false)[0];
     return hit && hit.distance < ray.ray.origin.distanceTo(point);
   }
-  function walkingHeight() {
-    if (scan && !scan.aligned) return walkY;
-    const stairs = rooms.find((r) => r.stairs && contains(r, walkX, walkZ));
-    return EYE + (stairs ? stairRise(stairs, walkZ) : 0);
-  }
   function draw() {
     if (!visible || !rooms.length || !host.clientWidth || !host.clientHeight) return;
     const width = host.clientWidth, height = host.clientHeight;
@@ -253,7 +248,9 @@ export function createPlanScene(host, { select, selected, label, status }) {
     camera.updateProjectionMatrix();
     wallGroup.scale.y = mode === "walk" ? 1 : .34;
     if (mode === "walk") {
-      camera.position.set(walkX, walkingHeight(), walkZ);
+      const stairs = !scan && rooms.find((r) => r.stairs && contains(r, walkX, walkZ));
+      const rise = stairs ? stairRise(stairs, walkZ) : 0;
+      camera.position.set(walkX, scan ? walkY : EYE + rise, walkZ);
       camera.rotation.set(walkPitch, walkYaw, 0);
     } else {
       const sin = Math.cos(pitch) * distance * Math.max(1, .92 / camera.aspect);
@@ -292,15 +289,6 @@ export function createPlanScene(host, { select, selected, label, status }) {
     }
   }
   function canStand(x, z) {
-    if (scan) {
-      const { min, max } = scan.walkBounds;
-      if (x < min.x || x > max.x || z < min.z || z > max.z) return false;
-      const y = walkingHeight();
-      ray.ray.origin.set(walkX, y, walkZ);
-      const point = new THREE.Vector3(x, y, z);
-      ray.ray.direction.subVectors(point, ray.ray.origin).normalize();
-      return !wallBefore(point);
-    }
     if (!rooms.some((r) => !r.void && contains(r, x, z))) return false;
     for (const wall of walls) {
       const nearX = clamp(x, wall.x, wall.x + wall.w), nearZ = clamp(z, wall.y, wall.y + wall.h);
@@ -309,6 +297,13 @@ export function createPlanScene(host, { select, selected, label, status }) {
     return true;
   }
   function walk(dx, dz, distance) {
+    if (scan) {
+      const { min, max } = scan.walkBounds;
+      const step = distance / Math.max(1, Math.hypot(dx, dz));
+      walkX = clamp(walkX + step * (dx * Math.cos(walkYaw) - dz * Math.sin(walkYaw)), min.x, max.x);
+      walkZ = clamp(walkZ + step * (-dx * Math.sin(walkYaw) - dz * Math.cos(walkYaw)), min.z, max.z);
+      return;
+    }
     for (let remaining = distance; remaining > .001; remaining -= .12) {
       const step = Math.min(.12, remaining) / Math.max(1, Math.hypot(dx, dz));
       const x = walkX + step * (dx * Math.cos(walkYaw) - dz * Math.sin(walkYaw));

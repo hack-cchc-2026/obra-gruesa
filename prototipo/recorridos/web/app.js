@@ -345,7 +345,9 @@ async function refreshPlanModel() {
       return;
     }
     plan.scene.setModel(scene, aligned);
-    source.textContent = aligned ? "Reconstrucción alineada al plano" : "Reconstrucción parcial · Frentes en el esquema";
+    source.textContent = aligned
+      ? "Reconstrucción alineada al plano · Caminar sin colisiones"
+      : "Reconstrucción parcial · Caminar sin colisiones · Frentes en el esquema";
   } catch (error) {
     if (request !== plan.modelRequest || plan.view !== "3d") return;
     console.warn("No se pudo abrir la reconstrucción", error);
