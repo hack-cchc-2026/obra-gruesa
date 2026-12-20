@@ -5,10 +5,14 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { pipeline as streamPipeline } from "node:stream/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
-import { emptyFuentes, FuenteInvalida, loadEjemplo, withEjemplo, withUpload, withVideo } from "./lib/fuentes.mjs";
+import { detectTipo, emptyFuentes, FuenteInvalida, loadEjemplo, TIPOS, withEjemplo, withVideo } from "./lib/fuentes.mjs";
 import { acceptedRecord } from "./lib/aceptar.mjs";
+import { ask } from "./lib/llm.mjs";
+import { cargarRegistro } from "./lib/agentes/registro.mjs";
+import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
+import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo } from "./lib/orquestador.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -16,6 +20,7 @@ const WEB = path.join(ROOT, "web");
 const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
 const FUENTES = path.join(DATA, "fixtures", "fuentes");
+const ROUTES = path.join(ROOT, "routes");
 const MODELS = path.resolve(process.env.RECONSTRUCTIONS_DIR || path.join(DATA, "modelos"));
 const SPARK = path.join(ROOT, "node_modules/@sparkjsdev/spark/dist/spark.module.js");
 const THREE_PASS = path.join(ROOT, "node_modules/three/examples/jsm/postprocessing/Pass.js");
@@ -36,6 +41,12 @@ const ejemploFuentes = await loadEjemplo(FUENTES);
 for (const [file, source] of Object.entries(sources)) {
   console.log(`[pipeline] lib/${file}: ${source === "real" ? "módulo real" : "stand-in con data/fixtures"}`);
 }
+const registro = await cargarRegistro({ ejemplo: ejemploFuentes });
+const estado = createEstadoAgentes({ registro, emit });
+const orquestador = createOrquestador({
+  obra, ask, eventos: estado, emit,
+  contexto: () => ({ planItems: state.plan_update?.items ?? [], decisiones: state.decisiones ?? null }),
+});
 
 // Replies the demo shows after "Seguir". They are simulated and the page labels them as such.
 const SIMULATED_REPLIES = {
@@ -74,9 +85,62 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
   state.recorridos.push(walkthrough);
   for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
   setFuentes(withVideo(fuentes, walkthrough));
-  runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit, paceMs: PACE_MS, modules, sources })
+  const fuente = fuentes.fuentes.find((f) => f.id === `video-${walkthrough.id}`);
+  const pipelineEmit = (event, data) => {
+    emit(event, data);
+    videoAgent(event, data, walkthrough, fuente);
+  };
+  runPipeline({ walkthrough, video, framesDir, outDir, cachedWalkthrough, obra, emit: pipelineEmit, paceMs: PACE_MS, modules, sources })
     .catch((e) => console.error("[pipeline]", e))
     .finally(() => (state.running = false));
+}
+
+// The walkthrough pipeline is the video agent: its steps go to the agents' log, and the changes it
+// found reach the orchestrator once the program update is ready.
+function videoAgent(event, data, walkthrough, fuente) {
+  if (event === "recorrido.creado") {
+    estado.archivos("video", [fuente]);
+    estado.estado("video", "trabajando", fuente.id);
+  }
+  if (event === "lectura.lote") estado.paso("video", `Leí ${data.frames.length} cuadros: ${data.observaciones.length} observaciones.`, fuente.id);
+  if (event === "comparacion.listo") estado.paso("video", `Comparé con el recorrido anterior: ${data.changes.length} cambios.`, fuente.id);
+  if (event === "error") estado.estado("video", "error", fuente.id);
+  if (event !== "plan.propuesto") return;
+  const observaciones = observacionesDeVideo(state.changes, walkthrough);
+  estado.paso("video", `Entregué ${observaciones.length} observaciones al orquestador.`, fuente.id);
+  estado.estado("video", "listo", fuente.id);
+  orquestador.onEntrega({ agente: "video", fuente, observaciones, cambios: state.changes })
+    .catch((e) => console.error("[orquestador]", e));
+}
+
+const agentCtx = (tipo, fuente_id) => ({ obra, ask, now: () => new Date(), paso: (texto) => estado.paso(tipo, texto, fuente_id) });
+
+// A planificación agent may give its partidas only as observations; then they are the day's plan.
+function planificacionDe(tipo, result) {
+  if (result.planificacion !== undefined || tipo !== "planificacion") return result.planificacion;
+  const fuente = result.fuente ?? result.fuentes?.[0];
+  return { fuente_id: fuente?.id ?? null, fecha: obra.today, items: result.observaciones.filter((o) => o.item_id).map((o) => ({ item_id: o.item_id, meta: o.texto || null })) };
+}
+
+/** Runs one agent on an input and hands what it read to the orchestrator; returns it for /api/fuentes. */
+async function runAgent(agent, entrada) {
+  const { tipo } = agent.agente;
+  estado.estado(tipo, "trabajando");
+  let result;
+  try {
+    result = await agent.procesar(entrada, agentCtx(tipo));
+  } catch (e) {
+    estado.estado(tipo, "error");
+    throw e;
+  }
+  const leidas = fuentesDe(result);
+  const observaciones = result.observaciones ?? [];
+  const planificacion = planificacionDe(tipo, result);
+  estado.archivos(tipo, leidas);
+  estado.estado(tipo, "listo", leidas[0]?.id);
+  orquestador.onEntrega({ agente: tipo, fuentes: leidas, observaciones, planificacion })
+    .catch((e) => console.error("[orquestador]", e));
+  return { fuentes: leidas, evidencias: evidenciasDe(observaciones, leidas), planificacion };
 }
 
 function framesDirFor(id) {
@@ -196,8 +260,11 @@ const routes = [
 
   ["GET", /^\/api\/fuentes$/, (req, res) => send(res, 200, fuentes)],
 
-  ["POST", /^\/api\/fuentes\/ejemplo$/, (req, res) => {
-    setFuentes(withEjemplo(fuentes, ejemploFuentes));
+  ["POST", /^\/api\/fuentes\/ejemplo$/, async (req, res) => {
+    const tipos = TIPOS.filter((tipo) => ejemploFuentes.fuentes.some((f) => f.tipo === tipo));
+    let next = fuentes;
+    for (const tipo of tipos) next = withEjemplo(next, await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true }));
+    setFuentes(next);
     send(res, 200, fuentes);
   }],
 
@@ -206,13 +273,17 @@ const routes = [
     if (String(req.headers["content-type"]).startsWith("application/json")) {
       input = await readBody(req);
     } else {
-      let size = 0;
-      for await (const chunk of req) size += chunk.length;
-      if (!size) return send(res, 400, { mensaje: "El archivo llegó vacío." });
-      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined };
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      if (!chunks.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
+      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: Buffer.concat(chunks) };
     }
     try {
-      setFuentes(withUpload(fuentes, input, { ejemplo: ejemploFuentes }));
+      const nombre = path.basename(input.nombre || "archivo");
+      const agent = input.tipo ? registro.porTipo(input.tipo) : registro.porTipo(detectTipo(nombre)) ?? registro.porArchivo(nombre);
+      if (!agent) throw new FuenteInvalida(`No reconozco el tipo de "${nombre}". Elige el tipo de fuente.`);
+      if (agent.agente.tipo === "video") throw new FuenteInvalida("El video se sube como recorrido, no como fuente.");
+      setFuentes(withEjemplo(fuentes, await runAgent(agent, { ...input, nombre })));
     } catch (e) {
       if (e instanceof FuenteInvalida) return send(res, 400, { mensaje: e.message });
       throw e;
@@ -222,6 +293,7 @@ const routes = [
 
   ["DELETE", /^\/api\/fuentes$/, (req, res) => {
     setFuentes(emptyFuentes());
+    orquestador.quitarFuentes().catch((e) => console.error("[orquestador]", e));
     send(res, 200, fuentes);
   }],
 
@@ -266,18 +338,32 @@ const routes = [
   ["POST", /^\/api\/reiniciar$/, (req, res) => {
     if (state.running) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
     state = freshState();
+    orquestador.reiniciar();
+    estado.reiniciar();
     for (const c of clients) c.write(`event: reinicio\ndata: {}\n\n`);
     setFuentes(emptyFuentes());
     send(res, 200, {});
   }],
 ];
 
+// Route modules: each routes/*.mjs exports `routes = [[method, regex, handler(req, res, url, params, ctx)]]`.
+const routeFiles = await fsp.readdir(ROUTES).catch((e) => {
+  if (e.code === "ENOENT") return [];
+  throw e;
+});
+for (const file of routeFiles.filter((f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs")).sort()) {
+  const mod = await import(pathToFileURL(path.join(ROUTES, file)).href);
+  if (!Array.isArray(mod.routes)) throw new Error(`routes/${file} no exporta routes`);
+  routes.push(...mod.routes);
+}
+const routeCtx = { send, emit, estado, registro, orquestador, obra, dia: () => ({ state, fuentes }) };
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   try {
     for (const [method, re, handler] of routes) {
       const m = url.pathname.match(re);
-      if (m && req.method === method) return await handler(req, res, url, m.slice(1));
+      if (m && req.method === method) return await handler(req, res, url, m.slice(1), routeCtx);
     }
     if (url.pathname.startsWith("/api/")) return send(res, 404, { mensaje: "Ruta desconocida" });
     if (req.method !== "GET") return send(res, 405, { mensaje: "Método no permitido" });
