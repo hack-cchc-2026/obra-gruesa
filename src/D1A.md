@@ -22,7 +22,7 @@ Esta spec es lo único que se construye como producto hoy: las decisiones vigent
 - `src/` es la base de la torre: contrato, store local con eventos, carga de la escena de Clorinda,
   lectura con caché y servidor sin dependencias.
 - `src/datos/` trae los CSV simulados (programa, restricciones, tarja, mensajes, actores) y las
-  12 fotos reales.
+  11 fotos reales.
 - La escena es el lun 21 dic a las 18:15 (`state.meta.now`). Mañana es el mar 22.
 
 ## Lo que se ve (golden path, unos 40 s)

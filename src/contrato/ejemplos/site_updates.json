@@ -267,7 +267,7 @@
   {
     "id": "U-M13",
     "source": "whatsapp",
-    "source_kind": "seen",
+    "source_kind": "entered",
     "front_id": "F06",
     "item_id": null,
     "role": "contexto",
@@ -278,7 +278,7 @@
     "received_at": "2026-12-21T21:00:00Z",
     "message_id": "M13",
     "raw": {
-      "photo": "foto-05.jpg"
+      "text": "Estoy recorriendo el dormitorio 1"
     },
     "confidence": 0.6,
     "question": null,

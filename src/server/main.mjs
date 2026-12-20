@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { readdirSync, readFileSync, existsSync, statSync } from "node:fs";
-import { dirname, join, extname, normalize } from "node:path";
+import { basename, dirname, join, extname, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createStore } from "../store/store.mjs";
 import { buildSeed, PHOTO_DIR } from "../store/seed.mjs";
@@ -31,11 +31,21 @@ const PAGES = [
 
 export async function start({ port = PORT, store = createStore() } = {}) {
   if (!store.meta().now) store.replace(buildSeed());
+  // Keep saved scenes intact when upgrading from the original photo seed.
+  if (store.get("messages", "M13")?.photo === "foto-05.jpg") {
+    const { text } = buildSeed().messages.find((m) => m.id === "M13");
+    for (const update of store.all("site_updates")) {
+      if (update.message_id === "M13" && update.raw?.photo === "foto-05.jpg") {
+        store.update("site_updates", update.id, { source_kind: "entered", raw: { text } });
+      }
+    }
+    store.update("messages", "M13", { text, photo: null });
+  }
   const routes = await loadRoutes();
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host}`);
     try {
+      const url = new URL(req.url, `http://${req.headers.host}`);
       if (url.pathname === "/") return redirect(res, "/manana");
       if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/media/")) {
         const match = matchRoute(routes, req.method, url.pathname);
@@ -58,12 +68,15 @@ export async function start({ port = PORT, store = createStore() } = {}) {
       }
       sendJson(res, 404, { error: "not found" });
     } catch (err) {
+      if (err.code === "ERR_INVALID_URL" || err instanceof URIError) {
+        return sendJson(res, 400, { error: "invalid URL" });
+      }
       console.error(err);
       if (!res.headersSent) sendJson(res, 500, { error: err.message });
     }
   });
 
-  await new Promise((resolve) => server.listen(port, resolve));
+  await new Promise((resolve) => server.listen(port, process.env.HOST || "127.0.0.1", resolve));
   console.log(`Torre de control en http://localhost:${server.address().port}/manana`);
   return { server, store };
 }
@@ -77,7 +90,14 @@ async function loadRoutes() {
     for (const r of mod.routes || []) all.push({ ...r, file: f, parts: r.path.split("/").filter(Boolean) });
   }
   all.push({ method: "GET", path: "/media/fotos/:file", parts: ["media", "fotos", ":file"],
-    handler: (req, res, ctx) => serveFile(res, join(PHOTO_DIR, normalize(ctx.params.file))) });
+    handler: (req, res, ctx) => {
+      const { file } = ctx.params;
+      if (file !== basename(file) || /[\\\0]/.test(file) || !/\.(jpe?g|png|webp)$/i.test(file)) {
+        return ctx.send(404, { error: "not found" });
+      }
+      return serveFile(res, join(PHOTO_DIR, file));
+    },
+  });
   return all;
 }
 
