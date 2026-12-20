@@ -15,9 +15,9 @@ before(async () => {
 });
 after(() => { server.closeAllConnections(); server.close(); });
 
-async function post(path, body) {
+async function post(path, body, headers = {}) {
   const res = await fetch(base + path, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}),
+    method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body || {}),
   });
   return { status: res.status, json: await res.json() };
 }
@@ -29,7 +29,9 @@ test("the hoja is a Spanish 404 before the adicional is registered and Respaldo 
   assert.match(await before.text(), /No hay un adicional registrado/);
 
   const { json } = await post("/api/llamadas/ejemplos/adicional", { ensayo: true });
-  const done = await post(`/api/llamadas/${json.llamada_id}/herramientas/registrar_adicional`, { message_id: "M16" });
+  const { json: answered } = await post(`/api/llamadas/${json.llamada_id}/contestar`);
+  const done = await post(`/api/llamadas/${json.llamada_id}/herramientas/registrar_adicional`, { message_id: "M16" },
+    { "x-call-session": answered.session });
   assert.equal(done.status, 200);
 
   const res = await fetch(`${base}/api/adicionales/07/respaldo`);

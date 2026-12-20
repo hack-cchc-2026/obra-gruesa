@@ -3,7 +3,12 @@
 (async function () {
   const esc = Live.esc;
   const live = await Live.connect();
-  const info = await (await fetch("/api/llamadas/estado")).json();
+  const access = await fetch("/api/llamadas/estado");
+  const info = await access.json();
+  if (!access.ok) {
+    document.getElementById("obra").textContent = info.error;
+    return;
+  }
   const params = new URLSearchParams(location.search);
   const phoneUrl = params.get("url") || `${location.origin}/llamada`;
   const local = /^(localhost|127\.|\[::1\])/.test(new URL(phoneUrl).hostname);
@@ -25,7 +30,7 @@
     return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="Código QR a ${esc(text)}"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#1c1b19"/></svg>`;
   }
 
-  const current = () => (live.state.llamadas || []).at(-1) || null;
+  const current = () => (live.state.llamadas || []).findLast(call => call.status !== "en_espera");
   const who = (call) => `${call.to_nombre}${call.to_rol ? `, ${call.to_rol}` : ""}`;
   const evIcon = (k) => Icon(k === "audio" ? "mic" : k === "tarja" ? "table" : k === "restriccion" ? "lock" : k === "programa" ? "calendar" : "chat", 22);
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);

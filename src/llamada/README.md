@@ -30,13 +30,29 @@ const { llamada_id, transporte, simulado } = await llamar({
   responsable de la carta; `confirmar_accion(finding_id, option)`
   hace lo mismo que `POST /api/findings/:id/action`; `descartar(finding_id, nota)` lo mismo que
   `/decision`; `registrar_adicional(message_id)` escribe `state.adicionales`; `acusar_recibo(aviso_id)`
-  marca `acuses[actor]` y `estado: "acusado"`; `reenviar(aviso_id)` manda el aviso por WhatsApp
+  aplica las reglas de acuse a cada destinatario. Si el jefe de obra recibe el escalamiento y no
+  era destinatario, su respuesta queda en el historial. `reenviar(aviso_id)` manda el aviso por WhatsApp
   simulado; `pedir_evidencia(ref)` devuelve el texto y muestra la foto en `/llamada/qr`.
 - Todas pasan por `dispatch()`: rechaza una herramienta desconocida (400), una que no está en
   `acciones_permitidas` (403) o un id que no es el de la llamada (403). Cada resultado queda en
   `llamadas[].decisiones` y sale por SSE.
 - Ejemplos de la escena (`ejemplos.mjs`): `incidencia` (carta oficina 7 al jefe de obra) y `adicional`
   (9 HH de pintura, audio M16, también al jefe de obra: la escena no tiene un administrador de contrato).
+
+## Acceso y espera
+
+La demo simulada funciona sin contraseña en la misma máquina por localhost. Para usar otro
+dispositivo, un túnel o voz real, configura `LLAMADA_PASSWORD` en el servidor antes de arrancar.
+Usa una contraseña única y larga. Abre las pantallas remotas por HTTPS. El navegador pide el
+usuario `torre` y la contraseña. Compártelos solo con quien pueda decidir por el jefe de obra.
+El QR lleva la dirección del teléfono. La contraseña se ingresa por separado.
+
+La protección cubre `/api/llamadas`. El estado compartido de la demo sigue visible para quien
+acceda al sitio. Limita el acceso al túnel y ciérralo al terminar.
+
+Las llamadas web esperan su turno por orden de llegada. Al colgar o rechazar, suena la siguiente.
+El teléfono que contesta recibe una sesión privada para operar esa llamada. Un adicional requiere
+una llamada al jefe de obra. Cada llamada contestada permite pedir una sola conexión de voz.
 
 ## Pantallas
 
@@ -53,8 +69,8 @@ const { llamada_id, transporte, simulado } = await llamar({
 
 1. Pon la llave en `src/.env` (gitignored): `ELEVENLABS_API_KEY=...`. El servidor carga `src/.env` al
    partir. La llave nunca sale del servidor: el navegador recibe solo un token WebRTC de corta vida, y
-   solo mientras hay una llamada sonando o en curso.
-2. Crea el agente: `cd src && node llamada/crear-agente.mjs`. Crea las 6 herramientas de cliente y el
+   solo después de contestar.
+2. Crea el agente: `cd src && node llamada/crear-agente.mjs`. Crea las 7 herramientas de cliente y el
    agente desde `agente.json`, y guarda sus ids en `src/.data/elevenlabs.json` (gitignored), donde el
    servidor los lee. Si se corre de nuevo, actualiza en vez de duplicar. Imprime solo los ids.
 3. Opcional: elige una voz chilena en la Voice Library de ElevenLabs, pon su id en `tts.voice_id` de
@@ -102,9 +118,11 @@ const { llamada_id, transporte, simulado } = await llamar({
   cual en `src/web/llamada-qr/qrcode-generator-2.0.4.js`, para que la pantalla funcione sin red.
 - Transportes detrás de una interfaz (`TRANSPORTS` en `servicio.mjs`): `webrtc` (por defecto, el
   teléfono `/llamada`) y `telefono`. `telefono` está escrito según la doc pero no se prueba sin
-  `ELEVENLABS_PHONE_NUMBER_ID`, y no usa los teléfonos de la escena (son simulados): pide `to_number`.
-  En una línea telefónica no hay navegador para las herramientas de cliente; para decidir por teléfono
-  habría que pasar las herramientas a webhooks que llamen a `POST /api/llamadas/:id/herramientas/:tool`.
+  `ELEVENLABS_PHONE_NUMBER_ID`. El servidor solo marca el número configurado para el destinatario
+  en `LLAMADA_NUMBER_<actor_id>`, por ejemplo `LLAMADA_NUMBER_A02` para el jefe de obra
+  (formato internacional E.164). Omite `to_number` en el cuerpo. Si se incluye, debe coincidir.
+  El teléfono web solo contesta llamadas WebRTC. La línea telefónica queda en la pantalla de
+  seguimiento y carece de herramientas de cliente para decidir.
 
 ## No verificado
 

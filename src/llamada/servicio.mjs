@@ -4,9 +4,10 @@
 // goes through dispatch(), which runs the same code as the app's own buttons.
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
+import { getAvisosService } from "../avisos/servicio.mjs";
 import { PHOTO_DIR } from "../store/seed.mjs";
 import { decideFinding, sendAction } from "../server/routes/manana.mjs";
-import { findAdicional, firstName, lowerFirst, outboundCall, phoneReady, realCallReady, sentence } from "./agente.mjs";
+import { findAdicional, firstName, lowerFirst, outboundCall, phoneDestination, phoneReady, realCallReady, sentence } from "./agente.mjs";
 
 export const ACTIVE = ["sonando", "en_curso"];
 
@@ -21,7 +22,8 @@ export class CallError extends Error {
 
 // Codes other pieces pass as motivo, said as a person would.
 const MOTIVOS = {
-  aviso_sin_acuse: "un aviso que todavía no tiene tu acuse de recibo",
+  aviso_sin_acuse: "un aviso con acuse de recibo pendiente",
+  restriccion_no_liberada: "una restricción pendiente",
   compromiso_en_riesgo: "un compromiso en riesgo para mañana",
   posible_adicional: "un trabajo fuera de programa de hoy",
 };
@@ -47,6 +49,12 @@ async function readContext(state, contexto = {}) {
   if (avisoId) {
     ctx.aviso = (state.avisos || []).find((a) => a.id === avisoId) || null;
     if (!ctx.aviso) throw new CallError(404, "No existe ese aviso");
+  }
+  if (contexto.vigilancia_id) {
+    const watch = ctx.aviso?.vigilancias?.find(v => v.id === contexto.vigilancia_id);
+    if (!watch) throw new CallError(404, "No existe esa vigilancia");
+    const constraint = state.constraints.find(c => c.id === watch.condicion.constraint_id);
+    ctx.watch = { hora: watch.hora, label: constraint?.description || "Restricción sin descripción" };
   }
   if (contexto.foto) {
     const file = basename(contexto.foto);
@@ -86,6 +94,13 @@ function facts(ctx) {
         `Si se registra, el respaldo es el N° ${a.respaldo}. El cobro lo decide la persona con el mandante.`,
       ],
       evidence: a.evidence,
+    };
+  }
+  if (ctx.watch) {
+    const reason = `A las ${ctx.watch.hora} seguía pendiente ${ctx.watch.label}`;
+    return {
+      chip: "Vigilancia", title: reason, big: null, small: "",
+      principal: lowerFirst(reason), propuesta: "", lines: [reason, `Aviso: ${ctx.aviso.texto}`], evidence: [],
     };
   }
   if (ctx.aviso) {
@@ -234,12 +249,24 @@ export const ACTIONS = {
       pregunta: "¿Me confirmas que lo recibiste?",
       describe: `acusar_recibo(aviso_id="${ctx.aviso.id}"): dejar constancia de que lo recibió`,
     },
-    run: (store, call, args) => {
+    run: async (store, call, args) => {
       const aviso = store.get("avisos", call.contexto.aviso_id);
       sameId(args.aviso_id, aviso?.id, "aviso");
       if (!aviso) fail(409, "Ya no está el aviso");
       if (aviso.acuses?.[call.to_id]) fail(409, "Ese aviso ya tiene tu acuse de recibo");
-      store.update("avisos", aviso.id, { acuses: { ...(aviso.acuses || {}), [call.to_id]: store.now() }, estado: "acusado" });
+      if (aviso.to_actor_ids.includes(call.to_id)) {
+        await getAvisosService(store).acusarRecibo(aviso.id, { actor_id: call.to_id });
+      } else {
+        const event = {
+          tipo: "escalamiento.recibido", at: store.now(), actor_id: call.to_id, llamada_id: call.id,
+          texto: `${call.to_nombre} recibió el escalamiento por llamada`,
+        };
+        store.update("avisos", aviso.id, { historial: [...(aviso.historial || []), event] });
+        return {
+          result: "Quedó registrada la recepción del escalamiento",
+          outcome: { estado: "confirmado", titulo: "Escalamiento recibido", destacado: aviso.texto, detalle: event.texto },
+        };
+      }
       return {
         result: "Quedó tu acuse de recibo",
         outcome: { estado: "confirmado", titulo: "Acuse de recibo", destacado: aviso.texto, detalle: `${call.to_nombre} lo recibió por llamada` },
@@ -322,7 +349,7 @@ const storedContext = ({ aviso, ...rest }, ctx) => ({ ...rest, ...(ctx.aviso ? {
 
 export const TRANSPORTS = {
   // The phone page (/llamada) picks the ringing call up over SSE and opens WebRTC with a token.
-  webrtc: { ready: () => true, start: async () => ({}) },
+  webrtc: { ready: () => true },
   // A real phone number through ElevenLabs (Twilio or SIP). Client tools need a browser, so on a
   // phone line the decisions arrive only after ElevenLabs tools are switched to webhooks.
   telefono: {
@@ -353,6 +380,16 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   if (!transport) throw new CallError(400, `Transporte desconocido: ${transporte}`);
   if (!transport.ready()) throw new CallError(409, `El transporte ${transporte} no está habilitado en este servidor`);
 
+  if (transporte === "telefono") {
+    const destination = phoneDestination(to);
+    if (!destination || (to_number && to_number !== destination)) {
+      throw new CallError(403, "Destino telefónico no autorizado");
+    }
+    to_number = destination;
+  }
+  if (acciones_permitidas.includes("registrar_adicional") && to.role !== "jefe_de_obra") {
+    throw new CallError(403, "Solo el jefe de obra puede registrar un adicional por llamada");
+  }
   const ctx = await readContext(state, contexto);
   // Facts the calling piece guarantees, e.g. D6: "si a las 13:00 el protocolo sigue pendiente, la torre vuelve a llamar".
   const notes = Array.isArray(contexto.notas) ? contexto.notas.filter((n) => typeof n === "string" && n.trim()) : [];
@@ -371,14 +408,13 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
     `Te llamo por ${motivo}${f.principal ? `: ${f.principal}` : ""}.`, f.propuesta, pregunta,
   ].filter(Boolean).join(" ");
 
-  for (const c of store.all("llamadas").filter((c) => ACTIVE.includes(c.status))) {
-    store.update("llamadas", c.id, { status: "terminada", ended_at: store.now() });
-  }
+  const queued = transporte === "webrtc" && store.all("llamadas").some(c =>
+    c.transporte === "webrtc" && ACTIVE.includes(c.status));
   const simulado = transporte === "webrtc" && (Boolean(ensayo) || !realCallReady());
   const button = (a) => a && { tool: a, args: offers[a].args, label: offers[a].boton, dice: offers[a].dice, nota: offers[a].nota || null };
   const call = store.insert("llamadas", {
     to_id: to.id, to_nombre: to.name, to_rol: rol, motivo, contexto: storedContext(contexto, ctx), acciones: Object.keys(offers),
-    transporte, simulado, status: "sonando", opening: apertura, foto: ctx.foto, foto_visible: ctx.foto,
+    transporte, simulado, status: queued ? "en_espera" : "sonando", opening: apertura, foto: ctx.foto, foto_visible: ctx.foto,
     hechos: { chip: f.chip, title: f.title, big: f.big, small: f.small, evidence: f.evidence },
     variables: {
       obra, destinatario: `${to.name}${rol ? `, ${rol}` : ""}`, motivo, apertura, pregunta,
@@ -386,18 +422,33 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
       acciones: Object.values(offers).map((o) => `- ${o.describe}`).join("\n"),
     },
     botones: { si: button(yes), no: button(no) },
-    transcript: [], decisiones: [], outcome: null, started_at: store.now(), ended_at: null,
+    transcript: [], decisiones: [], outcome: null, started_at: queued ? null : store.now(), ended_at: null,
   });
   if (ctx.aviso) store.update("avisos", ctx.aviso.id, { llamada_id: call.id });
-  const started = await transport.start(call, { to_number });
-  if (Object.keys(started).length) store.update("llamadas", call.id, { transport_ref: started });
+  if (transporte === "telefono") {
+    try {
+      const started = await transport.start(call, { to_number });
+      store.update("llamadas", call.id, { transport_ref: started });
+    } catch (err) {
+      store.update("llamadas", call.id, { status: "terminada", ended_at: store.now() });
+      throw err;
+    }
+  }
   return { llamada_id: call.id, transporte, simulado };
+}
+
+export function endWebCall(store, call) {
+  const ended = store.update("llamadas", call.id, { status: "terminada", ended_at: store.now() });
+  const next = store.all("llamadas").find(c => c.transporte === "webrtc" && c.status === "en_espera");
+  if (next) store.update("llamadas", next.id, { status: "sonando", started_at: store.now() });
+  return ended;
 }
 
 /** Runs one client tool of a call. Rejects tools that are unknown or not allowed in this call. */
 export async function dispatch(callId, tool, args = {}, store = boundStore) {
   const call = store.get("llamadas", callId);
   if (!call) throw new CallError(404, "No existe esa llamada");
+  if (call.transporte !== "webrtc" || call.status !== "en_curso") fail(409, "La llamada web debe estar contestada");
   if (!ACTIONS[tool]) throw new CallError(400, `Herramienta desconocida: ${tool}`);
   if (!call.acciones.includes(tool)) throw new CallError(403, `La acción ${tool} no está permitida en esta llamada`);
   const isDecision = ACTIONS[tool].decision;

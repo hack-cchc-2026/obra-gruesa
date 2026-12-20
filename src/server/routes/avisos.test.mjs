@@ -502,3 +502,32 @@ test("watch escalation distinguishes restriccion_no_liberada from aviso_sin_acus
   assert.equal(stored.escalamiento_constraint_id, "R07");
   assert.equal(stored.escalado_at, "2026-12-22T16:00:00.000Z");
 });
+
+for (const watchFirst of [true, false]) {
+  test(`the deadline and watch each ring once, watch first: ${watchFirst}`, async () => {
+    await reset();
+    const clock = createFakeClock("2026-12-22T15:59:00Z");
+    const service = configureAvisosService(store, { clock });
+    const { aviso } = service.crearAviso({ to_actor_ids: ["A05"], texto: "Revisar la oficina", plazo_min: watchFirst ? 5 : 1 });
+    const hora = watchFirst ? "13:00" : "13:04";
+    service.programarVigilancia(aviso.id, { hora, condicion: { tipo: "restriccion_liberada", constraint_id: "R07" } });
+    await clock.advanceBy(60000);
+    const first = store.all("llamadas")[0];
+    assert.equal(first.status, "sonando");
+    assert.equal((await post(`/api/llamadas/${first.id}/contestar`)).status, 200);
+    const restarted = configureAvisosService(store, { clock });
+    await restarted.ready;
+    await clock.advanceBy(4 * 60000);
+    await restarted.escalarPorPlazo(aviso.id);
+    const calls = store.all("llamadas");
+    assert.deepEqual(calls.map(c => c.status), ["en_curso", "en_espera"]);
+    const watch = calls[watchFirst ? 0 : 1];
+    const description = store.get("constraints", "R07").description;
+    for (const line of [watch.opening, watch.variables.hechos, watch.hechos.title]) {
+      assert.ok(line.includes(hora) && line.includes(description));
+    }
+    assert.deepEqual(watch.acciones, ["reenviar"]);
+    const history = store.get("avisos", aviso.id).historial.filter(e => e.tipo === "aviso.escalado");
+    assert.deepEqual(history.map(e => e.motivo).sort(), ["aviso_sin_acuse", "restriccion_no_liberada"]);
+  });
+}

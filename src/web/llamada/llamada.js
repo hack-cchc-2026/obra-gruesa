@@ -5,6 +5,11 @@
 (async function () {
   const SDK_URL = "https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.0/+esm";
   const app = document.getElementById("app");
+  const access = await fetch("/api/llamadas/estado");
+  if (!access.ok) {
+    app.textContent = (await access.json()).error;
+    return;
+  }
   const live = await Live.connect();
   const esc = Live.esc;
   const ui = {
@@ -67,8 +72,11 @@
 
   // --- server --------------------------------------------------------------------------------
   async function api(method, path, body) {
+    const headers = { "content-type": "application/json" };
+    const session = sessionStorage.getItem("llamada-session");
+    if (session) headers["x-call-session"] = session;
     const res = await fetch(path, {
-      method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
+      method, headers, body: body ? JSON.stringify(body) : undefined,
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || "No se pudo guardar");
@@ -79,14 +87,16 @@
   const tool = (id, name, args) => post(`/api/llamadas/${id}/herramientas/${name}`, args || {});
 
   // --- call flow -----------------------------------------------------------------------------
-  const current = () => (live.state.llamadas || []).at(-1) || null;
+  const current = () => (live.state.llamadas || []).findLast(call =>
+    call.transporte === "webrtc" && call.status !== "en_espera");
 
   async function answer() {
     const call = current();
     stopRing();
     ui.mine = call.id;
     try {
-      await post(`/api/llamadas/${call.id}/contestar`);
+      const { session } = await post(`/api/llamadas/${call.id}/contestar`);
+      sessionStorage.setItem("llamada-session", session);
     } catch (err) {
       ui.mine = null;
       ui.note = err.message;
@@ -98,8 +108,8 @@
     if (call.simulado) return rehearse(call);
     try {
       await realCall(call);
-    } catch (err) {
-      await post(`/api/llamadas/${call.id}/ensayo`, { motivo: `No se abrió la llamada real: ${err.message}` }).catch(() => {});
+    } catch {
+      await post(`/api/llamadas/${call.id}/ensayo`, { motivo: "No se pudo conectar la voz real" }).catch(() => {});
       rehearse({ ...call, simulado: true });
     }
   }
@@ -322,7 +332,11 @@
   }, 1000);
   live.onChange((state, ev) => {
     if (ev && ev.type !== "reset" && !["llamadas", "meta"].includes(ev.table)) return;
-    if (ev?.type === "reset") { ui.mine = null; sessionStorage.removeItem("llamada-mine"); }
+    if (ev?.type === "reset" && !state.llamadas.some(call => call.id === ui.mine)) {
+      ui.mine = null;
+      sessionStorage.removeItem("llamada-mine");
+      sessionStorage.removeItem("llamada-session");
+    }
     render();
   });
 })();
