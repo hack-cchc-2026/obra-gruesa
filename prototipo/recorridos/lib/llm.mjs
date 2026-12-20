@@ -1,6 +1,4 @@
-// One door to the model. Order: cache, LLM_MODE=cache (miss throws), Messages API with
-// ANTHROPIC_API_KEY, local `claude -p` CLI, else LlmUnavailable. Every answer is cached so the demo
-// runs offline and deterministically.
+// Cache first. On a miss, cache mode stops, openai uses Responses, and the default keeps the local demo fallback.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,7 +28,7 @@ export function hashKey(...parts) {
   return createHash("sha256").update(parts.map((p) => JSON.stringify(p)).join("\n")).digest("hex").slice(0, 12);
 }
 
-export async function ask({ system, prompt, images = [], schema, cacheKey }) {
+export async function ask({ system, prompt, images = [], schema, cacheKey, agent }) {
   if (!cacheKey) throw new Error("ask() needs a cacheKey");
   const file = join(CACHE_DIR, `${cacheKey}.json`);
   if (existsSync(file)) {
@@ -44,7 +42,10 @@ export async function ask({ system, prompt, images = [], schema, cacheKey }) {
 
   const started = Date.now();
   let result;
-  if (process.env.ANTHROPIC_API_KEY) result = await askApi({ system, prompt, images, schema });
+  if (process.env.LLM_MODE === "openai") {
+    const { askOpenAI } = await import("../../../src/lectura/openai.mjs");
+    result = await askOpenAI({ system, prompt, images, schema, agent }, LlmUnavailable);
+  } else if (process.env.ANTHROPIC_API_KEY) result = await askApi({ system, prompt, images, schema });
   else if (await cliAvailable()) result = await askCli({ system, prompt, images, schema });
   else throw new LlmUnavailable("No hay modelo: falta ANTHROPIC_API_KEY y el CLI `claude` no está instalado");
 
