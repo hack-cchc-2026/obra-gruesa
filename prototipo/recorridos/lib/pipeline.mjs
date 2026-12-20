@@ -122,7 +122,10 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, cache
       onFrame: async ({ frames: batch, observaciones, cuadros = [], fromCache }) => {
         const wait = batchPace - (Date.now() - batchStart);
         if (wait > 0) await sleep(wait);
-        emit("lectura.lote", { frames: batch, observaciones, cuadros, desde_cache: sources["leer.mjs"] === "real" && fromCache === true });
+        emit("lectura.lote", {
+          frames: batch, observaciones, cuadros: cuadros.map(({ t, private: isPrivate }) => ({ t, private: isPrivate })),
+          desde_cache: sources["leer.mjs"] === "real" && fromCache === true,
+        });
         batchStart = Date.now();
       },
     });

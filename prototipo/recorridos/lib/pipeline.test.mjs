@@ -32,6 +32,33 @@ test("fast reading batches are paced in order before the plan and tomorrow risks
   ]);
 });
 
+test("reading events do not publish descriptions of private frames", async () => {
+  const r2 = await readJson("recorridos/r2/meta.json");
+  const walkthrough = { ...r2, frames: r2.frames.slice(0, 2) };
+  const [privateFrame, publicFrame] = walkthrough.frames;
+  const { modules, sources } = await loadModules({ forceFixtures: true });
+  sources["leer.mjs"] = "real";
+  modules.readWalkthrough = (args) => readWalkthrough({
+    ...args,
+    ask: async () => ({
+      frames: [
+        { t: privateFrame.t, private: true, seen: "private description" },
+        { t: publicFrame.t, private: false, seen: "work in progress" },
+      ],
+      observations: [],
+    }),
+  });
+  const batches = [];
+  await runPipeline({
+    walkthrough, framesDir: path.join(DATA, "recorridos/r2/frames"), obra: await readJson("obra.json"),
+    emit: (event, data) => { if (event === "lectura.lote") batches.push(data); }, paceMs: 0, modules, sources,
+  });
+  assert.deepEqual(batches.flatMap((batch) => batch.cuadros), [
+    { t: privateFrame.t, private: true },
+    { t: publicFrame.t, private: false },
+  ]);
+});
+
 test("the pipeline emits the SSE events of the spec in order, one frames.extraido per frame", async () => {
   const walkthrough = await readJson("recorridos/r2/meta.json");
   const obra = await readJson("obra.json");
