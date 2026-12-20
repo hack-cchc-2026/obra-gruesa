@@ -39,20 +39,15 @@ export function usageDecision({ windows, memory = "" }, last = {}, now) {
   return { reason: "Nothing posted to agent-status: no quota window was measured and the memory notes are empty or the same as this session's last report." };
 }
 
-export const POST_TIMEOUT_MS = 20_000;
-
-// One reporter per MCP server process, with the last post of each scope (provider and source: one
+// One reporter per MCP server process, with the last post of each scope (the provider: one
 // account's quota bucket). Calls run one at a time, so an overlapping call decides only after the
-// pending post was sent or failed, and a failed post never makes it skip. A caller waits at most
-// `postTimeout`: then it gets a reason while the post goes on in the queue, so a slow post is never
-// sent twice; if it then fails, the next call's result says so.
-export function usageReporter(now = Date.now, postTimeout = POST_TIMEOUT_MS) {
+// pending post was sent or failed, and a failed post never makes it skip. The post itself is bounded:
+// each Discord request times out (rest.mjs) and its retries are capped.
+export function usageReporter(now = Date.now) {
   const lastBy = new Map();
   let queue = Promise.resolve();
-  let lateFailure;
   return (call, post) => {
     const key = call.scope ?? "";
-    let waiting = true;
     const run = queue.then(async () => {
       const decision = usageDecision(call, lastBy.get(key), now());
       if (decision.reason) return decision;
@@ -60,24 +55,8 @@ export function usageReporter(now = Date.now, postTimeout = POST_TIMEOUT_MS) {
       lastBy.set(key, decision.state);
       return { sent };
     });
-    queue = run.then(
-      () => {},
-      (error) => {
-        if (!waiting) lateFailure = `An earlier usage report failed after its call returned: ${error.message}`;
-      },
-    );
-    let timer;
-    const slow = new Promise((resolve) => {
-      timer = setTimeout(() => resolve({ reason: `Not confirmed: Discord did not answer in ${postTimeout / 1000} s. The report stays queued and posts only if Discord answers; the next call says if it failed. Do not retry; put urgent memory notes in your work thread.` }), postTimeout);
-    });
-    const earlier = lateFailure;
-    lateFailure = undefined;
-    const withEarlier = (result) => (earlier && result.reason ? { reason: `${earlier}\n${result.reason}` } : earlier ? { ...result, earlier } : result);
-    return Promise.race([run, slow]).then(withEarlier, (error) => {
-      throw earlier ? new Error(`${earlier}\n${error.message}`) : error;
-    }).finally(() => {
-      waiting = false;
-      clearTimeout(timer);
-    });
+    // The caller gets the error from `run`; the queue only needs to move on.
+    queue = run.then(() => undefined, () => undefined);
+    return run;
   };
 }
