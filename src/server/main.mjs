@@ -31,6 +31,16 @@ const PAGES = [
 
 export async function start({ port = PORT, store = createStore() } = {}) {
   if (!store.meta().now) store.replace(buildSeed());
+  // Keep saved scenes intact when upgrading from the original photo seed.
+  if (store.get("messages", "M13")?.photo === "foto-05.jpg") {
+    const { text } = buildSeed().messages.find((m) => m.id === "M13");
+    for (const update of store.all("site_updates")) {
+      if (update.message_id === "M13" && update.raw?.photo === "foto-05.jpg") {
+        store.update("site_updates", update.id, { source_kind: "entered", raw: { text } });
+      }
+    }
+    store.update("messages", "M13", { text, photo: null });
+  }
   const routes = await loadRoutes();
 
   const server = createServer(async (req, res) => {
