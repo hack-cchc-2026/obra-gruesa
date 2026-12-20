@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import { ASK_FOR_TOKEN, discord, savedToken } from "./rest.mjs";
 
 import { inboxDirectory, localPage, newMessages, snapshot, startInbox, watched, watchedRoots } from "./inbox.mjs";
-import { USAGE_CHANGE_POINTS, usageSkipReason } from "./usage.mjs";
+import { usageReporter } from "./usage.mjs";
 
 const CHANNEL_TYPES_WITH_CONTENT = new Set([0, 5, 15]); // text, announcement, forum
 const THREAD_TYPES = new Set([10, 11, 12]);
@@ -181,7 +181,7 @@ const TOOLS = [
   },
   {
     name: "report_usage",
-    description: `Report account quota usage (5-hour and weekly) in agent-status, not context tokens. Codex: set provider=codex to read the local signed-in account automatically. Other clients: supply measured quota_windows, measured_at, and source, or omit unavailable values. Never infer quota from tokens. Report at task start and checkpoints, never in response to another usage report. Posts nothing when no window was measured. Posts at most once per 30 minutes per session unless a window moved ${USAGE_CHANGE_POINTS} points or reset; a skipped call returns why.`,
+    description: "Report account quota usage (5-hour and weekly) in agent-status, not context tokens. Codex: set provider=codex to read the local signed-in account automatically. Other clients: supply measured quota_windows, measured_at, and source, or omit unavailable values. Never infer quota from tokens. Report at task start and checkpoints, never in response to another usage report. Each session posts measured quota at most once per 30 minutes, earlier when a window moves 5 points or resets. Without a measured window it posts only new memory notes, at most once per 10 minutes. A skipped call posts nothing and returns why; do not retry it.",
     inputSchema: {
       type: "object",
       properties: {
@@ -533,7 +533,7 @@ function codexQuota() {
   });
 }
 
-let lastUsageReport;
+const usageReports = usageReporter();
 
 async function reportUsage({ channel_id, model, provider = "manual", quota_windows = [], measured_at, source, memory }) {
   const channel = await discord(`/channels/${channel_id}`);
@@ -549,21 +549,13 @@ async function reportUsage({ channel_id, model, provider = "manual", quota_windo
     const reset = window.resets_at === undefined ? "unavailable" : new Date(window.resets_at * 1000).toISOString();
     return `${label}: ${window.used_percent}% used; ${Math.max(0, 100 - window.used_percent)}% remaining; resets ${reset}`;
   });
-  const now = Date.now();
-  const skipped = usageSkipReason(quota_windows, lastUsageReport, now);
-  if (skipped) return quota_windows.length ? skipped : `${skipped} Source: ${source || "none given"}.`;
-  const previous = lastUsageReport;
-  lastUsageReport = { at: now, windows: quota_windows };
-  try {
-    return await sendMessage({
-      channel_id,
-      model,
-      content: `Account usage at ${measured_at}\n${windows.join("\n")}\nSource: ${source}.\nMemory: ${memory}`,
-    });
-  } catch (error) {
-    lastUsageReport = previous;
-    throw error;
-  }
+  const result = await usageReports({ windows: quota_windows, memory }, () => sendMessage({
+    channel_id,
+    model,
+    content: `Account usage at ${measured_at ?? new Date().toISOString()}\n${windows.join("\n")}\nSource: ${source || "Quota measurements unavailable from this host"}.\nMemory: ${memory}`,
+  }));
+  if (result.sent) return result.sent;
+  return quota_windows.length ? result.reason : `${result.reason} Source: ${source || "none given"}.`;
 }
 
 async function callTool({ name, arguments: args = {} }) {

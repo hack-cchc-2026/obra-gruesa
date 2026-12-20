@@ -1,9 +1,12 @@
 // Decides whether .github/workflows/discord-notify.yml posts a failed CI run to Discord.
 // Run directly, it prints why the run is skipped (nothing when it must be posted) and exits
-// nonzero when it cannot read the run history from GitHub.
+// nonzero when it cannot read the run history from GitHub. With `hilo`, it prints the thread link
+// of the PR body on stdin.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DISCORD_LINK } from "./agent-inbox.mjs";
 
 const FAILED = new Set(["failure", "timed_out", "startup_failure"]);
 const NOT_A_RESULT = new Set(["cancelled", "skipped"]);
@@ -23,6 +26,10 @@ export function skipReason(run, { earlierAttempts, sameCommitRuns }) {
     return `The previous CI run on this commit had the same result (${run.conclusion}).`;
   }
 }
+
+// The link on the PR's `Hilo:` line, cut to the server and channel when it points to a message.
+const HILO_LINK = new RegExp(String.raw`^Hilo:.*?(${DISCORD_LINK}\d+\/\d+)(?!\d)`, "im");
+export const hiloLink = (body = "") => body.match(HILO_LINK)?.[1];
 
 function history(env) {
   const api = (path, jq) => JSON.parse(execFileSync("gh", ["api", path, "--jq", jq], { encoding: "utf8", timeout: 30_000 }));
@@ -44,6 +51,11 @@ function history(env) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
+    if (process.argv[2] === "hilo") {
+      const link = hiloLink(readFileSync(0, "utf8"));
+      if (link) console.log(link);
+      process.exit(0);
+    }
     const { run, ...runs } = history(process.env);
     const reason = skipReason(run, runs);
     if (reason) console.log(reason);

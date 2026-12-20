@@ -1,19 +1,60 @@
 // When report_usage posts to agent-status. One MCP server process is one agent session.
 export const USAGE_INTERVAL_MS = 30 * 60 * 1000;
+export const MEMORY_INTERVAL_MS = 10 * 60 * 1000;
 export const USAGE_CHANGE_POINTS = 5;
 
-// windows: the measured quota windows of this call. last: { at, windows } of this session's last
-// post, or undefined. Returns why nothing is posted, or undefined to post.
-export function usageSkipReason(windows, last, now) {
-  if (!windows.length) return "Nothing posted to agent-status: no quota window was measured.";
-  if (!last || now - last.at >= USAGE_INTERVAL_MS) return;
-  const changed = windows.some((window) => {
-    const before = last.windows.find((entry) => entry.window_minutes === window.window_minutes);
+const minutesAgo = (now, at) => Math.round((now - at) / 60000);
+const iso = (ms) => new Date(ms).toISOString();
+
+function quotaDue(windows, quota, now) {
+  if (!windows.length) return false;
+  if (!quota || now - quota.at >= USAGE_INTERVAL_MS) return true;
+  return windows.some((window) => {
+    const before = quota.windows.find((entry) => entry.window_minutes === window.window_minutes);
     return !before
       || Math.abs(window.used_percent - before.used_percent) >= USAGE_CHANGE_POINTS
-      || (before.resets_at !== undefined && now >= before.resets_at * 1000);
+      || (before.resets_at !== undefined && window.resets_at > before.resets_at && now >= before.resets_at * 1000);
   });
-  if (changed) return;
-  const next = new Date(last.at + USAGE_INTERVAL_MS).toISOString();
-  return `Nothing posted to agent-status: this session reported ${Math.round((now - last.at) / 60000)} minutes ago and no window changed by ${USAGE_CHANGE_POINTS} points or reset. Next regular report after ${next}.`;
+}
+
+// last: what this session posted, { quota: { at, windows }, memory, memoryOnlyAt }, every field optional.
+// Returns { reason } when nothing is posted, or { state } to keep once the post is sent.
+export function usageDecision({ windows, memory = "" }, last = {}, now) {
+  const notes = memory.trim();
+  const newNotes = notes !== "" && notes !== last.memory;
+  const notesNext = last.memoryOnlyAt === undefined ? now : last.memoryOnlyAt + MEMORY_INTERVAL_MS;
+  const quota = quotaDue(windows, last.quota, now);
+  if (quota || (newNotes && now >= notesNext)) {
+    return { state: {
+      quota: windows.length ? { at: now, windows } : last.quota,
+      memory: notes || last.memory,
+      memoryOnlyAt: quota ? last.memoryOnlyAt : now,
+    } };
+  }
+  const notesLater = newNotes ? ` New memory notes can post after ${iso(notesNext)}.` : "";
+  if (windows.length) {
+    return { reason: `Nothing posted to agent-status: this session reported ${minutesAgo(now, last.quota.at)} minutes ago and no window changed by ${USAGE_CHANGE_POINTS} points or reset. Next regular report after ${iso(last.quota.at + USAGE_INTERVAL_MS)}.${notesLater}` };
+  }
+  if (newNotes) {
+    return { reason: `Nothing posted to agent-status: no quota window was measured and this session posted memory notes ${minutesAgo(now, last.memoryOnlyAt)} minutes ago.${notesLater}` };
+  }
+  return { reason: "Nothing posted to agent-status: no quota window was measured and the memory notes are empty or the same as this session's last report." };
+}
+
+// One reporter per MCP server process. post() sends the message; the state is reserved before it
+// runs, so overlapping calls see each other.
+export function usageReporter(now = Date.now) {
+  let last;
+  return async (call, post) => {
+    const decision = usageDecision(call, last, now());
+    if (decision.reason) return decision;
+    const previous = last;
+    last = decision.state;
+    try {
+      return { sent: await post() };
+    } catch (error) {
+      if (last === decision.state) last = previous;
+      throw error;
+    }
+  };
 }
