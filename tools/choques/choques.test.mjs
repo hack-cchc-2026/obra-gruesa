@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clashes, declaredPaths, templateErrors } from './choques.mjs';
@@ -76,11 +76,10 @@ test('Archivos: parsing', () => {
   assert.deepEqual(declaredPaths('<!-- Archivos: README.md -->\nDone when: Archivos: no'), []);
 });
 
-function runCli(self, open) {
+function runCli(self, open, script = new URL('./choques.mjs', import.meta.url).pathname) {
   const dir = mkdtempSync(join(tmpdir(), 'choques-'));
   writeFileSync(join(dir, 'self.json'), JSON.stringify(self));
   writeFileSync(join(dir, 'open.json'), JSON.stringify(open));
-  const script = new URL('./choques.mjs', import.meta.url).pathname;
   try {
     const stdout = execFileSync(process.execPath, [script, join(dir, 'self.json'), join(dir, 'open.json')], {
       encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '', GITHUB_RUN_ID: '', GITHUB_REPOSITORY: 'o/r' },
@@ -106,4 +105,14 @@ test('the CLI fails on a missing template line and only warns on a base that is 
   const failed = runCli(pr(45, { body: filled.replace(/Hilo: .*/, 'Hilo: sin hilo') }), []);
   assert.equal(failed.status, 1);
   assert.match(failed.stdout, /::error title=Plantilla del PR::.*Hilo:/);
+});
+
+test('the CLI still checks when called through a symlink', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'choques-link-'));
+  const link = join(dir, 'choques.mjs');
+  symlinkSync(new URL('./choques.mjs', import.meta.url).pathname, link);
+  const { status, stdout } = runCli(pr(21, { body: `${filled}\nArchivos: tools/discord-mcp/` }),
+    [pr(19, { files: ['tools/discord-mcp/inbox.mjs'] })], link);
+  assert.equal(status, 1);
+  assert.match(stdout, /Choque de archivos/);
 });

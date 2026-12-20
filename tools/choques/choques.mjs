@@ -3,8 +3,8 @@
 // Usage: node tools/choques/choques.mjs <self.json> <open.json>
 //   self.json: `gh pr view --json number,baseRefName,headRefName,body,files`
 //   open.json: `gh pr list --state open --json number,title,baseRefName,headRefName,isDraft,body,files`
-import { readFileSync, appendFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, appendFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const TEMPLATE_PLACEHOLDER = 'RUTAS-QUE-VAS-A-EDITAR';
 const PATH_TOKEN = /^[A-Za-z0-9._/@+-]+$/;
@@ -130,4 +130,5 @@ function main([selfFile, openFile]) {
   return 1;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv.slice(2));
+// realpath: through a symlink (macOS /var -> /private/var) the URL check never matched and the CLI exited 0 unchecked.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
