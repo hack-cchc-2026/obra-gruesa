@@ -209,6 +209,7 @@
       "end": "2026-12-22",
       "crew_size": 2,
       "depends_on": [],
+      "crew_after": "P14",
       "blocks_access": false,
       "reported_progress": 0
     },
@@ -275,7 +276,9 @@
       "start": "2026-12-28",
       "end": "2026-12-30",
       "crew_size": 2,
-      "depends_on": [],
+      "depends_on": [
+        "P07"
+      ],
       "blocks_access": false,
       "reported_progress": null
     },
@@ -302,7 +305,10 @@
       "end": "2027-01-05",
       "crew_size": 2,
       "depends_on": [
-        "P02"
+        "P02",
+        "P03",
+        "P04",
+        "P11"
       ],
       "blocks_access": false,
       "reported_progress": null
@@ -316,9 +322,16 @@
       "start": "2027-01-07",
       "end": "2027-01-08",
       "crew_size": 0,
-      "depends_on": [],
+      "depends_on": [
+        "P05",
+        "P08",
+        "P09",
+        "P10",
+        "P12"
+      ],
       "blocks_access": false,
-      "reported_progress": null
+      "reported_progress": null,
+      "milestone": true
     },
     {
       "id": "P14",

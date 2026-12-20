@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 
+import * as scheduleModule from "./holguras.js";
+import * as panelModule from "./fuentes-panel.js";
+
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
 test("an unreadable splat falls back to the walkthrough mesh", async () => {
@@ -190,7 +193,7 @@ function pageContext(extra = {}) {
       querySelectorAll: () => [],
       querySelector(selector) {
         if (!elements.has(selector)) {
-          elements.set(selector, { clientWidth: 1200, clientHeight: 600, style: { setProperty() {} } });
+          elements.set(selector, { clientWidth: 1200, clientHeight: 600, getBoundingClientRect: () => ({ width: 390 }), style: { setProperty() {} } });
         }
         return elements.get(selector);
       },
@@ -198,7 +201,10 @@ function pageContext(extra = {}) {
     fetch: () => new Promise(() => {}),
     ...extra,
   });
+  context.scheduleModule = scheduleModule;
+  context.panelModule = panelModule;
   runInContext(app, context);
+  runInContext("schedule = scheduleModule; panel = panelModule", context);
   return { context, elements, run: (code) => JSON.parse(runInContext(`JSON.stringify(${code})`, context)) };
 }
 
@@ -219,14 +225,14 @@ const GANTT_SETUP = `
 
 test("future readings without a mark render without a stamp", () => {
   const { context, elements } = pageContext();
-  runInContext(`${GANTT_SETUP} renderGantt(false);`, context);
+  runInContext(`${GANTT_SETUP} renderGantt();`, context);
 
   const gantt = elements.get("#gantt").innerHTML;
   assert.match(gantt, /Pintura/);
-  assert.match(gantt, /\(sin sello\)/);
   assert.doesNotMatch(gantt, /data-ref="item:I1"/);
   assert.match(gantt, /data-ref="item:I2"/);
-  assert.match(gantt, /class="g-lab"><b[^>]*>Pintura<\/b><span>[^<]+<\/span><i class="g-unstamped">\(sin sello\)<\/i>/);
+  assert.ok(gantt.indexOf("Pintura") > gantt.lastIndexOf("</section>"));
+  assert.match(gantt, /Cumplido.*Moldaje/s);
   const impact = runInContext('impactHtml({ id: "C1" })', context);
   assert.match(impact, /Pintura.*\(sin sello\)/);
   assert.doesNotMatch(impact, /class="im /);
@@ -234,12 +240,12 @@ test("future readings without a mark render without a stamp", () => {
 
 test("a partida whose evidence the OT rejected loses its stamp on the Gantt", () => {
   const { context, elements } = pageContext();
-  runInContext(`${GANTT_SETUP} S.decisions = { C2: "rechazado" }; renderGantt(false);`, context);
+  runInContext(`${GANTT_SETUP} S.decisions = { C2: "rechazado" }; renderGantt();`, context);
 
   const gantt = elements.get("#gantt").innerHTML;
   assert.doesNotMatch(gantt, /data-ref="item:I2"/);
-  assert.match(gantt, /<b[^>]*>Moldaje<\/b><span>[^<]+<\/span><i class="g-unstamped rej">rechazado por la OT<\/i>/);
-  assert.match(gantt, /title="Rechazado por la OT/);
+  assert.match(gantt, /Moldaje.*rechazado por la OT/s);
+  assert.doesNotMatch(gantt, /50%/);
 });
 
 test("the review deck shows progress first, then setbacks, then overdue partidas that did not move", () => {
@@ -544,7 +550,7 @@ test("editing another item after clearing sources keeps the accepted report thro
     context.saved = posts.at(-1);
     runInContext(`
       restoreAcceptance({ ...saved, aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" } });
-      renderGantt(false);
+      renderGantt();
     `, context);
     assert.match(elements.get("#gantt").innerHTML, /data-ref="item:I1"/);
   };
@@ -565,4 +571,18 @@ test("editing another item after clearing sources keeps the accepted report thro
   await runInContext('setFuentes(sources); S.reviewIdx = 1; decide("rechazado")', context);
   runInContext("setFuentes({})", context);
   assert.deepEqual(run("programPlan().items[0]"), run("S.plan_update.items[0]"));
+});
+
+test("Programa counts only unmet work as late and leaves missing evidence for review", () => {
+  const { context, elements, run } = pageContext();
+  runInContext(`${GANTT_SETUP}
+    Object.assign(S.plan_update.items[0], { mark: "sin_evidencia", window: "debia_terminar", seen_progress: null });
+    Object.assign(S.plan_update.items[1], { mark: "no_cumplido", window: "debia_terminar" });
+    renderView();
+  `, context);
+  assert.equal(run('tabStatus("programa").t'), "1 atrasada");
+  assert.match(elements.get("#kpis").innerHTML, /por_revisar"><b>1<\/b>Por revisar/);
+  assert.match(elements.get("#kpis").innerHTML, /no_cumplido"><b>1<\/b>No cumplido/);
+  assert.equal(elements.get("#side").hidden, true);
+  assert.equal(elements.get("#side").innerHTML, "");
 });
