@@ -1,3 +1,5 @@
+import { ASK_BELOW } from "../lectura/fotos.mjs";
+
 const SITE_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
 const HOUR = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar)|(?<!\bno )qued\w* (?:pendiente|a medias)|(?<!\bno )se suspendi\w*)\b/;
@@ -91,13 +93,10 @@ function frontIssues(item, items, updates) {
   });
 }
 
-// Same threshold as lectura/fotos.mjs ASK_BELOW: below it the reader asks the author instead of placing the photo.
-const PHOTO_CONFIDENCE = 0.6;
-
 // A photo the reader placed on this partida (or on its frente) goes in as evidence; it never adds a reason.
 function photoEvidence(item, updates) {
   return updates.filter((update) => update.raw?.photo && update.useful_for_decisions !== false &&
-    update.confidence >= PHOTO_CONFIDENCE &&
+    update.confidence >= ASK_BELOW &&
     (update.item_id === item.id || (update.item_id == null && update.front_id === item.front_id)))
     .map((update) => {
       const seen = String(update.what_happened || "").split(/(?<=\.)\s/)[0];
@@ -223,6 +222,7 @@ function sign(proof, actors, contact = null) {
 
 function makeCard(item, commitment, found, id, actors, photos = []) {
   const issues = found.map((row) => ({ ...row, proof: sign(row.proof, actors, row.contact) }));
+  const extraPhotos = photos.filter((photo) => !issues.some(({ proof }) => proof.kind === "foto" && proof.ref === photo.ref));
   const primary = issues[0];
   const blockedBy = issues.length === 1 ? primary.blockedBy ?? null : null;
   const status = blockedBy ? "depende" : primary ? "en_riesgo" : "listo";
@@ -240,7 +240,7 @@ function makeCard(item, commitment, found, id, actors, photos = []) {
     status, blocked_by: blockedBy, severity,
     reasons: issues.map(({ type, proof, refs }) => ({ type, text: proof.text, refs })),
     title: cardTitle(item, primary), face_evidence: primary?.proof || schedule,
-    evidence: [...issues.map(({ proof }) => proof), ...photos.map((proof) => sign(proof, actors)), schedule],
+    evidence: [...issues.map(({ proof }) => proof), ...extraPhotos.map((proof) => sign(proof, actors)), schedule],
     action: whatsapp(item, commitment, primary, actors), options, state: "pendiente", history: [],
   };
 }
@@ -248,7 +248,8 @@ function makeCard(item, commitment, found, id, actors, photos = []) {
 export function reviewTomorrow({ items, constraints, workers, updates, commitments, fronts, actors, today, tomorrow }) {
   const planned = new Map(commitments.filter((row) => row.date === tomorrow).map((row) => [row.item_id, row]));
   const eligible = items.filter((item) => activeOn(item, tomorrow) || planned.has(item.id));
-  const todaysUpdates = updates.filter((update) => updateDay(update) === today)
+  const todaysUpdates = updates.filter((update) => updateDay(update) === today &&
+    !(update.raw?.photo && update.confidence < ASK_BELOW))
     .map((update) => normalizeUpdate(update, items, today)).filter(Boolean);
   const byTime = (a, b) => timeOf(planned.get(a)).localeCompare(timeOf(planned.get(b)));
   const links = findAccessBlocks(eligible, fronts, tomorrow, byTime);

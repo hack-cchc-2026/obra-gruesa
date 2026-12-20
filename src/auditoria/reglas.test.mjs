@@ -237,3 +237,19 @@ test("two commitments of one foreman tomorrow do not count the same crew twice",
   assert.deepEqual(crew("P14").refs, ["P04"]);
   assert.match(crew("P14").text, /0 de 1 personas disponibles.*en Focos empotrados hall 2º piso a las 09:00/);
 });
+
+test("a tentative photo neither reports progress nor blocks the front", () => {
+  const input = scene();
+  const before = decisionFields(reviewTomorrow(input));
+  const photo = { message_id: "MX", item_id: "P04", front_id: "F05", source_kind: "seen",
+    occurred_at: "2026-12-21T11:40:00Z", raw: { photo: "foto-03.jpg" }, confidence: 0.55 };
+  input.updates.push(photo);
+  for (const role of ["avance", "problema"]) {
+    photo.role = role;
+    assert.deepEqual(decisionFields(reviewTomorrow(input)), before);
+  }
+  photo.confidence = 0.6;
+  const card = reviewTomorrow(input).find((row) => row.item_id === "P04");
+  assert.equal(card.reasons[0].type, "frente_no_listo");
+  assert.equal(card.evidence.filter((proof) => proof.ref === "MX").length, 1);
+});
