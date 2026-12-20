@@ -67,6 +67,12 @@ test("a session that starts in a subdirectory still sees the rule files of the w
   assert.deepEqual(stale, { files: ["docs/rules/git.md"], behind: 1, ruleCommits: 1, fetched: true });
 });
 
+test("skills and the PR template count as rules", async () => {
+  const { work, pushMain } = setup();
+  pushMain({ ".claude/skills/enjambre/SKILL.md": "v2\n", ".github/pull_request_template.md": "v2\n" }, "skill y plantilla");
+  assert.deepEqual((await staleRules(work))?.files, [".claude/skills/enjambre/SKILL.md", ".github/pull_request_template.md"]);
+});
+
 test("a checkout equal to origin/main is silent", async () => {
   const { work } = setup();
   assert.equal(await staleRules(work), null);
@@ -128,6 +134,8 @@ test("a shallow clone of a task branch with no merge base still warns", async ()
   assert.deepEqual(stale?.files, ["AGENTS.md"]);
   assert.equal(stale.noBase, true);
   assert.match(warning(stale), /AGENTS\.md/);
+  assert.match(warning(stale), /git fetch --unshallow origin/);
+  assert.doesNotMatch(warning(stale), /git merge origin\/main/);
 });
 
 test("a shallow clone with no origin/main is not fetched, so its history stays whole", async () => {

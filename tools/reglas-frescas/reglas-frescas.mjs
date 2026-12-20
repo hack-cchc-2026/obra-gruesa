@@ -12,7 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-export const RULE_PATHS = ["AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md", "REVIEW.md", "GLOSSARY.md", "docs/agents/", "docs/rules/"];
+export const RULE_PATHS = ["AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md", "REVIEW.md", "GLOSSARY.md", "docs/agents/", "docs/rules/", ".agents/skills/", ".claude/skills/", ".github/pull_request_template.md"];
 export const FETCH_TIMEOUT_MS = 5000;
 const MAX_FILES = 8;
 
@@ -53,12 +53,17 @@ function fetchMain(cwd, timeout) {
   return new Promise((resolve) => {
     const args = ["fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"];
     const child = spawn("git", args, { cwd, env, detached: true, stdio: "ignore" });
-    const timer = setTimeout(() => {
+    // SIGTERM first lets git remove its .lock files; SIGKILL a moment later ends whatever is left.
+    const killGroup = (signal) => {
       try {
-        process.kill(-child.pid, "SIGKILL");
+        process.kill(-child.pid, signal);
       } catch {
         // The group already exited.
       }
+    };
+    const timer = setTimeout(() => {
+      killGroup("SIGTERM");
+      setTimeout(() => killGroup("SIGKILL"), 500).unref();
       resolve(false);
     }, timeout);
     child.on("error", () => {
@@ -130,7 +135,9 @@ export function warning({ files, behind, ruleCommits, fetched, noBase }) {
   return [
     `Reglas viejas. ${state}${source}`,
     `Archivos: ${shown}.`,
-    "Antes de planificar, trae main a tu rama de tarea con `git merge origin/main`, o lee cada archivo con `git show origin/main:<ruta>`.",
+    noBase
+      ? "Antes de planificar, lee cada archivo con `git show origin/main:<ruta>`; para traer main a tu rama, primero `git fetch --unshallow origin`."
+      : "Antes de planificar, trae main a tu rama de tarea con `git merge origin/main`, o lee cada archivo con `git show origin/main:<ruta>`.",
   ].join("\n");
 }
 
