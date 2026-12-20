@@ -238,7 +238,8 @@ const planningList = () => R?.planningComments(S.fuentes.planificacion, S.change
 const dayChanges = () => {
   const list = reviewList();
   const review = new Set(list.map((c) => c.id));
-  return [...list, ...(S.changes || []).filter((c) => !review.has(c.id) && BEDROOM_FRONTS.has(c.front_id) && c.verdict !== "no_visto")];
+  const readings = (S.changes || []).filter((c) => !review.has(c.id) && BEDROOM_FRONTS.has(c.front_id) && c.verdict !== "no_visto");
+  return [...list, ...readings.map((c) => ({ ...c, frontOnly: true }))];
 };
 const zoneOf = (id) => zoneStatus(id, { changes: [...(S.changes || []), ...reviewList().filter((c) => c.source === "fuentes")], planItems: programPlan()?.items || [], decisions: S.decisions, frontOfItem: (i) => item(i)?.front_id });
 
@@ -721,7 +722,7 @@ function renderRevisiones(animate) {
   $("#pips").innerHTML = mode === "review" || mode === "done" ? list.map((c, i) => {
     const d = S.decisions[c.id];
     const glyph = d ? (d === "por_revisar" ? "?" : icon(DECIDED[d].icon, 14)) : i + 1;
-    return `<button class="pip ${d || ""} ${i === S.reviewIdx ? "on" : ""}" data-pip="${i}" aria-label="Cambio ${i + 1}: ${d ? DECIDED[d].stamp.toLowerCase() : "sin revisar"}">${glyph}</button>`;
+    return `<button class="pip ${d || ""} ${i === S.reviewIdx ? "on" : ""}" data-pip="${i}" aria-current="${i === S.reviewIdx}" aria-label="Cambio ${i + 1}: ${d ? DECIDED[d].stamp.toLowerCase() : "sin revisar"}">${glyph}</button>`;
   }).join("") : "";
   if (mode === "review") renderReviewCard(animate);
   if (mode === "done") renderDayClose();
@@ -849,7 +850,7 @@ function renderDayClose() {
   $("#av-done").innerHTML = `<div class="close-card">
     <span class="close-ico">${icon("check", 34)}</span>
     <h2>Cierre del día</h2>
-    <p>Revisaste ${plural(list.length, "cambio", "cambios")} de hoy. Lo rechazado no entra al programa y lo que queda por revisar mantiene su estado anterior.</p>
+    <p>Revisaste ${plural(list.length - pending, "cambio", "cambios")} de hoy. Lo rechazado no entra al programa y lo que queda por revisar mantiene su estado anterior.</p>
     <div class="close-counts">
       <div class="cc yes"><b>${n("aceptado")}</b><span>${icon("check", 18)}${n("aceptado") === 1 ? "aceptado" : "aceptados"}</span></div>
       <div class="cc no"><b>${n("rechazado")}</b><span>${icon("x", 18)}${n("rechazado") === 1 ? "rechazado" : "rechazados"}</span></div>
@@ -889,7 +890,8 @@ function renderGantt(animate) {
   const pu = programPlan();
   const dw = (W - LW) / n;
   const rows = items.length + (pu?.unplanned.length || 0);
-  const rh = Math.min(48, Math.floor((H - 54) / Math.max(rows, 1)));
+  el.style.minHeight = `${56 + rows * 44}px`;
+  const rh = Math.max(44, Math.min(48, Math.floor((H - 54) / Math.max(rows, 1))));
   const today = S.obra.today, tomorrow = S.obra.tomorrow;
   const ti = diffDays(G_START, today);
   const xOf = (iso) => LW + diffDays(G_START, iso) * dw;
@@ -1174,7 +1176,7 @@ async function simulateReply() {
 }
 
 /* ---------- Resumen: the plano by progress and the acceptance ---------- */
-const decisionOf = (c) => S.decisions[c.id] || (BEDROOM_FRONTS.has(c.front_id) ? "frente" : "pendiente");
+const decisionOf = (c) => c.frontOnly ? "frente" : S.decisions[c.id] || "pendiente";
 const DECISION = {
   aceptado: { glyph: icon("check", 16), word: "aceptado" },
   rechazado: { glyph: icon("x", 16), word: "rechazado" },
@@ -1391,7 +1393,7 @@ async function init() {
     const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],[data-decision],#rv-again,#ph-send,#ph-reply,#ph-next,#accept-btn");
     if (!t) return;
     if (t.dataset.tab) showTab(t.dataset.tab);
-    else if (t.dataset.pip) { S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); }
+    else if (t.dataset.pip) { S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); $("#pips .on").focus({ preventScroll: true }); }
     else if (t.dataset.wa) followCard(t.dataset.wa);
     else if (t.dataset.close !== undefined) closePhone();
     else if (t.dataset.decision) decide(t.dataset.decision);
