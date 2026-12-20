@@ -278,7 +278,7 @@ button { font: inherit; color: inherit; }
 .plan-nav, .plan-move, .plan-hint, .plan-source { position: absolute; margin: 0; }
 .plan-nav { top: 7px; left: 7px; }
 .plan-source { top: 7px; right: 7px; }
-.plan-move { bottom: 30px; right: 7px; }
+.plan-move { bottom: 30px; right: 7px; max-width: calc(100% - 14px); justify-content: flex-end; flex-wrap: wrap; }
 .plan-hint { bottom: 0; width: 100%; padding: 5px 8px; background: #101822e8; color: #dbebf8; font-size: 12px; pointer-events: none; }
 .plan-meta { font-size: 12px; color: #a7bad0; }
 .plan-detail, .plan-media { padding: 10px 12px; border: 1px solid #3a4c5d; background: #1b2631; border-radius: 10px; }

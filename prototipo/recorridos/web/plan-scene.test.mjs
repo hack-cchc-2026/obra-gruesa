@@ -18,6 +18,8 @@ test("a staircase has an opening at its foot but not onto the lower floor at its
 });
 
 function testScene() {
+  const listeners = new Map();
+  let frame;
   const element = () => ({
     append() {}, replaceChildren() {}, addEventListener() {}, setAttribute() {},
     style: { setProperty() {} }, clientWidth: 640, clientHeight: 400,
@@ -25,7 +27,7 @@ function testScene() {
   });
   let camera;
   class WebGLRenderer {
-    domElement = element();
+    domElement = { ...element(), addEventListener: (name, listener) => listeners.set(name, listener) };
     getPixelRatio() { return 1; }
     setPixelRatio() {}
     setSize() {}
@@ -39,14 +41,28 @@ function testScene() {
     source.slice(source.indexOf("const EYE")).replace("export function", "function") + "\ncreatePlanScene",
     {
       THREE: { ...THREE, WebGLRenderer }, document: { createElement: element },
-      devicePixelRatio: 1, cancelAnimationFrame() {}, ResizeObserver: class { observe() {} },
+      devicePixelRatio: 1, cancelAnimationFrame() {},
+      requestAnimationFrame: (callback) => (frame = callback, 1),
+      ResizeObserver: class { observe() {} },
     },
   );
   const view = createPlanScene(element(), {
     select() {}, selected: () => "F01", label: () => "Acceso", status: () => ({ label: "En curso", color: "#fff" }),
   });
   view.setLevel({ w: 4, h: 4 }, [{ id: "F01", x: 0, y: 0, w: 4, h: 4 }]);
-  return { view, camera: () => camera };
+  let now = 0;
+  const nextFrame = () => {
+    const callback = frame;
+    frame = null;
+    callback?.(now += 16);
+  };
+  return { view, camera: () => camera, tap(key) {
+    const event = { key, code: `Key${key.toUpperCase()}`, preventDefault() {}, stopPropagation() {} };
+    listeners.get("keydown")(event);
+    nextFrame();
+    listeners.get("keyup")(event);
+    nextFrame();
+  } };
 }
 
 test("a calibrated reconstruction preserves a downward pitch while facing +Z", () => {
@@ -87,4 +103,31 @@ test("a calibrated reconstruction starts at its own viewpoint and allows explora
   view.setModel(null);
   view.step("right");
   assert.ok(position.x > 2 && position.x < 4, "the schematic keeps its own spawn and navigation");
+});
+
+test("vertical controls clear taller geometry on a mesh but do not lift the schematic camera", () => {
+  const { view, camera, tap } = testScene();
+  const stairs = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 4));
+  stairs.name = "Recorrido";
+  stairs.userData.viewpoints = JSON.stringify([{ position: [0, 1, 0], direction: [0, 0, -1] }]);
+  view.setModel(stairs, true);
+  view.setMode("walk");
+  view.setVisible(true);
+  view.step("rise");
+  const { position } = camera();
+  assert.ok(Math.abs(position.y - 1.57) < 1e-10);
+  tap("e");
+  assert.ok(position.y > 1.57);
+  for (let i = 0; i < 12; i++) view.step("rise");
+  assert.ok(position.y > 1.5 && position.y < 3);
+  const top = position.y;
+  view.step("descend");
+  assert.ok(position.y < top);
+  const lower = position.y;
+  tap("q");
+  assert.ok(position.y < lower);
+  view.setModel(null);
+  view.step("rise");
+  tap("e");
+  assert.equal(position.y, 1.55);
 });

@@ -4,8 +4,8 @@ const EYE = 1.55;
 const WALL = .14;
 const RADIUS = .28;
 const RISER = .13;
-const DIRECTIONS = { forward: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
-const KEYS = { w: "forward", s: "back", a: "left", d: "right", ArrowUp: "forward", ArrowDown: "back", ArrowLeft: "left", ArrowRight: "right" };
+const DIRECTIONS = { forward: [0, 1, 0], back: [0, -1, 0], left: [-1, 0, 0], right: [1, 0, 0], rise: [0, 0, 1], descend: [0, 0, -1] };
+const KEYS = { w: "forward", s: "back", a: "left", d: "right", e: "rise", q: "descend", ArrowUp: "forward", ArrowDown: "back", ArrowLeft: "left", ArrowRight: "right" };
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const contains = (r, x, z) => x >= r.x && x <= r.x + r.w && z >= r.y && z <= r.y + r.h;
 const stairSteps = (room) => room.upper ? 4 : 16;
@@ -296,12 +296,13 @@ export function createPlanScene(host, { select, selected, label, status }) {
     }
     return true;
   }
-  function walk(dx, dz, distance) {
+  function walk(dx, dz, dy, distance) {
     if (scan) {
       const { min, max } = scan.walkBounds;
-      const step = distance / Math.max(1, Math.hypot(dx, dz));
+      const step = distance / Math.max(1, Math.hypot(dx, dz, dy));
       walkX = clamp(walkX + step * (dx * Math.cos(walkYaw) - dz * Math.sin(walkYaw)), min.x, max.x);
       walkZ = clamp(walkZ + step * (-dx * Math.sin(walkYaw) - dz * Math.cos(walkYaw)), min.z, max.z);
+      walkY = clamp(walkY + step * dy, min.y, max.y);
       return;
     }
     for (let remaining = distance; remaining > .001; remaining -= .12) {
@@ -320,9 +321,9 @@ export function createPlanScene(host, { select, selected, label, status }) {
   function tick(now) {
     const dt = previous ? Math.min(.06, (now - previous) / 1000) : .016;
     previous = now;
-    let dx = 0, dz = 0;
-    for (const [x, z] of pressed.values()) { dx += x; dz += z; }
-    walk(dx, dz, dt * 3.7);
+    let dx = 0, dz = 0, dy = 0;
+    for (const [x, z, y] of pressed.values()) { dx += x; dz += z; dy += y; }
+    walk(dx, dz, dy, dt * 3.7);
     draw();
     frame = pressed.size ? requestAnimationFrame(tick) : 0;
   }
@@ -333,7 +334,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
   }
   canvas.addEventListener("keydown", (e) => {
     const direction = KEYS[e.key] || KEYS[e.key.toLowerCase()];
-    if (!direction || mode !== "walk") return;
+    if (!DIRECTIONS[direction] || mode !== "walk" || (!scan && DIRECTIONS[direction][2])) return;
     e.preventDefault();
     e.stopPropagation();
     pressed.set(e.code, DIRECTIONS[direction]);

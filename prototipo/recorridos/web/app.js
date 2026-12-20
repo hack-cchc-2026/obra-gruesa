@@ -178,7 +178,7 @@ const PLAN_STATUS = {
   no_visto: { priority: 1, color: "#a2aebd" },
 };
 const plan = { view: "2d", nav: "orbit", level: 0, selected: "F01", scene: null, loading: false, evidenceButton: null,
-  modelRequest: 0, showModel: true };
+  modelRequest: 0, showModel: true, hasModel: false };
 const planRooms = () => ROOMS.filter((r) => r.f === plan.level);
 
 function planStatus(id, states = S.front_states) {
@@ -315,6 +315,14 @@ async function showPlanView(view) {
   if (plan.view === "3d") refreshPlanModel();
   else $("#plan-source").textContent = "Esquema no a escala";
 }
+function renderPlanNavigation() {
+  const walking = plan.nav === "walk";
+  $(".plan-move").hidden = !walking;
+  for (const button of $$("[data-model-move]")) button.hidden = !plan.hasModel;
+  $("#plan-hint").textContent = !walking ? "Arrastra para girar · Rueda para acercar"
+    : plan.hasModel ? "Arrastra para mirar · WASD · E sube, Q baja"
+    : "Arrastra para mirar · Flechas o WASD para caminar";
+}
 async function refreshPlanModel() {
   if (!plan.scene) return;
   const request = ++plan.modelRequest;
@@ -322,6 +330,8 @@ async function refreshPlanModel() {
   const source = $("#plan-source");
   const id = S.run?.id;
   plan.scene.setModel(null);
+  plan.hasModel = false;
+  renderPlanNavigation();
   button.hidden = true;
   source.textContent = "Esquema no a escala";
   if (!id || plan.view !== "3d") return;
@@ -345,6 +355,8 @@ async function refreshPlanModel() {
       return;
     }
     plan.scene.setModel(scene, aligned);
+    plan.hasModel = true;
+    renderPlanNavigation();
     source.textContent = aligned
       ? "Reconstrucción alineada al plano · Caminar sin colisiones"
       : "Reconstrucción parcial · Caminar sin colisiones · Frentes en el esquema";
@@ -379,8 +391,7 @@ function initPlan() {
     else if (target.dataset.planNav) {
       plan.nav = target.dataset.planNav;
       for (const button of $$("[data-plan-nav]")) button.setAttribute("aria-pressed", String(button === target));
-      $(".plan-move").hidden = plan.nav !== "walk";
-      $("#plan-hint").textContent = plan.nav === "walk" ? "Arrastra para mirar · Flechas o WASD para caminar" : "Arrastra para girar · Rueda para acercar";
+      renderPlanNavigation();
       plan.scene?.setMode(plan.nav);
       if (plan.nav === "walk") $("#plan-scene canvas")?.focus({ preventScroll: true });
     }
