@@ -178,7 +178,7 @@ const PLAN_STATUS = {
   no_visto: { priority: 1, color: "#a2aebd" },
 };
 const plan = { view: "2d", nav: "orbit", level: 0, selected: "F01", scene: null, loading: false, evidenceButton: null,
-  modelRequest: 0, showModel: true, hasModel: false };
+  modelRequest: 0, showModel: true, hasModel: false, period: "r2", placing: false };
 const planRooms = () => ROOMS.filter((r) => r.f === plan.level);
 
 function planStatus(id, states = S.front_states) {
@@ -299,6 +299,7 @@ async function showPlanView(view) {
         selected: () => plan.selected,
         label: (id) => front(id).name,
         status: planStatus,
+        enterWalk: () => { setPlanPlacing(false); if (plan.nav !== "walk") setPlanMode("walk"); },
       });
       plan.scene.setLevel(FLOORS[plan.level], planRooms());
       plan.scene.setMode(plan.nav);
@@ -311,24 +312,61 @@ async function showPlanView(view) {
       plan.loading = false;
     }
   }
+  plan.scene?.setPlacing(plan.placing);
   plan.scene?.setVisible(plan.view === "3d");
-  if (plan.view === "3d") refreshPlanModel();
-  else $("#plan-source").textContent = "Esquema no a escala";
+  if (plan.view === "3d") await refreshPlanModel();
+  else {
+    $("#plan-periods").hidden = true;
+    $("#plan-source").textContent = "Esquema no a escala";
+  }
 }
 function renderPlanNavigation() {
   const walking = plan.nav === "walk";
   $(".plan-move").hidden = !walking;
   for (const button of $$("[data-model-move]")) button.hidden = !plan.hasModel;
-  $("#plan-hint").textContent = !walking ? "Arrastra para girar · Rueda para acercar"
-    : plan.hasModel ? "Arrastra para mirar · WASD · E sube, Q baja"
+  $(".plan-route").hidden = !walking || !plan.scene?.hasRoute();
+  $("#plan-hint").textContent = plan.placing ? "Elige un punto del suelo para entrar"
+    : !walking ? "Arrastra para girar · Rueda para acercar"
+    : plan.hasModel ? "Pulsa para avanzar · Arrastra para mirar"
     : "Arrastra para mirar · Flechas o WASD para caminar";
+}
+function setPlanPlacing(placing) {
+  plan.placing = placing;
+  $("[data-plan-pegman]").setAttribute("aria-pressed", String(placing));
+  $(".plan-wrap").classList.toggle("is-placing", placing);
+  plan.scene?.setPlacing(placing);
+  renderPlanNavigation();
+}
+function setPlanMode(mode) {
+  plan.nav = mode;
+  for (const button of $$("[data-plan-nav]")) button.setAttribute("aria-pressed", String(button.dataset.planNav === mode));
+  plan.scene?.setMode(mode);
+  renderPlanNavigation();
+  if (mode === "walk") $("#plan-scene canvas")?.focus({ preventScroll: true });
+}
+async function placeFromPlan(target, event) {
+  const room = planRooms().find((r) => r.id === target?.dataset.planFront);
+  if (!room) return;
+  const svg = target.ownerSVGElement;
+  const matrix = svg.getScreenCTM();
+  const point = event && matrix
+    ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+    : { x: room.x + room.w / 2, y: room.y + room.h / 2 };
+  setPlanPlacing(false);
+  selectPlanFront(room.id);
+  plan.showModel = false;
+  setPlanMode("walk");
+  await showPlanView("3d");
+  plan.scene?.placeAt(point.x, point.y);
+  $("#plan-scene canvas")?.focus({ preventScroll: true });
 }
 async function refreshPlanModel() {
   if (!plan.scene) return;
   const request = ++plan.modelRequest;
   const button = $("[data-plan-source]");
   const source = $("#plan-source");
-  const id = S.run?.id;
+  const id = S.run?.id === "r2" ? plan.period : S.run?.id;
+  $("#plan-periods").hidden = plan.view !== "3d" || S.run?.id !== "r2";
   plan.scene.setModel(null);
   plan.hasModel = false;
   renderPlanNavigation();
@@ -343,7 +381,10 @@ async function refreshPlanModel() {
     const { files } = await response.json();
     if (request !== plan.modelRequest || plan.view !== "3d") return;
     const aligned = files.includes(floor);
-    if (!aligned && !files.includes("modelo.glb")) return;
+    if (!aligned && !files.includes("modelo.glb")) {
+      source.textContent = "Reconstrucción no disponible · Esquema no a escala";
+      return;
+    }
     button.hidden = false;
     button.textContent = plan.showModel ? "Ver esquema" : "Ver reconstrucción";
     if (!plan.showModel) return;
@@ -371,11 +412,22 @@ async function refreshPlanModel() {
 function initPlan() {
   $("#plan-levels").innerHTML = [0, 2, 1].map((i) => `<button type="button" data-plan-level="${i}">${FLOORS[i].name}</button>`).join("");
   $(".plan-wrap").addEventListener("click", (event) => {
-    const target = event.target.closest("[data-plan-view],[data-plan-level],[data-plan-front],[data-plan-nav],[data-plan-source],[data-plan-evidence],[data-plan-close],[data-move]");
+    const target = event.target.closest("[data-plan-view],[data-plan-period],[data-plan-pegman],[data-plan-route],[data-plan-level],[data-plan-front],[data-plan-nav],[data-plan-source],[data-plan-evidence],[data-plan-close],[data-move]");
     if (!target) return;
     if (target.dataset.planView) showPlanView(target.dataset.planView);
     else if (target.dataset.planLevel) showPlanLevel(Number(target.dataset.planLevel));
-    else if (target.dataset.planFront) selectPlanFront(target.dataset.planFront);
+    else if (target.dataset.planPeriod) {
+      plan.period = target.dataset.planPeriod;
+      plan.showModel = true;
+      for (const button of $$("[data-plan-period]")) button.setAttribute("aria-pressed", String(button === target));
+      refreshPlanModel();
+    }
+    else if (target.matches("[data-plan-pegman]")) setPlanPlacing(!plan.placing);
+    else if (target.dataset.planRoute) plan.scene?.followRoute(Number(target.dataset.planRoute));
+    else if (target.dataset.planFront) {
+      if (plan.placing && plan.view === "2d") placeFromPlan(target, event);
+      else selectPlanFront(target.dataset.planFront);
+    }
     else if (target.dataset.planEvidence !== undefined) showPlanEvidence(target);
     else if (target.dataset.planSource !== undefined) {
       plan.showModel = !plan.showModel;
@@ -389,19 +441,32 @@ function initPlan() {
       else plan.evidenceButton?.scrollIntoView({ block: "nearest" });
     }
     else if (target.dataset.planNav) {
-      plan.nav = target.dataset.planNav;
-      for (const button of $$("[data-plan-nav]")) button.setAttribute("aria-pressed", String(button === target));
-      renderPlanNavigation();
-      plan.scene?.setMode(plan.nav);
-      if (plan.nav === "walk") $("#plan-scene canvas")?.focus({ preventScroll: true });
+      setPlanPlacing(false);
+      setPlanMode(target.dataset.planNav);
     }
   });
   $("#plano-leer").addEventListener("keydown", (event) => {
     if (event.target.dataset.planFront && ["Enter", " "].includes(event.key)) {
       event.preventDefault();
-      selectPlanFront(event.target.dataset.planFront);
+      if (plan.placing) placeFromPlan(event.target);
+      else selectPlanFront(event.target.dataset.planFront);
     }
   });
+  const pegman = $("[data-plan-pegman]");
+  pegman.addEventListener("dragstart", (event) => {
+    event.dataTransfer.setData("text/plain", "recorrido");
+    setPlanPlacing(true);
+  });
+  pegman.addEventListener("dragend", () => setPlanPlacing(false));
+  for (const zone of [$("#plano-leer"), $("#plan-scene")]) {
+    zone.addEventListener("dragover", (event) => { if (plan.placing) event.preventDefault(); });
+    zone.addEventListener("drop", (event) => {
+      if (!plan.placing || event.dataTransfer.getData("text/plain") !== "recorrido") return;
+      event.preventDefault();
+      if (plan.view === "2d") placeFromPlan(event.target.closest("[data-plan-front]"), event);
+      else plan.scene?.goToDestination(event);
+    });
+  }
   showPlanLevel(plan.level);
 }
 
@@ -1086,6 +1151,8 @@ function resetRun() {
   }
   Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, cmpSel: null, cardIdx: 0, phone: null, entered: {} });
   plan.showModel = true;
+  plan.period = "r2";
+  for (const button of $$("[data-plan-period]")) button.setAttribute("aria-pressed", String(button.dataset.planPeriod === plan.period));
   refreshPlanModel();
   $("#film-today").innerHTML = `<div class="film-empty">Los cuadros caen aquí mientras ffmpeg los corta</div>`;
   $("#today-meta").textContent = "esperando el video";

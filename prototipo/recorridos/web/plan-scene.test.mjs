@@ -27,7 +27,8 @@ function testScene() {
   });
   let camera;
   class WebGLRenderer {
-    domElement = { ...element(), addEventListener: (name, listener) => listeners.set(name, listener) };
+    domElement = { ...element(), getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 400 }),
+      addEventListener: (name, listener) => listeners.set(name, listener) };
     getPixelRatio() { return 1; }
     setPixelRatio() {}
     setSize() {}
@@ -56,7 +57,7 @@ function testScene() {
     frame = null;
     callback?.(now += 16);
   };
-  return { view, camera: () => camera, tap(key) {
+  return { view, camera: () => camera, nextFrame, tap(key) {
     const event = { key, code: `Key${key.toUpperCase()}`, preventDefault() {}, stopPropagation() {} };
     listeners.get("keydown")(event);
     nextFrame();
@@ -75,6 +76,50 @@ test("a calibrated reconstruction preserves a downward pitch while facing +Z", (
   view.setMode("walk");
   view.setVisible(true);
   assert.ok(camera().getWorldDirection(new THREE.Vector3()).distanceTo(direction) < 1e-10);
+});
+
+test("route arrows glide through the registered camera stops and back", () => {
+  const { view, camera, nextFrame } = testScene();
+  const scan = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3));
+  scan.name = "Recorrido";
+  scan.userData.viewpoints = JSON.stringify([
+    { position: [0, 1, 0], direction: [0, 0, -1] },
+    { position: [.01, 1, 0], direction: [0, 0, -1] },
+    { position: [1, 1.25, 0], direction: [1, 0, 0] },
+  ]);
+  view.setModel(scan, false);
+  view.setMode("walk");
+  view.setVisible(true);
+  assert.equal(view.hasRoute(), true);
+  view.followRoute(1);
+  nextFrame();
+  nextFrame();
+  assert.ok(camera().position.x > 0 && camera().position.x < 1);
+  for (let frame = 0; frame < 30; frame++) nextFrame();
+  assert.deepEqual(camera().position.toArray(), [1, 1.25, 0]);
+  assert.ok(camera().getWorldDirection(new THREE.Vector3()).distanceTo(new THREE.Vector3(0, 0, -1)) < 1e-10);
+  view.followRoute(-1);
+  for (let frame = 0; frame < 30; frame++) nextFrame();
+  assert.deepEqual(camera().position.toArray(), [.01, 1, 0]);
+});
+
+test("a floor click snaps to a nearby recorded viewpoint", () => {
+  const { view, camera, nextFrame } = testScene();
+  const scan = new THREE.Group();
+  scan.name = "Recorrido";
+  scan.userData.viewpoints = JSON.stringify([
+    { position: [0, 2, 0], direction: [0, -.6, -.8] },
+    { position: [0, 2, -2.66], direction: [0, -.6, -.8] },
+  ]);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(12, .1, 12));
+  slab.position.y = -.05;
+  scan.add(slab);
+  view.setModel(scan, false);
+  view.setMode("walk");
+  view.setVisible(true);
+  assert.equal(view.goToDestination({ clientX: 320, clientY: 200 }), true);
+  for (let frame = 0; frame < 30; frame++) nextFrame();
+  assert.deepEqual(camera().position.toArray(), [0, 2, -2.66]);
 });
 
 test("a calibrated reconstruction starts at its own viewpoint and allows exploration across gaps", () => {

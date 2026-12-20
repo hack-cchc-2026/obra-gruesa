@@ -41,7 +41,7 @@ function wallsFor(rooms) {
   return walls;
 }
 
-export function createPlanScene(host, { select, selected, label, status }) {
+export function createPlanScene(host, { select, selected, label, status, enterWalk = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const canvas = renderer.domElement;
@@ -70,6 +70,11 @@ export function createPlanScene(host, { select, selected, label, status }) {
   const projected = new THREE.Vector3();
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.79, 1, 32),
+    new THREE.MeshBasicMaterial({ color: "#ffcf73", side: THREE.DoubleSide, depthTest: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  scene.add(ring);
   const center = new THREE.Vector3();
   const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: .83 });
   const concrete = material("#c8c0b3"), base = material("#777d83"), neutral = material("#989b98");
@@ -83,6 +88,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
   let distance = 23, yaw = -.66, pitch = .79, drag;
   let walkX = 0, walkZ = 0, walkY = EYE, walkYaw = 0, walkPitch = 0;
   let frame = 0, previous = 0;
+  let placing = false, transition = 0, routeIndex = 0;
   const pressed = new Map();
 
   function box(parent, mat, x, level, z, w, h, d, outline = false) {
@@ -208,6 +214,9 @@ export function createPlanScene(host, { select, selected, label, status }) {
     placeWalker();
   }
   function placeWalker() {
+    cancelAnimationFrame(transition);
+    ring.visible = false;
+    routeIndex = 0;
     if (!rooms.length) return;
     if (scan) {
       const { position, direction } = scan.viewpoints[0] || {
@@ -215,8 +224,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
         direction: [0, 0, -1],
       };
       [walkX, walkY, walkZ] = position;
-      walkYaw = Math.atan2(-direction[0], -direction[2]);
-      walkPitch = Math.asin(clamp(direction[1], -1, 1));
+      lookAlong(direction);
       return;
     }
     const room = rooms.find((r) => r.id === selected() && !r.stairs) || rooms.find((r) => r.id && !r.stairs);
@@ -225,10 +233,63 @@ export function createPlanScene(host, { select, selected, label, status }) {
     walkYaw = 0;
     walkPitch = -.1;
   }
+  function lookAlong([x, y, z]) {
+    walkYaw = Math.atan2(-x, -z);
+    walkPitch = Math.asin(clamp(y, -1, 1));
+  }
   function setMode(next) {
     mode = next;
     if (mode === "walk") placeWalker();
-    else stopWalking();
+    else {
+      stopWalking();
+      cancelAnimationFrame(transition);
+      ring.visible = false;
+    }
+    draw();
+  }
+  function glide(x, y, z) {
+    stopWalking();
+    cancelAnimationFrame(transition);
+    const fromX = walkX, fromY = walkY, fromZ = walkZ;
+    const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let start;
+    const animate = (now) => {
+      start ??= now;
+      const time = reducedMotion ? 1 : Math.min(1, (now - start) / 430);
+      const t = time * time * (3 - 2 * time);
+      walkX = time === 1 ? x : fromX + (x - fromX) * t;
+      walkY = time === 1 ? y : fromY + (y - fromY) * t;
+      walkZ = time === 1 ? z : fromZ + (z - fromZ) * t;
+      draw();
+      if (time < 1) transition = requestAnimationFrame(animate);
+    };
+    transition = requestAnimationFrame(animate);
+  }
+  function goToPose(index) {
+    routeIndex = index;
+    glide(...scan.viewpoints[index].position);
+  }
+  function followRoute(direction) {
+    const poses = scan?.viewpoints;
+    if (mode !== "walk" || !poses?.length) return;
+    const origin = new THREE.Vector3(...poses[routeIndex].position);
+    let next = routeIndex;
+    do {
+      const index = next + direction;
+      if (!poses[index]) break;
+      next = index;
+    } while (origin.distanceTo(new THREE.Vector3(...poses[next].position)) < scan.size * .035);
+    if (next !== routeIndex) goToPose(next);
+  }
+  function placeAt(x, z) {
+    if (mode !== "walk" || scan || !canStand(x, z)) return;
+    walkX = x;
+    walkZ = z;
+    draw();
+  }
+  function setPlacing(next) {
+    placing = next;
+    ring.visible = false;
     draw();
   }
   function wallBefore(point) {
@@ -297,6 +358,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
     return true;
   }
   function walk(dx, dz, dy, distance) {
+    if (dx || dy || dz) cancelAnimationFrame(transition);
     if (scan) {
       const { min, max } = scan.walkBounds;
       const step = distance / Math.max(1, Math.hypot(dx, dz, dy));
@@ -348,11 +410,67 @@ export function createPlanScene(host, { select, selected, label, status }) {
     canvas.focus({ preventScroll: true });
     canvas.setPointerCapture(e.pointerId);
   });
+  function destination(e) {
+    const rect = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2), camera);
+    if (scan) {
+      const hit = ray.intersectObject(capture)[0];
+      if (!hit?.face || Math.abs(hit.face.normal.clone().applyNormalMatrix(
+        new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).y) < .55) return;
+      let nearest, best = (scan.size * .2) ** 2;
+      for (const [index, { position: [x, y, z] }] of scan.viewpoints.entries()) {
+        if (y <= hit.point.y) continue;
+        const distance = (x - hit.point.x) ** 2 + (z - hit.point.z) ** 2 + (y - hit.point.y) ** 2;
+        if (distance < best) [nearest, best] = [index, distance];
+      }
+      if (nearest !== undefined) return { point: hit.point, index: nearest };
+    } else {
+      const point = ray.ray.intersectPlane(ground, new THREE.Vector3());
+      if (!point || !canStand(point.x, point.z) || wallBefore(point)) return;
+      if (mode === "walk") {
+        const steps = Math.ceil(Math.hypot(point.x - walkX, point.z - walkZ) / .12);
+        for (let i = 1; i < steps; i++) {
+          if (!canStand(walkX + (point.x - walkX) * i / steps, walkZ + (point.z - walkZ) * i / steps)) return;
+        }
+      }
+      return { point };
+    }
+  }
+  function goToDestination(e) {
+    const target = destination(e);
+    if (!target) return false;
+    const entering = mode !== "walk";
+    if (entering || placing) enterWalk();
+    if (entering) {
+      if (target.index === undefined) placeAt(target.point.x, target.point.z);
+      else {
+        routeIndex = target.index;
+        const pose = scan.viewpoints[routeIndex];
+        [walkX, walkY, walkZ] = pose.position;
+        lookAlong(pose.direction);
+        draw();
+      }
+    } else if (target.index !== undefined) goToPose(target.index);
+    else glide(target.point.x, walkY, target.point.z);
+    return true;
+  }
   canvas.addEventListener("pointermove", (e) => {
-    if (drag?.id !== e.pointerId) return;
+    if (drag?.id !== e.pointerId) {
+      if (!placing && mode !== "walk") return;
+      const target = destination(e);
+      ring.visible = !!target;
+      if (target) {
+        ring.position.copy(target.point);
+        ring.position.y += .025;
+        ring.scale.setScalar(scan ? scan.size * .018 : .25);
+      }
+      draw();
+      return;
+    }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: true };
+    ring.visible = false;
     if (mode === "walk") {
       walkYaw -= dx * .007;
       walkPitch = clamp(walkPitch - dy * .007, -1.18, 1.18);
@@ -365,6 +483,9 @@ export function createPlanScene(host, { select, selected, label, status }) {
   canvas.addEventListener("pointerup", (e) => {
     if (drag?.id !== e.pointerId) return;
     if (!drag.moved) {
+      if (placing || mode === "walk") {
+        if (goToDestination(e) || placing) { drag = null; return; }
+      }
       if (scan && !scan.aligned) { drag = null; return; }
       const rect = canvas.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2), camera);
@@ -375,6 +496,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
     drag = null;
   });
   canvas.addEventListener("lostpointercapture", () => { drag = null; });
+  canvas.addEventListener("pointerleave", () => { ring.visible = false; draw(); });
   canvas.addEventListener("wheel", (e) => {
     if (mode !== "orbit") return;
     e.preventDefault();
@@ -384,11 +506,12 @@ export function createPlanScene(host, { select, selected, label, status }) {
   const resize = new ResizeObserver(draw);
   resize.observe(host);
   return {
-    setLevel, setMode, setModel, disposeModel, step, update,
+    setLevel, setMode, setModel, disposeModel, step, update, placeAt, setPlacing, followRoute, goToDestination,
+    hasRoute: () => !!scan?.viewpoints.length,
     setVisible(next) {
       visible = next;
       if (visible) draw();
-      else stopWalking();
+      else { stopWalking(); cancelAnimationFrame(transition); }
     },
   };
 }

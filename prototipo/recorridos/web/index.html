@@ -82,9 +82,14 @@
             <div class="plan-switch" role="group" aria-label="Vista del plano">
               <button type="button" data-plan-view="2d" aria-pressed="true">Plano 2D</button>
               <button type="button" data-plan-view="3d" aria-pressed="false">Vista 3D</button>
+              <button type="button" data-plan-pegman draggable="true" aria-pressed="false" title="Arrastra al plano o toca para elegir un punto"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="3" r="2"/><path d="M5 6h6l1 5h-2v4H6v-4H4z"/></svg> Ubicar</button>
             </div>
           </div>
           <div class="plan-switch plan-levels" id="plan-levels" role="group" aria-label="Sector"></div>
+          <div class="plan-switch" id="plan-periods" role="group" aria-label="Reconstrucción del recorrido" hidden>
+            <button type="button" data-plan-period="r1" aria-pressed="false">Antes</button>
+            <button type="button" data-plan-period="r2" aria-pressed="true">Después</button>
+          </div>
           <div class="plan-view">
             <div class="plano" id="plano-leer"></div>
             <div id="plan-3d" hidden>
@@ -94,13 +99,17 @@
                 <button type="button" data-plan-nav="walk" aria-pressed="false">Caminar</button>
               </div>
               <button type="button" class="plan-source" data-plan-source hidden>Ver esquema</button>
+              <div class="plan-switch plan-route" role="group" aria-label="Paradas del recorrido" hidden>
+                <button type="button" data-plan-route="-1" aria-label="Parada anterior">‹</button>
+                <button type="button" data-plan-route="1" aria-label="Parada siguiente">Siguiente ›</button>
+              </div>
               <div class="plan-move" role="group" aria-label="Moverse" hidden>
                 <button type="button" data-move="left" aria-label="Izquierda">←</button>
                 <button type="button" data-move="forward" aria-label="Avanzar">↑</button>
                 <button type="button" data-move="back" aria-label="Retroceder">↓</button>
                 <button type="button" data-move="right" aria-label="Derecha">→</button>
-                <button type="button" data-move="rise" data-model-move aria-label="Subir" hidden>+</button>
-                <button type="button" data-move="descend" data-model-move aria-label="Bajar" hidden>−</button>
+                <button type="button" data-move="rise" data-model-move aria-label="Subir" aria-keyshortcuts="E" title="Subir (E)" hidden>+</button>
+                <button type="button" data-move="descend" data-model-move aria-label="Bajar" aria-keyshortcuts="Q" title="Bajar (Q)" hidden>−</button>
               </div>
               <p id="plan-hint" class="plan-hint">Arrastra para girar · Rueda para acercar</p>
             </div>
