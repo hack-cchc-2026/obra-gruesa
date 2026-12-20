@@ -32,11 +32,16 @@ test("a valid observation has no problems", () => {
 
 test("item_id, front_id and constraint_id must be non-empty strings or null", () => {
   for (const campo of ["item_id", "front_id", "constraint_id"]) {
-    for (const malo of [[], {}, 3, "", true]) {
+    for (const malo of [[], {}, 3, "", "   ", "\t", true]) {
       const o = { ...valida(), item_id: "P03", [campo]: malo };
       assert.ok(validarObservacion(o).some((p) => p.includes(campo)), `${campo}=${JSON.stringify(malo)} pasó`);
     }
   }
+});
+
+test("id and fuente_id cannot be only spaces", () => {
+  assert.ok(validarObservacion({ ...valida(), fuente_id: "   " }).some((p) => p.includes("fuente_id")));
+  assert.ok(validarObservacion({ ...valida(), id: "obs-whatsapp-   " }).some((p) => p.includes("id ")));
 });
 
 test("recibido_at must be a real ISO date with its zone", () => {

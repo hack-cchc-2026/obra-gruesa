@@ -4,6 +4,7 @@ export const DICE = ["avance", "terminado", "sin_cambio", "retroceso", "no_inici
 export const EVIDENCIA = ["cuadro", "foto", "audio", "texto", "documento", "fila"];
 
 const ID_FIELDS = ["item_id", "front_id", "constraint_id"];
+const texto = (v) => typeof v === "string" && v.trim() !== "";
 const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?(?:Z|[+-](\d{2}):(\d{2}))$/;
 
 // A real calendar date and time with a real zone: Date.parse alone accepts 30 February and +99:99.
@@ -21,13 +22,13 @@ function isIsoInstant(s) {
 export function validarObservacion(o) {
   if (!o || typeof o !== "object") return ["no es un objeto"];
   const problems = [];
-  if (typeof o.id !== "string" || !o.id.startsWith(`obs-${o.agente}-`)) problems.push("id debe empezar con obs-<agente>-");
+  if (typeof o.id !== "string" || !o.id.startsWith(`obs-${o.agente}-`) || !o.id.slice(`obs-${o.agente}-`.length).trim()) problems.push("id debe empezar con obs-<agente>- y seguir con texto");
   if (typeof o.agente !== "string" || !/^[a-z][a-z0-9_]*$/.test(o.agente)) problems.push("agente inválido");
-  if (typeof o.fuente_id !== "string" || !o.fuente_id) problems.push("falta fuente_id");
+  if (!texto(o.fuente_id)) problems.push("falta fuente_id");
   for (const f of ID_FIELDS) {
-    if (o[f] != null && (typeof o[f] !== "string" || !o[f])) problems.push(`${f} debe ser un texto no vacío o null`);
+    if (o[f] != null && !texto(o[f])) problems.push(`${f} debe ser un texto no vacío o null`);
   }
-  if (!ID_FIELDS.some((f) => typeof o[f] === "string" && o[f])) problems.push("falta item_id, front_id o constraint_id");
+  if (!ID_FIELDS.some((f) => texto(o[f]))) problems.push("falta item_id, front_id o constraint_id");
   if (!DICE.includes(o.dice)) problems.push(`dice debe ser uno de: ${DICE.join(", ")}`);
   if (o.avance_pct != null && !(Number.isFinite(o.avance_pct) && o.avance_pct >= 0 && o.avance_pct <= 100)) problems.push("avance_pct fuera de 0..100");
   if (typeof o.texto !== "string") problems.push("falta texto");

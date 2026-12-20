@@ -2,7 +2,7 @@
 // of P01; any other photo is listed without observations.
 import path from "node:path";
 import { desdeEvidencia } from "./observacion.mjs";
-import { bitacora, contar, ejemplo, fuenteSubida, slug } from "./simulado.mjs";
+import { bitacora, contar, ejemplo, fuenteSubida, idSubida, slug } from "./simulado.mjs";
 
 export const agente = {
   tipo: "foto",
@@ -23,7 +23,7 @@ export async function procesar(entrada, ctx) {
 
   if (!conocida) {
     const fuente = {
-      id: `foto-${slug(archivo)}`,
+      id: idSubida("foto", archivo, ctx),
       tipo: "foto",
       formato: null,
       titulo: `Foto de obra · ${archivo}`,
@@ -37,7 +37,9 @@ export async function procesar(entrada, ctx) {
   }
 
   const fuente = fuenteSubida(base, entrada, ctx, "Foto de obra");
-  const observaciones = set.evidencias.filter((e) => e.fuente_id === base.id).map((e) => desdeEvidencia(e, fuente));
+  const observaciones = set.evidencias
+    .filter((e) => e.fuente_id === base.id)
+    .map((e) => desdeEvidencia(fuente.id === base.id ? e : { ...e, id: `${e.id}-${fuente.id}`, fuente_id: fuente.id }, fuente));
   paso(`Miré la foto: ${contar(observaciones)}.`);
   return { fuente, observaciones, pasos };
 }

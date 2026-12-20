@@ -38,6 +38,7 @@ export function fuenteSubida(base, entrada, ctx, etiqueta) {
   const archivo = path.basename(entrada.nombre || base.archivo || "archivo");
   return {
     ...base,
+    id: idSubida(base.tipo, archivo, ctx),
     titulo: `${etiqueta} · ${archivo}`,
     archivo,
     recibido_at: ctx.now().toISOString(),
@@ -63,6 +64,16 @@ export function informa(agente, fuente, { sufijo, item_id = null, front_id = nul
     recibido_at: fuente.recibido_at,
     simulado: fuente.simulado !== false,
   };
+}
+
+let subidas = 0;
+/**
+ * A fresh source id for each upload, so two files (or the same file twice) never share a source or
+ * its observations. The example run keeps the example ids; this is only for real uploads.
+ */
+export function idSubida(tipo, archivo, ctx) {
+  subidas += 1;
+  return `${tipo}-${slug(archivo)}-${ctx.now().getTime().toString(36)}${subidas.toString(36)}`;
 }
 
 export function slug(texto) {

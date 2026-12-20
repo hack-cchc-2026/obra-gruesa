@@ -2,7 +2,7 @@
 // which fronts the sheet shows and says nothing about progress. Any other sheet is listed without
 // observations.
 import path from "node:path";
-import { bitacora, contar, ejemplo, fuenteSubida, informa, slug } from "./simulado.mjs";
+import { bitacora, contar, ejemplo, fuenteSubida, idSubida, informa, slug } from "./simulado.mjs";
 
 export const agente = {
   tipo: "plano",
@@ -23,7 +23,7 @@ export async function procesar(entrada, ctx) {
 
   if (!entrada.ejemplo && archivo !== base.archivo) {
     const fuente = {
-      id: `plano-${slug(archivo)}`,
+      id: idSubida("plano", archivo, ctx),
       tipo: "plano",
       formato: null,
       titulo: `Plano · ${archivo}`,
