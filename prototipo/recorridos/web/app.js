@@ -263,7 +263,11 @@ function changeLabel(c, side = "after") {
   const sub = `confianza ${confWord(c.confidence)}`;
   if (c.kind === "restriccion") return { label: constraint(c.constraint_id)?.description || "Restricción cumplida", sub };
   if (c.kind === "fuera_de_programa") return { label: `Fuera de programa · ${front(c.front_id).name}`, sub };
-  if (c.kind === "partida") return { label: `${item(c.item_id).name} · ${STATE_LABEL[c.to].toLowerCase()}`, sub };
+  if (c.kind === "partida") {
+    const status = STATE_LABEL[c.to]?.toLowerCase() ?? c.to;
+    const name = item(c.item_id).name;
+    return { label: status ? `${name} · ${status}` : name, sub };
+  }
   return { label: `${front(c.front_id).name} · ${STATE_LABEL[c.to]?.toLowerCase()}`, sub };
 }
 const changeTitle = (c) =>
