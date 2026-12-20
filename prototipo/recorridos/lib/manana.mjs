@@ -135,6 +135,8 @@ export function tomorrowRisks({ obra, changes, plan_update, observaciones = [], 
   }));
 }
 
+export const reportedBlocker = (risk) => risk?.reasons?.find((reason) => reason.type === "bloqueo_informado")?.text ?? null;
+
 export function reviewedRisks({ obra, changes = [], plan, risks, decisions = {}, observaciones = [] }) {
   if (!risks || !plan) return risks;
   const excluded = (id) => decisions[id] === 'rechazado' || decisions[id] === 'por_revisar';

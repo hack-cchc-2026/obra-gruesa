@@ -170,6 +170,36 @@ test("the first WhatsApp review snapshot restores its source after a restart", {
     "the source referenced by the restored review was also restored");
 });
 
+test("a different WhatsApp blocker needs its own follow-up and reply", { timeout: 10000 }, async (t) => {
+  const base = await startServer(t);
+  const post = (route, body) => fetch(base + route, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  t.after(() => events.close());
+  assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
+  await events.next("manana.listo");
+  async function report(texto) {
+    assert.equal((await post("/api/fuentes/whatsapp", { texto, item_id: "P07" })).status, 200);
+    const { manana } = await events.next("manana.listo");
+    const risk = manana.find((card) => card.item_id === "P07");
+    assert.ok(risk.reasons.some((r) => r.type === "bloqueo_informado" && r.text.includes(texto)));
+    return { manana_id: risk.id, to_id: risk.follow[0].to_id };
+  }
+  const request = await report("Faltan placas para el cierre.");
+  const { mensaje: first } = await (await post("/api/seguir", request)).json();
+  const { mensaje: answered } = await (await post(`/api/seguir/${first.id}/respuesta`)).json();
+  assert.equal(answered.status, "respondido");
+  const changed = await report("La partida está bloqueada por una filtración.");
+  assert.deepEqual(changed, request);
+  assert.equal((await post("/api/seguir", { ...changed, blocker: first.blocker })).status, 409);
+  const { mensaje: second } = await (await post("/api/seguir", changed)).json();
+  assert.equal(second.status, "esperando_respuesta");
+  assert.equal(second.reply, null);
+  assert.notEqual(second.id, first.id);
+  assert.deepEqual((await (await post("/api/seguir", changed)).json()).mensaje, second);
+});
+
 test("the fuentes routes load, add, stream and clear the sources", { timeout: 15000 }, async (t) => {
   const base = await startServer(t);
   const json = async (path, init) => {

@@ -15,7 +15,7 @@ import { cargarRegistro } from "./lib/agentes/registro.mjs";
 import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
 import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo, tarjetas } from "./lib/orquestador.mjs";
 import { validateVideo } from "./lib/frames.mjs";
-import { reviewedRisks, tomorrowRisks } from "./lib/manana.mjs";
+import { reportedBlocker, reviewedRisks, tomorrowRisks } from "./lib/manana.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -505,15 +505,18 @@ const routes = [
   }],
 
   ["POST", /^\/api\/seguir$/, async (req, res) => {
-    const { manana_id, to_id, text, decisiones } = await readBody(req);
+    const { manana_id, to_id, text, decisiones, blocker: requestedBlocker } = await readBody(req);
     const risks = reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana,
       decisions: cleanDecisions(decisiones ?? state.decisiones), observaciones: liveWhatsApp() });
     const risk = risks?.find((m) => m.id === manana_id);
     const follow = risk?.follow.find((f) => f.to_id === to_id);
     if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
-    const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: typeof text === "string" && text.trim() ? text.trim() : follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
-    const existing = state.seguimiento.find((m) => m.id === mensaje.id);
+    const blocker = reportedBlocker(risk);
+    if (requestedBlocker !== undefined && requestedBlocker !== blocker)
+      return send(res, 409, { mensaje: "Cambió el motivo del seguimiento. Revisa el aviso antes de enviarlo." });
+    const existing = state.seguimiento.find((m) => m.manana_id === manana_id && m.to_id === to_id && (m.blocker ?? null) === blocker);
     if (existing) return send(res, 200, { mensaje: existing });
+    const mensaje = { id: randomUUID(), manana_id, to_id, blocker, channel: follow.channel, text: typeof text === "string" && text.trim() ? text.trim() : follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
     saveDay({ ...state, seguimiento: [...state.seguimiento, mensaje] });
     send(res, 200, { mensaje });
   }],
@@ -523,7 +526,7 @@ const routes = [
     if (!existing) return send(res, 404, { mensaje: "Ese seguimiento no existe." });
     if (existing.reply) return send(res, 200, { mensaje: existing });
     const mensaje = { ...existing, status: "respondido", reply: {
-      text: SIMULATED_REPLIES[`${existing.manana_id}:${existing.to_id}`] || "Recibido, te confirmo en un rato.",
+      text: (!existing.blocker && SIMULATED_REPLIES[`${existing.manana_id}:${existing.to_id}`]) || "Recibido, te confirmo en un rato.",
       at: new Date().toISOString(), simulated: true,
     } };
     saveDay({ ...state, seguimiento: state.seguimiento.map((m) => m.id === id ? mensaje : m) });
