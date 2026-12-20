@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { staleRules, warning } from "./reglas-frescas.mjs";
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "reglas-frescas.mjs");
+const ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_NOSYSTEM: "1",
+  GIT_AUTHOR_NAME: "test",
+  GIT_AUTHOR_EMAIL: "test@example.com",
+  GIT_COMMITTER_NAME: "test",
+  GIT_COMMITTER_EMAIL: "test@example.com",
+};
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env: ENV, stdio: "pipe", encoding: "utf8" }).trim();
+
+function commit(dir, files, message) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  git(dir, "add", "--", ...Object.keys(files));
+  git(dir, "commit", "-q", "-m", message);
+}
+
+// A bare "origin" with one commit on main, a clone that pushes to it, and the session's checkout.
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), "reglas-frescas-"));
+  const origin = join(root, "origin.git");
+  git(root, "init", "-q", "--bare", "-b", "main", origin);
+  const upstream = join(root, "upstream");
+  git(root, "clone", "-q", origin, upstream);
+  git(upstream, "checkout", "-q", "-b", "main");
+  commit(upstream, { "AGENTS.md": "v1\n", "docs/rules/git.md": "v1\n", "src/app.mjs": "v1\n" }, "inicio");
+  git(upstream, "push", "-q", "origin", "main");
+  const work = join(root, "work");
+  git(root, "clone", "-q", origin, work);
+  const pushMain = (files, message) => {
+    commit(upstream, files, message);
+    git(upstream, "push", "-q", "origin", "main");
+  };
+  return { root, origin, work, pushMain };
+}
+
+test("a checkout behind on a rule file gets the files, how far behind and the fix", () => {
+  const { work, pushMain } = setup();
+  pushMain({ "src/app.mjs": "v2\n" }, "código");
+  pushMain({ "docs/rules/git.md": "v2\n" }, "regla nueva");
+  const stale = staleRules(work);
+  assert.deepEqual(stale, { files: ["docs/rules/git.md"], behind: 2, ruleCommits: 1, fetched: true });
+  const text = warning(stale);
+  assert.match(text, /2 commits detrás de origin\/main/);
+  assert.match(text, /docs\/rules\/git\.md/);
+  assert.match(text, /git merge origin\/main/);
+  assert.match(text, /git show origin\/main:<ruta>/);
+});
+
+test("a checkout equal to origin/main is silent", () => {
+  const { work } = setup();
+  assert.equal(staleRules(work), null);
+});
+
+test("commits on main that touch no rule file are silent", () => {
+  const { work, pushMain } = setup();
+  pushMain({ "src/app.mjs": "v2\n" }, "código");
+  assert.equal(staleRules(work), null);
+});
+
+test("a branch that edits a rule file itself is ahead, not stale", () => {
+  const { work } = setup();
+  git(work, "checkout", "-q", "-b", "agente/x/regla");
+  commit(work, { "AGENTS.md": "v2 de la rama\n" }, "cambio la regla");
+  assert.equal(staleRules(work), null);
+});
+
+test("a branch that already has main's rule change does not warn again", () => {
+  const { work, pushMain } = setup();
+  pushMain({ "AGENTS.md": "v2\n" }, "regla nueva");
+  git(work, "fetch", "-q", "origin", "main");
+  git(work, "checkout", "-q", "-b", "agente/x/tarea");
+  git(work, "merge", "-q", "origin/main");
+  commit(work, { "src/app.mjs": "rama\n" }, "trabajo");
+  assert.equal(staleRules(work), null);
+});
+
+test("offline, it compares with the origin/main it already has", () => {
+  const { root, work, pushMain } = setup();
+  pushMain({ "AGENTS.md": "v2\n" }, "regla nueva");
+  git(work, "fetch", "-q", "origin", "main");
+  git(work, "remote", "set-url", "origin", join(root, "no-existe.git"));
+  assert.deepEqual(staleRules(work), { files: ["AGENTS.md"], behind: 1, ruleCommits: 1, fetched: false });
+  assert.match(warning(staleRules(work)), /último fetch/);
+});
+
+test("a repo with no remote is silent", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reglas-frescas-"));
+  git(dir, "init", "-q", "-b", "main");
+  commit(dir, { "AGENTS.md": "v1\n" }, "inicio");
+  assert.equal(staleRules(dir), null);
+});
+
+test("the hook prints SessionStart context when stale, and exits 0 silently outside a repo", () => {
+  const { work, pushMain } = setup();
+  pushMain({ "AGENTS.md": "v2\n" }, "regla nueva");
+  const run = (cwd) => execFileSync("node", [SCRIPT], { cwd, env: { ...ENV, CLAUDE_PROJECT_DIR: "" }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const out = JSON.parse(run(work));
+  assert.equal(out.hookSpecificOutput.hookEventName, "SessionStart");
+  assert.match(out.hookSpecificOutput.additionalContext, /AGENTS\.md/);
+  assert.equal(run(mkdtempSync(join(tmpdir(), "reglas-frescas-"))), "");
+});
