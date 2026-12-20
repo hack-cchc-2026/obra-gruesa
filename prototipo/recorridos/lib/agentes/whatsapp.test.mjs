@@ -74,6 +74,15 @@ test("an uploaded chat reads its own messages and associates explicit reports", 
   for (const observation of observaciones) assert.deepEqual(validarObservacion(observation), []);
 });
 
+test("live reports round complete decimal percentages with either separator", async () => {
+  for (const [percentage, expected] of [["37,5 %", 38], ["37.5%", 38], ["37,4%", 37], ["100.5%", null]]) {
+    const texto = `La partida quedó al ${percentage}`;
+    const { observaciones: [observation] } = await procesar({ texto, item_id: "P03" }, ctx().ctx);
+    assert.equal(observation.avance_pct, expected, percentage);
+    assert.equal(observation.dice, expected === null ? "informa" : "avance", percentage);
+  }
+});
+
 test("negated and nearly finished reports never mark work as complete", async () => {
   const cases = [
     ["No está terminado", "avance", null],
