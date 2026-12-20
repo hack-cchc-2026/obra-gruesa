@@ -184,12 +184,26 @@ export function createPlanScene(host, { select, selected, label, status }) {
       camera.lookAt(center);
     }
     renderer.render(scene, camera);
+    const labels = [];
     for (const { button, x, z, room } of markers) {
       projected.set(x, mode === "walk" ? .58 : room.stairs ? 1.46 : .36, z).project(camera);
       const nearby = mode !== "walk" || Math.hypot(walkX - x, walkZ - z) < 4.4;
       button.hidden = !nearby || projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > .91 || Math.abs(projected.y) > .82;
-      button.style.left = `${(projected.x + 1) * 50}%`;
-      button.style.top = `${(1 - projected.y) * 50}%`;
+      if (!button.hidden) labels.push({ button, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2 });
+    }
+    const sizes = labels.map(({ button }) => [button.offsetWidth, button.offsetHeight]);
+    const placed = [];
+    for (const [i, { button, x, y }] of labels.entries()) {
+      const [w, h] = sizes[i];
+      const left = clamp(x, w / 2 + 4, width - w / 2 - 4);
+      const rows = [y, y + h + 4, y - h - 4].map((row) => clamp(row, h / 2 + 6, height - h / 2 - 25));
+      const top = rows.find((row) => placed.every((other) =>
+        Math.abs(left - other.left) >= (w + other.w) / 2 + 4 || Math.abs(row - other.top) >= (h + other.h) / 2 + 4));
+      button.hidden = top === undefined;
+      if (top === undefined) continue;
+      placed.push({ left, top, w, h });
+      button.style.left = `${left}px`;
+      button.style.top = `${top}px`;
     }
   }
   function canStand(x, z) {
