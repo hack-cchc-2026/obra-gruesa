@@ -85,6 +85,8 @@ beforeEach(async () => {
   session = authorization = null;
   delete process.env.LLAMADA_PASSWORD;
   delete process.env.LLAMADA_NUMBER_A02;
+  delete process.env.LLAMADA_NUMBER_A06;
+  delete process.env.LLAMADA_NUMBER_T12;
   delete process.env.ELEVENLABS_PHONE_NUMBER_ID;
   upstreamStatus = 200;
   await post("/api/scene/reset");
@@ -103,6 +105,64 @@ async function get(path) {
   return { status: res.status, raw, json: JSON.parse(raw) };
 }
 const state = async () => (await get("/api/state")).json;
+
+const attendance = (to_actor_id, worker_id) => ({
+  to_actor_id, motivo: "marcaje_pendiente", contexto: worker_id ? { worker_id } : {},
+});
+
+test("the attendance call reads only the crew's pending marks and records receipt without changing tarja", async () => {
+  const list = await get("/api/llamadas/marcajes");
+  assert.equal(list.status, 200);
+  const crew = list.json.cuadrillas.find(c => c.id === "A06");
+  assert.deepEqual(crew.trabajadores.map(w => w.id), ["T12", "T13"]);
+  assert.ok(list.json.cuadrillas.some(c => c.nombre.startsWith("Juanito") && c.trabajadores.length === 2));
+  const workers = (await state()).workers;
+  const response = await post("/api/llamadas", attendance("A06"));
+  assert.equal(response.status, 200);
+  assert.equal(response.json.simulado, true);
+  const id = response.json.llamada_id;
+  const call = (await state()).llamadas.find(c => c.id === id);
+  assert.equal(call.to_id, "A06");
+  for (const worker of crew.trabajadores) assert.ok(call.opening.includes(worker.nombre));
+  assert.doesNotMatch(call.opening, /Matías Herrera/);
+  await answer(id);
+  assert.equal((await post(`/api/llamadas/${id}/herramientas/confirmar_recordatorio`)).status, 200);
+  const finished = await state();
+  assert.equal(finished.llamadas.find(c => c.id === id).outcome.estado, "confirmado");
+  assert.deepEqual(finished.workers, workers);
+  assert.equal((await post("/api/llamadas", attendance("A06", "T07"))).status, 409);
+  assert.equal((await post("/api/llamadas", attendance("A03"))).status, 409);
+});
+
+test("a worker number routes only their reminder to the authorized phone; otherwise it goes to the capataz", async () => {
+  process.env.LLAMADA_NUMBER_T12 = "+12025550112";
+  let response = await post("/api/llamadas", attendance("A06", "T12"));
+  assert.equal(response.status, 200);
+  assert.equal(response.json.transporte, "webrtc");
+  assert.equal((await state()).llamadas.at(-1).to_id, "A06");
+  await authorizePhone();
+  process.env.ELEVENLABS_API_KEY = KEY;
+  process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
+  process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
+  process.env.LLAMADA_NUMBER_A06 = "+12025550106";
+  response = await post("/api/llamadas", { ...attendance("A06", "T12"), to_number: "+12025550199" });
+  assert.equal(response.status, 403);
+  assert.equal(dialedNumber, undefined);
+  response = await post("/api/llamadas", attendance("A06", "T12"));
+  assert.equal(response.status, 200);
+  assert.equal(response.json.transporte, "telefono");
+  assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_T12);
+  let call = (await state()).llamadas.at(-1);
+  assert.equal(call.to_id, "T12");
+  assert.ok(!call.opening.includes((await state()).workers.find(w => w.id === "T13").name));
+  response = await post("/api/llamadas", attendance("A06", "T13"));
+  assert.equal(response.status, 200);
+  assert.equal(response.json.transporte, "telefono");
+  assert.equal(dialedNumber, process.env.LLAMADA_NUMBER_A06);
+  call = (await state()).llamadas.at(-1);
+  assert.equal(call.to_id, "A06");
+  assert.ok(call.opening.includes((await state()).workers.find(w => w.id === "T13").name));
+});
 
 test("without the key the token route answers simulado and the call is labeled simulada", async () => {
   const { json } = await post("/api/llamadas/ejemplos/incidencia");

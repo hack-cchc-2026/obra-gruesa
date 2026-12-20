@@ -183,6 +183,7 @@ test("the voice agent declares every client action and its arguments", () => {
   const params = Object.fromEntries(CONFIG.tools.map(t => [t.name, Object.keys(t.parameters.properties)]));
   assert.deepEqual(Object.keys(params).sort(), Object.keys(ACTIONS).sort());
   assert.deepEqual(params, {
+    confirmar_recordatorio: [],
     mover_partida: ["finding_id", "nueva_hora", "option"],
     confirmar_accion: ["finding_id", "option"],
     descartar: ["finding_id", "nota"],

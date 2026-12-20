@@ -57,6 +57,28 @@ Las llamadas web esperan su turno por orden de llegada. Al colgar o rechazar, su
 El teléfono que contesta recibe una sesión privada para operar esa llamada. Un adicional requiere
 una llamada al jefe de obra. Cada llamada contestada permite pedir una sola conexión de voz.
 
+## Recordar el marcaje
+
+En **Mañana** de Recorridos o en `/llamada/qr`, elige a Pedro o Juanito. La tarja de Clorinda es
+simulada. El recordatorio toma solo la marca `SM` del día en escena (programado sin marcaje); no
+incluye licencias, descansos ni personas no programadas. **Recibido** deja constancia en la llamada,
+sin marcar asistencia.
+
+La torre lista las cuadrillas en `GET /api/llamadas/marcajes`. Para llamar, envía
+`POST /api/llamadas` con `{ "motivo": "marcaje_pendiente", "to_actor_id": "A06" }`. Si envías
+`"contexto": { "worker_id": "T12" }`, la torre intenta llamar solo a ese trabajador si tiene
+`LLAMADA_NUMBER_T12` autorizado y el transporte telefónico está listo. Si no, se lo recuerda al
+capataz. Para que suene su celular, configura `LLAMADA_NUMBER_A06` (Pedro) o
+`LLAMADA_NUMBER_A11` (Juanito). Para llamar al celular desde el QR, configura también
+`LLAMADA_TRANSPORTE=telefono`. En modo ensayo nunca se marca un número.
+
+Recorridos usa `TORRE_LLAMADAS_URL` (por defecto `http://127.0.0.1:4100`) para hablar con la
+torre. Define `TORRE_LLAMADAS_WEB_URL` si los enlaces a la pantalla y al teléfono deben usar otra
+dirección pública. Para permitir llamadas reales desde Mañana, abre Recorridos directamente en
+localhost y exporta la misma `LLAMADA_PASSWORD` en su proceso; el servidor no se la entrega al
+navegador. El acceso remoto a Recorridos solo inicia ensayos. Si la torre no está disponible, el
+recordatorio simulado se puede leer, oír y confirmar en la misma pestaña.
+
 ## Pantallas
 
 - `/llamada`: el teléfono del jurado. "Activar este teléfono" desbloquea el audio; al llamar suena
@@ -76,7 +98,7 @@ una llamada al jefe de obra. Cada llamada contestada permite pedir una sola cone
 1. Pon la llave en `src/.env` (gitignored): `ELEVENLABS_API_KEY=...`. El servidor carga `src/.env` al
    partir. La llave nunca sale del servidor: el navegador recibe solo un token WebRTC de corta vida, y
    solo después de contestar.
-2. Crea el agente: `cd src && node llamada/crear-agente.mjs`. Crea las 7 herramientas de cliente y el
+2. Crea el agente: `cd src && node llamada/crear-agente.mjs`. Crea las herramientas de cliente y el
    agente desde `agente.json`, y guarda sus ids en `src/.data/elevenlabs.json` (gitignored), donde el
    servidor los lee. Si se corre de nuevo, actualiza en vez de duplicar. Imprime solo los ids.
 3. Opcional: elige una voz chilena en la Voice Library de ElevenLabs, pon su id en `tts.voice_id` de

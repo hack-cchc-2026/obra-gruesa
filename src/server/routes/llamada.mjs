@@ -4,7 +4,7 @@
 // password of the screens.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { CONFIG, ElevenLabsError, conversationToken, phoneDestination, phoneReady, realCallReady } from "../../llamada/agente.mjs";
-import { ACTIVE, CallError, answerIncoming, cardActions, dispatch, endWebCall, llamar, resumePhoneCalls } from "../../llamada/servicio.mjs";
+import { ACTIVE, CallError, answerIncoming, attendanceCrews, cardActions, dispatch, endWebCall, llamar, resumePhoneCalls } from "../../llamada/servicio.mjs";
 import { EJEMPLOS } from "../../llamada/ejemplos.mjs";
 
 const WHO = ["agente", "persona"];
@@ -149,6 +149,12 @@ export const routes = [
         ejemplos: Object.entries(EJEMPLOS).map(([id, e]) => ({ id, nombre: e.nombre })),
       });
     }),
+  },
+  {
+    method: "GET", path: "/api/llamadas/marcajes",
+    handler: guarded((req, res, ctx) => ctx.send(200, {
+      cuadrillas: attendanceCrews(ctx.store.snapshot()),
+    })),
   },
   {
     // Body: an invocation of llamar(), or { finding_id } to call about a card of /manana.

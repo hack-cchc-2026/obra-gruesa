@@ -1364,6 +1364,76 @@ function renderSide() {
 }
 
 let tomorrowView;
+const attendance = { crews: [], busy: false, call: null, error: "" };
+
+function attendanceSection() {
+  const call = attendance.call;
+  return `<section class="sl avisos">
+    <h3>${icon("users", 18)}Marcajes pendientes de hoy</h3>
+    <p class="sl-note">Tarja simulada. Si no hay un número autorizado para el trabajador, la torre llama al capataz.</p>
+    ${attendance.crews.map(crew => `<div class="aviso">
+      <div class="av-main"><b>${esc(crew.nombre)}</b>
+        <small>${esc(new Intl.ListFormat("es-CL").format(crew.trabajadores.map(w => w.nombre)))}</small>
+        ${crew.trabajadores.map(worker => `<button class="tr-btn" data-marcaje="${esc(crew.id)}"
+          data-worker="${esc(worker.id)}" ${attendance.busy ? "disabled" : ""}>Avisar a ${esc(worker.nombre)}</button>`).join("")}
+      </div>
+      <button class="aviso-btn" data-marcaje="${esc(crew.id)}" ${attendance.busy ? "disabled" : ""}>
+        Llamar a ${esc(crew.nombre.split(" ")[0])}
+      </button>
+    </div>`).join("")}
+    <div role="status">
+      ${attendance.busy ? '<p class="sl-note">Iniciando llamada…</p>' : ""}
+      ${attendance.error ? `<p class="sl-note">${esc(attendance.error)}</p>` : ""}
+      ${call ? `<p class="sl-note"><b>${esc(call.resultado || (call.simulado ? "Llamada simulada" : "Llamada real iniciada"))}</b>
+        ${call.destinatario ? ` · ${esc(call.destinatario)}` : ""}</p>
+        ${call.apertura ? `<p class="sl-note">${esc(call.apertura)}</p>` : ""}
+        ${call.pantalla ? `<p><a class="tr-btn" href="${esc(call.pantalla)}" target="_blank" rel="noopener">Ver llamada</a>
+          ${call.transporte === "webrtc" ? `<a class="tr-btn" href="${esc(call.telefono)}" target="_blank" rel="noopener">Abrir teléfono de la demo</a>` : ""}</p>` : ""}
+        ${call.apertura && !call.resultado ? `<button class="tr-btn" id="confirmar-marcaje" ${attendance.busy ? "disabled" : ""}>Recibido</button>` : ""}
+      ` : ""}
+    </div>
+  </section>`;
+}
+
+async function loadAttendance() {
+  try {
+    const response = await fetch("/api/llamadas/marcajes");
+    if (!response.ok) throw new Error("No se pudo leer la tarja");
+    attendance.crews = (await response.json()).cuadrillas;
+  } catch {
+    attendance.error = "No se pudo leer la tarja.";
+  }
+  if (S.tab === "manana") renderTomorrow();
+}
+
+async function attendanceAction(crew, worker) {
+  if (attendance.busy) return;
+  attendance.busy = true;
+  attendance.error = "";
+  if (crew) attendance.call = null;
+  renderTomorrow();
+  try {
+    const base = "/api/llamadas/marcajes";
+    const response = await fetch(crew ? base : `${base}/${encodeURIComponent(attendance.call.llamada_id)}/confirmar`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      ...(crew && { body: JSON.stringify({ capataz_id: crew, worker_id: worker }) }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.mensaje || "No se pudo completar la llamada");
+    attendance.call = crew ? result : { ...attendance.call, ...result };
+    if (crew && result.apertura && "speechSynthesis" in window) {
+      const message = new SpeechSynthesisUtterance(result.apertura);
+      message.lang = "es-CL";
+      speechSynthesis.speak(message);
+    }
+  } catch (err) {
+    attendance.error = err.message;
+  } finally {
+    attendance.busy = false;
+    if (S.tab === "manana") renderTomorrow();
+  }
+}
+
 function renderTomorrow() {
   const av = avisos().map((m) => {
     const st = STATUS[m.status];
@@ -1382,7 +1452,7 @@ function renderTomorrow() {
   });
   $("#v-manana").innerHTML = tomorrowView(S.obra, programPlan(), S.decisions, S.manana, {
     esc, dayLabel, icon, changes: S.changes, confirmed: Boolean(S.aceptado),
-  }) +
+  }) + attendanceSection() +
     `<section class="sl avisos"><h3>${icon("whatsapp", 18)}Avisos para hoy<b>${av.length}</b></h3>
       <p class="sl-note">Mensajes simulados. Nada se envía.</p>
       ${av.length ? av.join("") : `<p class="sl-empty">${S.manana ? "Sin riesgos para mañana" : S.run || S.loading ? "Calculando los riesgos de mañana" : "Carga el recorrido en Fuentes para ver los avisos."}</p>`}
@@ -1788,6 +1858,7 @@ async function init() {
   const st = await (await fetch("/api/estado")).json();
   [{ tomorrowView }, schedule, panel, ag, planDia] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js"), import("./plan-dia.js")]);
   S.obra = st.obra;
+  loadAttendance();
   S.prev = st.recorridos.find((r) => r.id === "r1");
   S.modulos = st.modulos;
   byId = {
@@ -1820,11 +1891,13 @@ async function init() {
   $("#ejemplo").addEventListener("click", useExample);
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],[data-decision],#rv-again,#rv-auto,#rv-auto-stop,#gantt-mode,#report-btn,#ph-send,#ph-reply,#ph-next,#accept-btn");
+    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-marcaje],[data-close],[data-decision],#confirmar-marcaje,#rv-again,#rv-auto,#rv-auto-stop,#gantt-mode,#report-btn,#ph-send,#ph-reply,#ph-next,#accept-btn");
     if (!t) return;
     if (t.dataset.tab) showTab(t.dataset.tab);
     else if (t.dataset.pip) { if (S.auto) return; S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); $("#pips .on").focus({ preventScroll: true }); }
     else if (t.dataset.wa) followCard(t.dataset.wa);
+    else if (t.dataset.marcaje) attendanceAction(t.dataset.marcaje, t.dataset.worker);
+    else if (t.id === "confirmar-marcaje") attendanceAction();
     else if (t.dataset.close !== undefined) closePhone();
     else if (t.dataset.decision) decide(t.dataset.decision);
     else if (t.id === "rv-again") { S.reviewIdx = 0; renderRevisiones(true); }

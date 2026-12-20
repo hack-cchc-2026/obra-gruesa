@@ -158,7 +158,7 @@ test("the audit stores the counts for the header and what it crossed", async () 
   await post("/api/audit");
   const { audit } = (await state()).meta;
   assert.deepEqual(audit.counts, { en_riesgo: 3, confirmar: 0, depende: 2, listo: 0 });
-  assert.deepEqual(audit.read, { items: 5, constraints: 11, workers: 11, messages: 13 });
+  assert.deepEqual(audit.read, { items: 5, constraints: 11, workers: 15, messages: 13 });
 });
 
 test("a send made while the audit reads photos survives the audit", async () => {

@@ -28,12 +28,30 @@ const MOTIVOS = {
   restriccion_no_liberada: "una restricción pendiente",
   compromiso_en_riesgo: "un compromiso en riesgo para mañana",
   posible_adicional: "un trabajo fuera de programa de hoy",
+  marcaje_pendiente: "el marcaje de hoy",
 };
 const spokenMotivo = (m) => MOTIVOS[m] || String(m).replace(/_/g, " ");
 
 const ROLE_LABEL = {
-  oficina_tecnica: "oficina técnica", jefe_de_obra: "jefe de obra", capataz: "capataz", calidad: "calidad", bodega: "bodega",
+  oficina_tecnica: "oficina técnica", jefe_de_obra: "jefe de obra", capataz: "capataz", calidad: "calidad", bodega: "bodega", trabajador: "trabajador",
 };
+
+const pendingMarks = (state, foremanId) => state.workers.filter(w =>
+  w.foreman_id === foremanId && w.days?.[state.meta.date] === "SM");
+
+export function attendanceCrews(state) {
+  return state.actors.filter(a => a.role === "capataz").map(a => ({
+    id: a.id, nombre: a.name,
+    trabajadores: pendingMarks(state, a.id).map(w => ({ id: w.id, nombre: w.name })),
+  })).filter(crew => crew.trabajadores.length);
+}
+
+function attendanceContext(state, foreman, workerId) {
+  if (foreman.role !== "capataz") fail(400, "El destinatario debe ser el capataz de la cuadrilla");
+  const workers = pendingMarks(state, foreman.id).filter(w => workerId == null || w.id === workerId);
+  if (!workers.length) fail(409, "No hay marcajes pendientes para este destinatario");
+  return { workers, simulado: Boolean(state.meta.simulated) };
+}
 
 // --- context: what the torre knows in this call --------------------------------------------
 
@@ -68,6 +86,18 @@ async function readContext(state, contexto = {}) {
 
 /** The facts the torre says and the big screen shows. */
 function facts(ctx) {
+  if (ctx.attendance) {
+    const { workers, direct, simulado } = ctx.attendance;
+    const names = new Intl.ListFormat("es-CL").format(workers.map(w => w.name));
+    const reminder = direct ? "recuerda que falta tu marcaje de hoy"
+      : `recuerda que ${names} no ${workers.length === 1 ? "ha marcado" : "han marcado"} hoy`;
+    return {
+      chip: simulado ? "Tarja simulada" : "Tarja", title: "Marcaje pendiente", big: null, small: "",
+      principal: simulado ? `en esta tarja simulada, ${reminder}` : reminder,
+      propuesta: "", lines: [`${simulado ? "Tarja simulada" : "Tarja de hoy"}: ${reminder}.`],
+      evidence: workers.map(w => ({ kind: "tarja", ref: w.id, label: `${w.name} · Sin marcaje` })),
+    };
+  }
   if (ctx.finding) {
     const c = ctx.finding;
     const option = c.options?.find((o) => o.recommended) || null;
@@ -145,6 +175,18 @@ function sendWhatsApp(store, to_id, text, finding_id) {
 }
 
 export const ACTIONS = {
+  confirmar_recordatorio: {
+    decision: true,
+    offer: (ctx) => ctx.attendance && {
+      args: {}, boton: "Recibido", dice: "Recibido.",
+      pregunta: "¿Me confirmas que recibiste el recordatorio?",
+      describe: "confirmar_recordatorio(): registrar que recibiste el recordatorio, sin cambiar la tarja",
+    },
+    run: () => ({
+      result: "Quedó registrado que recibiste el recordatorio. La tarja sigue igual",
+      outcome: { estado: "confirmado", titulo: "Recordatorio recibido", detalle: "La tarja sigue igual." },
+    }),
+  },
   mover_partida: {
     decision: true,
     offer: (ctx) => {
@@ -430,9 +472,23 @@ const outboundOpening = ({ obra, nombre, motivo, f, pregunta }) => [
 export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_permitidas = [], transporte = null, ensayo = false, to_number = null } = {}, store = boundStore) {
   if (!store) throw new Error("llamar() necesita el store: pásalo o llama a bindStore() al partir");
   const state = store.snapshot();
-  const to = state.actors.find((a) => a.id === to_actor_id);
+  let to = state.actors.find((a) => a.id === to_actor_id);
   if (!to) throw new CallError(400, "Falta a quién llamar (to_actor_id)");
   if (!motivo) throw new CallError(400, "Falta el motivo de la llamada");
+  let attendance;
+  if (motivo === "marcaje_pendiente") {
+    const workerId = contexto?.worker_id;
+    attendance = attendanceContext(state, to, workerId);
+    const worker = workerId != null ? attendance.workers[0] : null;
+    const canDial = !ensayo && transporte !== "webrtc" && phoneReady();
+    if (worker && canDial && phoneDestination(worker)) {
+      to = { ...worker, role: "trabajador" };
+      attendance.direct = true;
+    }
+    transporte = canDial && phoneDestination(to) ? "telefono" : "webrtc";
+    acciones_permitidas = ["confirmar_recordatorio"];
+    contexto = workerId == null ? {} : { worker_id: workerId };
+  }
   const unknown = acciones_permitidas.filter((a) => !ACTIONS[a]);
   if (unknown.length) throw new CallError(400, `Acciones desconocidas: ${unknown.join(", ")}`);
   transporte = transporte || defaultTransport(to, ensayo);
@@ -450,7 +506,7 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   if (acciones_permitidas.includes("registrar_adicional") && to.role !== "jefe_de_obra") {
     throw new CallError(403, "Solo el jefe de obra puede registrar un adicional por llamada");
   }
-  const ctx = await readContext(state, contexto);
+  const ctx = attendance ? { attendance } : await readContext(state, contexto);
   // Facts the calling piece guarantees, e.g. D6: "si a las 13:00 el protocolo sigue pendiente, la torre vuelve a llamar".
   const notes = Array.isArray(contexto.notas) ? contexto.notas.filter((n) => typeof n === "string" && n.trim()) : [];
   const script = callScript(state, to, { motivo, ctx, notes, acciones_permitidas, opening: outboundOpening });

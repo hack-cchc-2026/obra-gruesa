@@ -36,6 +36,7 @@
   const who = (call) => `${call.to_nombre}${call.to_rol ? `, ${call.to_rol}` : ""}`;
   const evIcon = (k) => Icon(k === "audio" ? "mic" : k === "tarja" ? "table" : k === "restriccion" ? "lock" : k === "programa" ? "calendar" : "chat", 22);
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const telephoneResults = { no_answer: "No contestó", voicemail: "Buzón de voz", busy: "Ocupado", failed: "La llamada falló" };
   const qrHtml = qrSvg(phoneUrl);
 
   function side() {
@@ -100,7 +101,7 @@
         <div class="hero center">
           <div class="bell">${Icon("phone", 96)}</div>
           <h1>Llamando a ${esc(call.to_nombre)}…</h1>
-          <p class="lead">${esc(cap(call.to_rol))} · por ${esc(call.motivo)}</p>
+          <p class="lead">${esc(cap(call.to_rol))} · por ${esc(call.motivo)}${call.celular ? ` · Celular •••• ${esc(call.celular)}` : ""}</p>
         </div>`;
     }
     if (call.status === "en_curso") {
@@ -114,7 +115,7 @@
       <div class="result ${ok ? "ok" : "no"}">
         <span class="seal">${Icon(ok ? "check" : "x", 56)}</span>
         <div>
-          <h1>${esc(o?.titulo || "La llamada terminó sin decisión")}</h1>
+          <h1>${esc(o?.titulo || telephoneResults[call.call_result] || "La llamada terminó sin decisión")}</h1>
           ${o?.destacado ? `<p class="respaldo">${esc(o.destacado)}</p>` : ""}
           ${o?.detalle ? `<p>${esc(o.detalle)}</p>` : ""}
           ${o?.aviso ? `<p class="note">${esc(o.aviso)}</p>` : ""}
@@ -132,7 +133,7 @@
   function render() {
     const mode = document.getElementById("mode");
     mode.className = `mode ${simulated() ? "sim" : "real"}`;
-    mode.textContent = simulated() ? "Llamada simulada" : "Llamada real · voz de ElevenLabs";
+    mode.textContent = simulated() ? "Llamada simulada" : current()?.transporte === "telefono" ? "Llamada real al celular" : "Llamada real · voz de ElevenLabs";
     document.getElementById("side").innerHTML = side();
     document.getElementById("stage").innerHTML = stage();
     document.getElementById("ring")?.addEventListener("click", ring);
