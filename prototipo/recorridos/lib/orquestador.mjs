@@ -292,16 +292,15 @@ export function validarRespuesta(answer, cards, observaciones, obra) {
  */
 export function createOrquestador({ obra, ask, eventos, emit, contexto = () => ({}) }) {
   let state = emptyState();
-  let queue = Promise.resolve();
-  let pendientes = 0;
 
   function emptyState() {
-    return { observaciones: [], fuentes: [], changes: [], planificacion: null, revisiones: [], cruces: [], conclusiones: [], razonamiento: null };
+    return { queue: Promise.resolve(), pendientes: 0, observaciones: [], fuentes: [], changes: [], planificacion: null, revisiones: [], cruces: [], conclusiones: [], razonamiento: null };
   }
 
-  const vigentes = () => ({ revisiones: state.revisiones, cruces: state.cruces, conclusiones: state.conclusiones, razonamiento: state.razonamiento, pendientes });
+  const vigentes = () => ({ revisiones: state.revisiones, cruces: state.cruces, conclusiones: state.conclusiones, razonamiento: state.razonamiento, pendientes: state.pendientes });
 
-  async function reason(entrega) {
+  async function reason(entrega, session) {
+    if (session !== state) return vigentes();
     const tipo = entrega.agente;
     const nuevas = entrega.observaciones ?? [];
     const fuentes = fuentesDe(entrega);
@@ -318,6 +317,9 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
       state.observaciones = state.observaciones.filter((o) => o.agente === "video");
       state.fuentes = state.fuentes.filter((f) => f.tipo === "video");
       state.planificacion = null;
+      state.cruces = [];
+      state.conclusiones = [];
+      state.razonamiento = null;
     }
 
     const { planItems = [], decisiones = null } = contexto();
@@ -342,9 +344,11 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
     let source = "reglas";
     try {
       const answer = await ask({ system: SYSTEM, prompt: JSON.stringify(input, null, 2), schema: SCHEMA, cacheKey });
+      if (session !== state) return vigentes();
       source = calls.findLast((c) => c.cacheKey === cacheKey)?.path === "cache" ? "cache" : "modelo";
       checked = validarRespuesta(answer, touched, state.observaciones, obra);
     } catch (e) {
+      if (session !== state) return vigentes();
       console.error(`[orquestador] ${e.message}`);
       eventos.orquestador(`Sin modelo (${e.message}). Uso las reglas.`, []);
     }
@@ -379,9 +383,10 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
 
   return {
     onEntrega(entrega) {
-      pendientes += 1;
-      const run = queue.then(() => reason(entrega)).finally(() => { pendientes -= 1; });
-      queue = run.catch(() => {});
+      const session = state;
+      session.pendientes += 1;
+      const run = session.queue.then(() => reason(entrega, session)).finally(() => { session.pendientes -= 1; });
+      session.queue = run.catch(() => {});
       return run;
     },
     /** Forgets every source except the video and reviews the remaining cards again. */

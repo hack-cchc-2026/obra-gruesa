@@ -103,3 +103,56 @@ test("a new report only sends the cards it touches to the model", async () => {
   await again.onEntrega({ agente: "whatsapp", observaciones: [{ ...marcela, id: "obs-whatsapp-nueva", texto: "Segunda mano lista." }] });
   assert.deepEqual(seen, [["C11"]]);
 });
+
+test("removing sources without a walkthrough clears reviews, crossings and conclusions", async () => {
+  const report = await registro.porTipo("whatsapp").procesar({ nombre: "ejemplo", ejemplo: true }, { now: () => new Date(), paso: () => {} });
+  const ask = async () => ({
+    cruces: [{ texto: "Cruce de ejemplo", observacion_ids: report.observaciones.slice(0, 2).map((o) => o.id) }],
+    conclusiones: ["Conclusión de ejemplo"],
+  });
+  const orq = createOrquestador({ obra, ask, eventos: silent, emit: () => {} });
+  const empty = orq.vigentes();
+  await orq.onEntrega({ agente: "whatsapp", ...report });
+  const { revisiones, cruces, conclusiones } = orq.vigentes();
+  assert.ok(revisiones.length && cruces.length && conclusiones.length);
+  await orq.quitarFuentes();
+  assert.deepEqual(orq.vigentes(), empty);
+});
+
+test("removing sources keeps the walkthrough and reviews it again", async () => {
+  const orq = await demo(async () => ({}));
+  const video = orq.observaciones().filter((o) => o.agente === "video");
+  await orq.quitarFuentes();
+  assert.deepEqual(orq.observaciones(), video);
+  const { revisiones } = orq.vigentes();
+  assert.ok(revisiones.length > 0);
+  assert.ok(revisiones.every((r) => r.change_id && !r.recomendacion.fuente_ids.length));
+});
+
+test("reset discards active and queued deliveries and allows a new walkthrough", async () => {
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const updates = [];
+  const ask = () => {
+    started.resolve();
+    return response.promise;
+  };
+  const orq = createOrquestador({ obra, ask, eventos: silent, emit: (_, data) => updates.push(data) });
+  const empty = orq.vigentes();
+  const video = { agente: "video", observaciones: observacionesDeVideo(run.changes, r2), cambios: run.changes };
+  const active = orq.onEntrega(video);
+  await started.promise;
+  const queued = orq.onEntrega(video);
+  orq.reiniciar();
+  assert.deepEqual(orq.vigentes(), empty);
+  response.resolve({});
+  await Promise.all([active, queued]);
+  assert.deepEqual(orq.observaciones(), []);
+  assert.deepEqual(orq.vigentes(), empty);
+  assert.equal(updates.length, 0);
+
+  await orq.onEntrega(video);
+  assert.ok(orq.vigentes().revisiones.length > 0);
+  assert.equal(orq.vigentes().pendientes, 0);
+  assert.equal(updates.length, 1);
+});
