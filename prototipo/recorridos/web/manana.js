@@ -46,6 +46,7 @@ export function tomorrowPlan(obra, plan, decisions, risks, { changes = [], confi
     }
     const coordination = new Set();
     for (const reason of card?.reasons || []) {
+      if (reason.type === "bloqueo_informado") blockers.push(reason.text);
       if (reason.type === "acceso_bloqueado") coordination.add("coordinar el acceso");
       if (reason.type === "doble_asignacion") coordination.add("confirmar la cuadrilla");
       if (reason.type === "adelantado_baja_confianza") coordination.add("confirmar el avance");
