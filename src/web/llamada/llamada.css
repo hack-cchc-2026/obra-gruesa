@@ -40,7 +40,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .consent { margin: 0; font-size: 14px; color: var(--ink-3); text-align: center; }
 .consent.dark { color: var(--on-dark-2); margin-top: auto; }
 
-.screen.standby { background: var(--dark); color: #5f5b55; justify-content: center; gap: 14px; }
+.screen.standby { background: var(--dark); color: #8a857d; justify-content: center; gap: 14px; }
 .ava.xs { width: 34px; height: 34px; border-width: 1.5px; opacity: .45; }
 .ready { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
 .ready .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-dot); opacity: .55; animation: blink 2.4s infinite; }

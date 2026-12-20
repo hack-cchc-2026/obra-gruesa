@@ -11,6 +11,7 @@
     return;
   }
   const Tono = await import("/llamada/tono.mjs");
+  const Pantalla = await import("/llamada/pantalla.mjs");
   const live = await Live.connect();
   const esc = Live.esc;
   const ui = {
@@ -62,23 +63,8 @@
     navigator.vibrate?.(0);
   }
 
-  // Safari on iOS keeps the lock in Home Screen web apps only from 18.4 (MDN browser-compat-data).
-  async function keepScreenOn() {
-    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
-    try {
-      const lock = await navigator.wakeLock.request("screen");
-      ui.screenOn = true;
-      lock.addEventListener("release", () => { ui.screenOn = false; });
-    } catch (err) {
-      ui.screenOn = false;
-      console.warn("Wake Lock:", err.message);
-    }
-    render();
-  }
   document.addEventListener("visibilitychange", () => {
-    if (!ui.armed || document.visibilityState !== "visible") return;
-    wakeAudio();
-    keepScreenOn();
+    if (ui.armed && document.visibilityState === "visible") wakeAudio();
   });
 
   function spanishVoice() {
@@ -230,7 +216,10 @@
     if ("speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(""));
     ui.armed = true;
     render();
-    keepScreenOn();
+    Pantalla.screenKeeper(navigator, document, (on) => {
+      ui.screenOn = on;
+      render();
+    }).request();
   }
 
   // --- screens -------------------------------------------------------------------------------
