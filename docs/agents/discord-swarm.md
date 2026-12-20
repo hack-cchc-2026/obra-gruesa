@@ -292,8 +292,9 @@ running session does not re-read a file it already read.
   message to a subagent gives the human's words, what to read, its files, the evidence to post, its
   worktree, and its first action. Tell it to read its thread between steps.
 - At checkpoints, post one measured CPU and RAM sample per host in `#agent-status` (Chile time,
-  percentages, units). Call `report_usage` for account quotas; write "cuota desconocida" when no
-  measurement exists.
+  percentages, units). Call `report_usage` for account quotas. When it returns "Nothing posted",
+  post nothing else about usage (no `send_message` by hand), do not retry, and put the handoff notes
+  you meant for its `memory` in your work thread.
 - Assign by confirmed capacity. Ask before running costly work, opening windows, or recording the
   screen on another person's laptop: get the owner's OK first.
 - One viewer/capture slot per laptop; the holder releases it by name.
