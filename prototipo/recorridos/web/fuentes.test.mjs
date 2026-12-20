@@ -60,7 +60,8 @@ test("a WhatsApp chat is one box per upload, with the observations of all its me
   const obra = JSON.parse(await readFile(new URL("../data/obra.json", import.meta.url), "utf8"));
   let data = emptyFuentes();
   const subidas = [];
-  for (const [entrada, h] of [[{ nombre: "ejemplo", ejemplo: true }, 9], [{ nombre: "chat-obra.txt" }, 20], [{ nombre: "chat-obra.txt" }, 21]]) {
+  const chat = { nombre: "chat-obra.txt", contenido: "21/12/26, 14:10 - Marcela Díaz: P03 quedó al 30%.\n21/12/26, 14:11 - Jorge Muñoz: P04 quedó terminado." };
+  for (const [entrada, h] of [[{ nombre: "ejemplo", ejemplo: true }, 9], [chat, 20], [chat, 21]]) {
     const r = await procesar(entrada, { obra, now: () => new Date(at(h)), paso() {} });
     const leidas = fuentesDe(r);
     subidas.push(r);

@@ -56,7 +56,7 @@ const sameDecisions = (a = {}, b = {}) => {
 };
 // The cards made only from the other sources, as the page builds them from the orchestrator's revisiones
 // (app.js cardFromRevision): no change of the walkthrough behind them.
-const reportCards = (revisiones = []) => revisiones.filter((r) => !r.change_id).map((r) => ({ id: r.id, item_id: r.item_id ?? null, to: r.cambio?.a ?? null }));
+const reportCards = (revisiones = []) => revisiones.filter((r) => !r.change_id).map((r) => ({ id: r.id, item_id: r.item_id ?? null, to: r.cambio?.a ?? null, avance_pct: r.avance_pct }));
 
 /**
  * reporteDiario({ obra, state, fuentes, vigentes, decisiones, observaciones }) → the report's data.
@@ -132,7 +132,8 @@ export function reporteDiario({ obra, state = {}, fuentes = {}, vigentes = {}, d
       .map((p) => ({ partida: item(p.item_id)?.name ?? "Partida", texto: `${CASO[p.caso] ?? ""}${p.meta ? ` Meta: ${sentence(p.meta)}` : ""}`.trim() })),
   ];
 
-  const avisos = (reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana, decisions: decided }) ?? [])
+  const avisos = (reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana, decisions: decided,
+    observaciones: observaciones.filter((o) => o.agente === "whatsapp" && !o.simulado) }) ?? [])
     .filter((a) => a.status !== "listo")
     .map((a) => ({
       partida: item(a.item_id)?.name ?? "Partida", estado: MANANA[a.status] ?? a.status,

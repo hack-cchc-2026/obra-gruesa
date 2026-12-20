@@ -19,10 +19,11 @@ const AGENTES = { orden_compra: ordenCompra, plano, gantt, planificacion, foto, 
 for (const [tipo, mod] of Object.entries(AGENTES)) {
   test(`${tipo}: the example gives its source and valid observations, and logs its steps`, async () => {
     assert.equal(mod.agente.tipo, tipo);
-    assert.equal(mod.agente.simulado, true);
+    assert.equal(mod.agente.simulado, tipo !== "whatsapp");
     const publicados = [];
     const { fuente, observaciones, pasos } = await mod.procesar(ejemplo, ctx(publicados));
     assert.equal(fuente.tipo, tipo);
+    assert.equal(fuente.simulado, true);
     assert.ok(observaciones.length > 0);
     for (const o of observaciones) {
       assert.deepEqual(validarObservacion(o), [], `${o.id}: ${validarObservacion(o).join("; ")}`);

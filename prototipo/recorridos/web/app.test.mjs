@@ -9,6 +9,24 @@ import * as planDiaModule from "./plan-dia.js";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("review evidence plays an uploaded video while preserving a frame-only fallback", () => {
+  const args = {
+    change: { front_id: "F1" }, evidence: [], sources: { fuentes: [] }, obra: { actors: [], items: [], fronts: [] },
+    frame: "/t003.jpg", time: "0:04", observed: "Pasarela despejada",
+  };
+  const options = { obra: args.obra, esc: (value) => value };
+  const [video] = panelModule.cardSources({ ...args, video: "/video.mp4" });
+  assert.equal(video.titulo, "Video del recorrido");
+  assert.match(panelModule.sourceContent(video, options), /<video controls .*src="\/video\.mp4" poster="\/t003\.jpg"/);
+  const [frame] = panelModule.cardSources(args);
+  assert.match(frame.titulo, /^Cuadro del recorrido/);
+  assert.match(panelModule.sourceContent(frame, options), /<img src="\/t003\.jpg"/);
+  const [manual] = panelModule.cardSources({ ...args, frame: null, video: "/video.webm" });
+  assert.equal(manual.context, true);
+  assert.equal(manual.texto, null);
+  assert.deepEqual(panelModule.cardSources({ ...args, frame: null }), []);
+});
+
 test("the mosaic and scanner show only frames classified as public", () => {
   const tiles = [];
   const scanner = {};
@@ -498,6 +516,22 @@ test("partidas reported only by other sources become cards, without frames for b
   ]);
 });
 
+test("a WhatsApp-only blocker renders without an observed video state", async () => {
+  const { context, elements } = pageContext({ LIB: await import("../lib/recomendar.mjs") });
+  runInContext(`
+    R = LIB;
+    const task = { id: "P07", name: "Tabiquería", front_id: "F09" };
+    const zone = { id: "F09", name: "Oficina" };
+    S.obra = { today: "2026-12-21", items: [task], fronts: [zone] };
+    byId = { items: { P07: task }, fronts: { F09: zone } };
+    S.fuentes.evidencias = [{ item_id: "P07", dice: "bloqueado", texto: "Faltan placas." }];
+    for (const el of [$("#wipe"), $("#rv-card")]) el.classList = { toggle() {}, remove() {} };
+    renderReviewCard(false);
+  `, context);
+  assert.match(elements.get("#wipe-after").innerHTML, /solo lo informan otras fuentes/);
+  assert.match(elements.get("#rv-body").innerHTML, /Faltan placas/);
+});
+
 test("a change left por revisar keeps the partida's previous state and colors its frente", () => {
   const { context, run } = pageContext();
   const pu = run(`effectivePlan({
@@ -512,6 +546,38 @@ test("a change left por revisar keeps the partida's previous state and colors it
   assert.deepEqual(pu.unplanned, []);
   runInContext(`var zoneData = { changes: [{ id: "C1", front_id: "F03", kind: "partida", to: "terminado" }], planItems: [], decisions: { C1: "por_revisar" }, frontOfItem: () => null };`, context);
   assert.equal(run(`zoneStatus("F03", zoneData)`), "por_revisar");
+});
+
+test("accepting a WhatsApp progress card sends the reported percentage to the server", async () => {
+  const { procesar } = await import("../lib/agentes/whatsapp.mjs");
+  const { evidenciasDe, porReglas } = await import("../lib/orquestador.mjs");
+  const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
+  const { observaciones, mensajes } = await procesar({ texto: "La partida quedó al 35%.", item_id: "P07" }, {
+    obra, now: () => new Date("2026-12-21T20:00:00Z"), paso() {},
+  });
+  const card = { id: "fuentes-P07", kind: "partida", item_id: "P07" };
+  const revision = porReglas(card, { observaciones, fuentes: mensajes, changes: [] });
+  assert.equal(revision.avance_pct, 35);
+  let saved;
+  const fetch = (url, options) => {
+    if (url !== "/api/plan/aceptar") return new Promise(() => {});
+    saved = JSON.parse(options.body).plan_aceptado;
+    return Promise.resolve({ ok: true, json: async () => ({ accepted_by: "A01" }) });
+  };
+  const { context, run } = pageContext({ obra, revision, evidencia: evidenciasDe(observaciones, mensajes), LIB: await import("../lib/recomendar.mjs"), fetch });
+  runInContext(`
+    R = LIB;
+    S.obra = obra;
+    byId.items = Object.fromEntries(obra.items.map(i => [i.id, i]));
+    S.plan_update = { items: [], constraints: [], unplanned: [] };
+    S.decisions["fuentes-P07"] = "aceptado";
+    S.fuentes.evidencias = evidencia;
+  `, context);
+  assert.equal(run("programPlan().items[0].seen_progress"), 35);
+  runInContext("S.fuentes.evidencias = []; S.orq = { revisiones: [revision] }; showTab = () => {}", context);
+  assert.equal(run("programPlan().items[0].seen_progress"), 35);
+  await runInContext("acceptPlan()", context);
+  assert.equal(saved.items[0].seen_progress, 35);
 });
 
 test("an accepted report from the other sources sets the stamp; por revisar and rejected do not", () => {

@@ -60,6 +60,7 @@ export function withVideo(payload, walkthrough, now = new Date()) {
     recibido_at: now.toISOString(),
     autor_id: walkthrough.author_id ?? null,
     archivo: walkthrough.file ?? null,
+    ...(walkthrough.media && { media: walkthrough.media }),
     simulado: false,
   };
   return merge(payload, { fuentes: [fuente] });
