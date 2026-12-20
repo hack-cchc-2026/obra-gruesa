@@ -1848,7 +1848,7 @@ async function init() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S.phone) return closePhone();
     if (e.key === "Escape" && S.auto) { S.auto.stop = true; return; }
-    if (S.tab !== "revisiones" || S.phone || e.target.matches("textarea, input")) return;
+    if (S.tab !== "revisiones" || S.phone || e.target.matches("textarea, input") || e.target.closest("#rv-body")) return;
     if (e.key === "ArrowRight") decide("aceptado");
     if (e.key === "ArrowLeft") decide("rechazado");
     if (e.key === "ArrowDown" && revisionesMode() === "review") { e.preventDefault(); decide("por_revisar"); }

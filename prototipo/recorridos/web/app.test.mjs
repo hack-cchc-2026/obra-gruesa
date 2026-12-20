@@ -226,6 +226,50 @@ const GANTT_SETUP = `
   };
 `;
 
+function reviewKeyboard() {
+  const { context, run } = pageContext({ setTimeout: (fn) => fn() });
+  let keydown;
+  context.document.addEventListener = (type, listener) => {
+    if (type === "keydown") keydown = listener;
+  };
+  const start = app.indexOf('  document.addEventListener("keydown",');
+  const end = app.indexOf('  addEventListener("resize",', start);
+  assert.ok(start >= 0 && end > start);
+  runInContext(app.slice(start, end), context);
+  runInContext(`
+    S.tab = "revisiones";
+    S.changes = ["A", "B"].map((id) => ({ id, front_id: "F01", verdict: "avance" }));
+    $("#rv-card").classList = { add() {} };
+    renderRevisiones = renderTabbar = () => {};
+  `, context);
+  return { keydown, run };
+}
+
+test("arrow keys in review evidence preserve native scrolling and do not decide the card", () => {
+  for (const key of ["ArrowDown", "ArrowLeft", "ArrowRight"]) {
+    const { keydown, run } = reviewKeyboard();
+    let prevented = false;
+    keydown({
+      key,
+      target: { matches: () => false, closest: (selector) => selector === "#rv-body" ? {} : null },
+      preventDefault() { prevented = true; },
+    });
+    assert.deepEqual(run("S.decisions"), {}, key);
+    assert.equal(run("S.reviewIdx"), 0, key);
+    assert.equal(prevented, false, key);
+  }
+});
+
+test("review arrow shortcuts still decide when focus is outside the evidence", async () => {
+  for (const [key, expected] of [["ArrowDown", "por_revisar"], ["ArrowLeft", "rechazado"], ["ArrowRight", "aceptado"]]) {
+    const { keydown, run } = reviewKeyboard();
+    keydown({ key, target: { matches: () => false, closest: () => null }, preventDefault() {} });
+    await Promise.resolve();
+    assert.deepEqual(run("S.decisions"), { A: expected });
+    assert.equal(run("S.reviewIdx"), 1);
+  }
+});
+
 test("future readings without a mark render without a stamp, in both views", () => {
   const { context, elements } = pageContext();
   runInContext(`${GANTT_SETUP} renderGantt();`, context);
