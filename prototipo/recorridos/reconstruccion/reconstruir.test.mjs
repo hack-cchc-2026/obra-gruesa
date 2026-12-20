@@ -38,3 +38,15 @@ with TemporaryDirectory() as directory:
   assert.ifError(run.error);
   assert.equal(run.status, 0, run.stderr);
 });
+
+test("global mapping reports its optional dependency when PyCOLMAP is missing", (t) => {
+  const run = spawnSync("python3", ["-B", "-S", "-c", `
+from reconstruir import global_models
+
+global_models(None, None, None, 1)
+`], { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" });
+  if (run.error?.code === "ENOENT") return t.skip("python3 no está instalado");
+  assert.ifError(run.error);
+  assert.equal(run.status, 1);
+  assert.equal(run.stderr.trim(), "El modo --global requiere pycolmap 4.2.1. Consulta README.md.");
+});

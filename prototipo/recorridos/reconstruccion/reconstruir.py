@@ -26,6 +26,37 @@ def publish_model(source, destination):
         pending.replace(destination)
 
 
+def global_models(images, db, sparse, threads):
+    try:
+        import pycolmap
+    except ImportError:
+        raise SystemExit("El modo --global requiere pycolmap 4.2.1. Consulta README.md.") from None
+
+    extraction = pycolmap.FeatureExtractionOptions(num_threads=threads)
+    extraction.sift.peak_threshold = .003
+    pycolmap.extract_features(db, images, camera_mode=pycolmap.CameraMode.SINGLE,
+                              extraction_options=extraction, device=pycolmap.Device.cpu)
+    pycolmap.match_sequential(db, pycolmap.FeatureMatchingOptions(num_threads=threads, guided_matching=True),
+                             pycolmap.SequentialPairingOptions(overlap=14, num_threads=threads), device=pycolmap.Device.cpu)
+    mapping = pycolmap.GlobalPipelineOptions(num_threads=threads, random_seed=42)
+    mapping.mapper.global_positioning.use_gpu = False
+    mapping.mapper.bundle_adjustment.ceres.use_gpu = False
+    mapping.mapper.min_tri_angle_deg = .75
+    mapping.mapper.retriangulation.min_angle = .75
+    pycolmap.global_mapping(db, images, sparse, mapping)
+
+
+def incremental_models(images, db, sparse, inputs, threads):
+    run("colmap", "feature_extractor", "--database_path", db, "--image_path", images,
+        "--ImageReader.single_camera", "1", "--SiftExtraction.use_gpu", "0",
+        "--SiftExtraction.num_threads", threads)
+    matcher = "exhaustive_matcher" if inputs <= 100 else "sequential_matcher"
+    run("colmap", matcher, "--database_path", db, "--SiftMatching.use_gpu", "0",
+        "--SiftMatching.num_threads", threads)
+    run("colmap", "mapper", "--database_path", db, "--image_path", images,
+        "--output_path", sparse, "--Mapper.num_threads", threads, "--Mapper.min_model_size", "3")
+
+
 def reconstruct(args, work):
     images = args.input.resolve()
     if not images.is_dir():
@@ -41,14 +72,10 @@ def reconstruct(args, work):
     db = work / "frames.db"
     sparse = work / "sparse"
     sparse.mkdir()
-    run("colmap", "feature_extractor", "--database_path", db, "--image_path", images,
-        "--ImageReader.single_camera", "1", "--SiftExtraction.use_gpu", "0",
-        "--SiftExtraction.num_threads", args.threads)
-    matcher = "exhaustive_matcher" if inputs <= 100 else "sequential_matcher"
-    run("colmap", matcher, "--database_path", db, "--SiftMatching.use_gpu", "0",
-        "--SiftMatching.num_threads", args.threads)
-    run("colmap", "mapper", "--database_path", db, "--image_path", images,
-        "--output_path", sparse, "--Mapper.num_threads", args.threads, "--Mapper.min_model_size", "3")
+    if args.global_mapper:
+        global_models(images, db, sparse, int(args.threads))
+    else:
+        incremental_models(images, db, sparse, inputs, args.threads)
     models = []
     for model in sorted(sparse.iterdir()):
         if not (model / "images.bin").is_file():
@@ -98,6 +125,8 @@ def main():
     parser.add_argument("--anchor", help="Nombre de un cuadro que deba pertenecer al tramo reconstruido")
     parser.add_argument("--max-faces", type=int, default=55000)
     parser.add_argument("--full", action="store_true", help="Usa la resolución completa para la malla densa; tarda más en CPU")
+    parser.add_argument("--global", dest="global_mapper", action="store_true",
+                        help="Usa el mapeador global de PyCOLMAP en CPU")
     parser.add_argument("--align", nargs=5, type=float, metavar=("ESCALA", "GIRO", "X", "Y", "Z"),
                         help="Escala, giro en grados y traslación XYZ de glTF para un piso calibrado")
     args = parser.parse_args()

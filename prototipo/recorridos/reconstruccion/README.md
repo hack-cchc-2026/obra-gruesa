@@ -38,12 +38,29 @@ pisos. Revisa los insumos **y** las texturas antes de servirlos; excluye los
 dormitorios amoblados y cualquier otro contenido privado. No publiques los
 videos ni las mallas por defecto.
 
+Si el mapeador incremental no conecta un tramo, prueba el mapeador global
+de [COLMAP/PyCOLMAP](https://github.com/colmap/colmap), sucesor de GLOMAP.
+Con los ejecutables anteriores en PATH, instala `pycolmap==4.2.1` en un
+entorno Python y usa `--global` con esa misma versión de Python:
+
+```sh
+python -m pip install pycolmap==4.2.1
+python reconstruccion/reconstruir.py --global /ruta/cuadros-revisados /ruta/modelo.glb
+```
+
+Este modo usa SIFT y emparejamiento secuencial en CPU; no calibra la malla
+al plano ni garantiza que los cuadros registrados produzcan una buena textura.
+
 Ejecuta `node server.mjs`, carga el recorrido y abre **Leer → Vista 3D**.
 Para un video subido, usa el ID que devuelve la carga en vez de `r2`.
 `RECONSTRUCTIONS_DIR` permite guardar los modelos fuera del repositorio
 sin cambiar esa estructura. El botón **Ver esquema** vuelve a los frentes.
-La malla sin calibrar permite orbitar y moverse desde una cámara registrada,
-a la altura de esa toma; no simula pisos donde falta geometría.
+**Ubicar** se puede arrastrar sobre el plano o la Vista 3D; en pantalla táctil,
+toca el botón y luego el punto de entrada. Desde el plano 2D se entra al
+esquema, no a una malla que aún no comparte sus coordenadas. Sobre la malla,
+pulsa el suelo para avanzar a una posición registrada cercana o usa las
+flechas para seguir el recorrido. Arrastra para mirar; WASD y E/Q siguen
+disponibles. La malla no simula colisiones ni pisos que no se filmaron.
 
 Para mostrar los frentes sobre la malla, verifica puntos de control de un solo
 piso, calibra la malla con `--align ESCALA GIRO X Y Z` y guárdala como
@@ -56,12 +73,14 @@ Los GLB generados no se versionan.
 
 ## Material de Clorinda
 
-El repositorio contiene JPEG cada dos segundos de ambos recorridos, no los
-MP4 originales. Las pruebas con esos JPEG no registraron un tramo conectado
-utilizable en COLMAP, por lo que no se incluye una malla de Clorinda. Para
-reintentar, usa el video original con permiso, recorta el contenido privado
-antes de reconstruir y extrae cuadros a mayor frecuencia. La app conserva
-el esquema mientras no exista una malla del recorrido.
+Con los MP4 originales autorizados, reconstruye tramos con traslape y sin
+contenido privado. No uses los JPEG de ejemplo cada dos segundos: no
+registraron un tramo útil en COLMAP. Para comparar el acceso y la escalera
+en el recorrido de ejemplo, guarda las dos reconstrucciones aprobadas
+como `r1/modelo.glb` (Antes) y `r2/modelo.glb` (Después) bajo
+`RECONSTRUCTIONS_DIR`. El selector cambia solo la captura 3D: los estados
+y la evidencia siguen correspondiendo al recorrido leído. Las mallas
+no calibradas se muestran por separado; no se supone que estén alineadas.
 
 ## Por qué estas herramientas
 
