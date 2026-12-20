@@ -5,6 +5,65 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("the plan keeps mixed readings and only links permitted walkthrough evidence", () => {
+  const obra = JSON.parse(readFileSync(new URL("../data/obra.json", import.meta.url), "utf8"));
+  const readings = JSON.parse(readFileSync(new URL("../data/lectura/front_states.r2.json", import.meta.url), "utf8"));
+  const detail = {};
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, obra, readings,
+    document: { querySelectorAll: () => [], querySelector: () => detail },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    byId = Object.fromEntries(["fronts", "items", "constraints"].map((key) => [key, Object.fromEntries(obra[key].map((row) => [row.id, row]))]));
+    S.front_states = readings;
+    plan.selected = "F03";
+    renderPlanDetail();
+  `, context);
+  assert.match(detail.innerHTML, /data-plan-evidence="0">Ver 0:36/);
+  assert.match(detail.innerHTML, /Terminado/);
+  assert.match(detail.innerHTML, /Sin empezar/);
+  assert.match(detail.innerHTML, /Cumplida/);
+  assert.equal(runInContext('planStatus("F03").label', context), "Sin empezar");
+  runInContext('plan.selected = "F07"; renderPlanDetail();', context);
+  assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
+  assert.match(detail.innerHTML, /Cumplida/);
+  runInContext('plan.selected = "F09"; renderPlanDetail();', context);
+  assert.doesNotMatch(detail.innerHTML, /data-plan-evidence/);
+  assert.match(detail.innerHTML, /No visto/);
+});
+
+test("uploaded walkthrough evidence opens only the cited frame", () => {
+  const media = { scrollIntoView() {} };
+  const evidence = { append() {} };
+  const file = { size: 100, name: "recorrido.mp4" };
+  const xhr = { upload: {}, status: 202, responseText: '{"id":"sub-test"}', open() {}, send() { this.onload(); } };
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, file,
+    URL: { createObjectURL: () => "blob:uploaded" },
+    XMLHttpRequest: function () { return xhr; },
+    document: {
+      createElement: () => ({}),
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        "#plan-media": media, ".plan-evidence": evidence, "[data-plan-close]": { focus() {} },
+        "#busy-bar": { style: {} },
+      })[selector] || {},
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  media.querySelector = context.document.querySelector;
+  runInContext(app, context);
+  runInContext(`
+    uploadFile(file);
+    S.run = { id: "sub-test" };
+    S.front_states = [{ front_id: "F01", state: "terminado", observed: "", frame: "t002.jpg", frame_t: 2 }];
+    showPlanEvidence({ dataset: { planEvidence: "0" } });
+  `, context);
+  assert.match(media.innerHTML, /<img [^>]*src="\/api\/recorridos\/sub-test\/frames\/t002\.jpg"/);
+});
+
 test("future readings without a mark render without a stamp", () => {
   const elements = new Map();
   const context = createContext({

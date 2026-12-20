@@ -11,6 +11,7 @@ import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
 const WEB = path.join(ROOT, "web");
+const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -93,6 +94,9 @@ function stamp() {
 }
 
 const routes = [
+  ["GET", /^\/vendor\/(three\.(?:module|core)\.js)$/, (req, res, url, [file]) =>
+    serveFile(res, path.join(THREE, file))],
+
   ["GET", /^\/api\/estado$/, (req, res) =>
     send(res, 200, {
       obra,
