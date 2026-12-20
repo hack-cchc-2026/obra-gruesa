@@ -480,6 +480,22 @@ test("partidas reported only by other sources become cards, without frames for b
   ]);
 });
 
+test("a WhatsApp-only blocker renders without an observed video state", async () => {
+  const { context, elements } = pageContext({ LIB: await import("../lib/recomendar.mjs") });
+  runInContext(`
+    R = LIB;
+    const task = { id: "P07", name: "Tabiquería", front_id: "F09" };
+    const zone = { id: "F09", name: "Oficina" };
+    S.obra = { today: "2026-12-21", items: [task], fronts: [zone] };
+    byId = { items: { P07: task }, fronts: { F09: zone } };
+    S.fuentes.evidencias = [{ item_id: "P07", dice: "bloqueado", texto: "Faltan placas." }];
+    for (const el of [$("#wipe"), $("#rv-card")]) el.classList = { toggle() {}, remove() {} };
+    renderReviewCard(false);
+  `, context);
+  assert.match(elements.get("#wipe-after").innerHTML, /solo lo informan otras fuentes/);
+  assert.match(elements.get("#rv-body").innerHTML, /Faltan placas/);
+});
+
 test("a change left por revisar keeps the partida's previous state and colors its frente", () => {
   const { context, run } = pageContext();
   const pu = run(`effectivePlan({

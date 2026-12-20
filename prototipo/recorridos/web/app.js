@@ -964,7 +964,7 @@ function renderReviewCard(animate) {
   wipe.classList.toggle("no-frames", !hasFrames);
   wipe.classList.toggle("source-only", !hasFrames);
   wipe.style.setProperty("--mc", v.color);
-  const before = changeLabel(c, "before"), after = changeLabel(c, "after");
+  const before = hasFrames && changeLabel(c, "before"), after = hasFrames && changeLabel(c, "after");
   $("#wipe-before").innerHTML = hasFrames ? shotHtml(c.before, W, H, { color: "#d9d3c3", label: before.label, anim: animate, frontId: c.front_id }) : "";
   $("#wipe-after").innerHTML = hasFrames
     ? shotHtml(c.after, W, H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id, align: "right" })
