@@ -322,7 +322,7 @@ test("review arrow shortcuts still decide when focus is outside the evidence", a
   for (const [key, expected] of [["ArrowDown", "por_revisar"], ["ArrowLeft", "rechazado"], ["ArrowRight", "aceptado"]]) {
     const { keydown, run } = reviewKeyboard();
     keydown({ key, target: { matches: () => false, closest: () => null }, preventDefault() {} });
-    await Promise.resolve();
+    await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(run("S.decisions"), { A: expected });
     assert.equal(run("S.reviewIdx"), 1);
   }
