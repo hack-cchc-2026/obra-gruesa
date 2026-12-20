@@ -175,6 +175,8 @@ test("source uploads have a byte limit for both sized and streamed bodies", { ti
   const limit = 5 * 1024 * 1024;
   const sized = await fetch(url, { method: "POST", body: Buffer.alloc(limit + 1) });
   assert.equal(sized.status, 413);
+  assert.notEqual(sized.headers.get("connection"), "close");
+  assert.match((await sized.json()).mensaje, /5 MB/);
   const streamed = await fetch(url, {
     method: "POST", duplex: "half",
     body: (async function* () { yield Buffer.alloc(limit); yield Buffer.of(1); })(),
