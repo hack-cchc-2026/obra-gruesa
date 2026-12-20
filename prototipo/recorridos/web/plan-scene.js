@@ -61,6 +61,8 @@ export function createPlanScene(host, { select, selected, label, status }) {
   const camera = new THREE.PerspectiveCamera(47, 1, .05, 112);
   camera.rotation.order = "YXZ";
   const projected = new THREE.Vector3();
+  const ray = new THREE.Raycaster();
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const center = new THREE.Vector3();
   const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: .83 });
   const concrete = material("#c8c0b3"), base = material("#777d83"), neutral = material("#989b98");
@@ -163,6 +165,10 @@ export function createPlanScene(host, { select, selected, label, status }) {
     else stopWalking();
     draw();
   }
+  function wallBefore(point) {
+    const hit = ray.intersectObjects(wallGroup.children, false)[0];
+    return hit && hit.distance < ray.ray.origin.distanceTo(point);
+  }
   function draw() {
     if (!visible || !rooms.length || !host.clientWidth || !host.clientHeight) return;
     const width = host.clientWidth, height = host.clientHeight;
@@ -186,9 +192,16 @@ export function createPlanScene(host, { select, selected, label, status }) {
     renderer.render(scene, camera);
     const labels = [];
     for (const { button, x, z, room } of markers) {
-      projected.set(x, mode === "walk" ? .58 : room.stairs ? 1.46 : .36, z).project(camera);
+      projected.set(x, mode === "walk" ? .58 : room.stairs ? 1.46 : .36, z);
       const nearby = mode !== "walk" || Math.hypot(walkX - x, walkZ - z) < 4.4;
-      button.hidden = !nearby || projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > .91 || Math.abs(projected.y) > .82;
+      let occluded = false;
+      if (nearby && mode === "walk") {
+        ray.ray.origin.copy(camera.position);
+        ray.ray.direction.subVectors(projected, camera.position).normalize();
+        occluded = wallBefore(projected);
+      }
+      projected.project(camera);
+      button.hidden = !nearby || occluded || projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > .91 || Math.abs(projected.y) > .82;
       if (!button.hidden) labels.push({ button, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2 });
     }
     const sizes = labels.map(({ button }) => [button.offsetWidth, button.offsetHeight]);
@@ -272,8 +285,6 @@ export function createPlanScene(host, { select, selected, label, status }) {
     }
     draw();
   });
-  const ray = new THREE.Raycaster();
-  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   canvas.addEventListener("pointerup", (e) => {
     if (drag?.id !== e.pointerId) return;
     if (!drag.moved) {
@@ -281,7 +292,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
       ray.setFromCamera(new THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2), camera);
       const point = ray.ray.intersectPlane(ground, new THREE.Vector3());
       const room = point && rooms.find((r) => r.id && contains(r, point.x, point.z));
-      if (room) select(room.id);
+      if (room && (mode !== "walk" || !wallBefore(point))) select(room.id);
     }
     drag = null;
   });
