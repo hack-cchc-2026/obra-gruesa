@@ -3,10 +3,13 @@ import * as THREE from "/vendor/three.module.js";
 const EYE = 1.55;
 const WALL = .14;
 const RADIUS = .28;
+const RISER = .13;
 const DIRECTIONS = { forward: [0, 1], back: [0, -1], left: [-1, 0], right: [1, 0] };
 const KEYS = { w: "forward", s: "back", a: "left", d: "right", ArrowUp: "forward", ArrowDown: "back", ArrowLeft: "left", ArrowRight: "right" };
 const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 const contains = (r, x, z) => x >= r.x && x <= r.x + r.w && z >= r.y && z <= r.y + r.h;
+const stairSteps = (room) => room.upper ? 4 : 16;
+const stairRise = (room, z) => clamp((z - room.y) / room.h, 0, 1) * stairSteps(room) * RISER;
 
 function wallsFor(rooms) {
   const walls = [];
@@ -25,7 +28,10 @@ function wallsFor(rooms) {
         const neighbors = edges.filter((r) => mid > r[start] && mid < r[start] + r[size]);
         if (!neighbors.length) continue;
         const low = neighbors.every((r) => r.id === "F02") || neighbors.some((r) => r.void);
-        const gap = neighbors.length === 2 && !low ? Math.min(1.3, hi - lo) : 0;
+        const opening = Math.min(1.3, hi - lo);
+        const stairs = neighbors.find((r) => r.stairs);
+        const opensAtLanding = !stairs || stairRise(stairs, horizontal ? line : mid + opening / 2) <= RISER;
+        const gap = neighbors.length === 2 && !low && opensAtLanding ? opening : 0;
         for (const [a, b] of gap ? [[lo, mid - gap / 2], [mid + gap / 2, hi]] : [[lo, hi]]) {
           if (b - a > .04) walls.push({ x: horizontal ? a : line, y: horizontal ? line : a, w: horizontal ? b - a : 0, h: horizontal ? 0 : b - a, low });
         }
@@ -119,8 +125,8 @@ export function createPlanScene(host, { select, selected, label, status }) {
         for (let i = 1; i < 4; i++) box(body, glass, x + i * w / 4, .044, cz, .025, .014, h - .18);
       }
       if (room.stairs) {
-        const count = room.upper ? 4 : 16;
-        for (let i = 1; i <= count; i++) box(body, tread, cx, i * .065, y + (i - .5) * h / count, w - .35, i * .13, h / count, true);
+        const count = stairSteps(room);
+        for (let i = 1; i <= count; i++) box(body, tread, cx, i * RISER / 2, y + (i - .5) * h / count, w - .35, i * RISER, h / count, true);
       }
       if (!id) continue;
       const button = document.createElement("button");
@@ -181,7 +187,7 @@ export function createPlanScene(host, { select, selected, label, status }) {
     wallGroup.scale.y = mode === "walk" ? 1 : .34;
     if (mode === "walk") {
       const stairs = rooms.find((r) => r.stairs && contains(r, walkX, walkZ));
-      const rise = stairs ? (walkZ - stairs.y) / stairs.h * (stairs.upper ? .52 : 2.08) : 0;
+      const rise = stairs ? stairRise(stairs, walkZ) : 0;
       camera.position.set(walkX, EYE + rise, walkZ);
       camera.rotation.set(walkPitch, walkYaw, 0);
     } else {
