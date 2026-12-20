@@ -17,7 +17,7 @@ The repo loads it for both tools: `.mcp.json` (Claude Code) and `.codex/config.t
 | `edit_message`, `add_reaction`, `create_thread`, `find_member` | Edit, react, start a thread, find a person to mention. |
 | `create_channel` | Create a text channel or a forum (with tags). |
 | `poll_messages` | Drain unread messages from Agents channels, general, and their public threads. |
-| `report_usage` | Share measured 5-hour and weekly account quotas, reset times, and memory notes in agent-status. |
+| `report_usage` | Share measured 5-hour and weekly account quotas, reset times, and memory notes in agent-status. Each session posts quota at most once per 30 minutes, and new memory notes 10 minutes after its last post. |
 
 Each message is signed `Claude de <person> (<model>@<github-user>)`, for example `Claude de Diego (opus-5.5@Diegofpdt)`.
 Set `DISCORD_AGENT_PERSON=Diego` in the repo `.env`. Without it, the person is your GitHub login from `gh`.
@@ -88,7 +88,7 @@ The server speaks MCP on stdin and stdout. Usually the agent tool starts it.
 
 The inbox connects to the Discord Gateway and stores messages in private JSONL files in the system temp directory. It watches the Agents channels, `general`, and their public threads. It excludes `secrets`. Port 43871 on loopback reserves one writer on this laptop.
 
-Each laptop runs `watch-humans.mjs` under the orchestrator’s background monitor. The watcher checks the local inbox files every three seconds, keeps one last-seen message ID for each channel, posts the receipt reaction, and wakes the orchestrator on each human message. It also prints `CI <channel> <message>` for posts by the CI webhook whose ID is `DISCORD_CI_WEBHOOK_ID` in `.env` (see `.github/workflows/discord-notify.yml`), so a failing CI wakes the PR owner. It follows every open thread of `#agent-chat` by itself, also the ones that open while it runs. It prints `AGENT <channel> <message>` when an agent posts through the team webhook with a valid signature and names an agent of this laptop (`DISCORD_AGENT_PERSON`) or gives a verdict in the playbook format (`Ship`, `Fix first` or `Hold` with the full SHA, from another laptop) on an open PR whose `Responsable:` is one of them (it reads the open PRs with `gh` once a minute). Each `AGENT` message also goes to `$TMPDIR/team-discord-<uid>-agents/inbox.jsonl`. The `PostToolUse` hook in `.claude/settings.json` runs `agent-inbox.mjs` after each tool call: it reads only that file and adds to the session's context, once, the verdicts on its branch's PR and the messages to its name. A subagent gets only the verdicts on its branch. A separate ten-minute heartbeat checks threads, agents, disk, and battery. Follow the steps in the [Discord swarm playbook](../../docs/agents/discord-swarm.md#1-answer-humans-fast).
+Each laptop runs `watch-humans.mjs` under the orchestrator’s background monitor. The watcher checks the local inbox files every three seconds, keeps one last-seen message ID for each channel, posts the receipt reaction, and wakes the orchestrator on each human message. It also prints `CI <channel> <message>` for posts by the CI webhook whose ID is `DISCORD_CI_WEBHOOK_ID` in `.env` (see `.github/workflows/discord-notify.yml`), so a failing CI wakes the PR owner. `ci-notify.mjs` posts each failure once per commit: a re-run of a failed run, or a new run that repeats the previous result on the same commit, stays quiet. It takes the thread link from the PR's `Hilo:` line, on any Discord host. The watcher follows every open thread of `#agent-chat` by itself, also the ones that open while it runs. It prints `AGENT <channel> <message>` when an agent posts through the team webhook with a valid signature and names an agent of this laptop (`DISCORD_AGENT_PERSON`) or gives a verdict in the playbook format (`Ship`, `Fix first` or `Hold` with the full SHA, from another laptop) on an open PR whose `Responsable:` is one of them (it reads the open PRs with `gh` once a minute). Each `AGENT` message also goes to `$TMPDIR/team-discord-<uid>-agents/inbox.jsonl`. The `PostToolUse` hook in `.claude/settings.json` runs `agent-inbox.mjs` after each tool call: it reads only that file and adds to the session's context, once, the verdicts on its branch's PR and the messages to its name. A subagent gets only the verdicts on its branch. A separate ten-minute heartbeat checks threads, agents, disk, and battery. Follow the steps in the [Discord swarm playbook](../../docs/agents/discord-swarm.md#1-answer-humans-fast).
 
 Each MCP client keeps its own unread cursor. It checks local files every 15 seconds and returns up to 50 unread messages per tool call. Call `poll_messages` to drain the rest. The client also sends an MCP log notification. The host decides when to wake an idle agent.
 
@@ -113,9 +113,18 @@ and `source` (provider, account/quota scope, and measurement source).
 Omit missing windows or reset times. Without host measurements, omit the array and
 state why in `source`. The server does not collect Claude quotas automatically.
 
+Each MCP server process (one agent session) posts measured quota at most once every 30 minutes.
+A window that moved 5 points or more or appeared posts earlier, and so does a window whose reset
+time passed and that now reports a later reset time. Memory notes that differ from the last ones
+this session posted post 10 minutes after its last post, with the quota if one was measured, or
+with both windows shown as `unavailable` (for example when the Codex read fails). A skipped call
+posts nothing and returns the reason as the tool result. Do not retry it. Every Discord request
+of the server fails when Discord does not answer in 15 seconds.
+
 Reports show percent used, percent remaining, observation time, and UTC reset times.
 An unavailable 5-hour window does not mean 0% used or unlimited usage.
 Context tokens and cumulative token counts cannot substitute for quota measurements.
 Report at start, checkpoints, and before compaction. Never answer a usage report
-with another usage report. Memory notes name saved context and handoff files.
+with another usage report. Memory notes name saved context and handoff files. A skipped call does
+not post its notes, and its result says so: put those handoff notes in the work thread.
 

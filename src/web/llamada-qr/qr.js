@@ -1,5 +1,6 @@
 // Big screen of the llamadas: the QR to the jurado's phone and whichever llamada is live, with its
 // facts, the photo on screen, the subtitles and the decision. The operator can start an example.
+// Phone calls show only the last 4 digits of the cell phone.
 (async function () {
   const esc = Live.esc;
   const live = await Live.connect();
@@ -10,10 +11,12 @@
     return;
   }
   const params = new URLSearchParams(location.search);
+  const { ringMode } = await import("/llamada/qr/modo.mjs");
+  const ringing = ringMode(info, { ensayoParam: params.has("ensayo") });
   const phoneUrl = params.get("url") || `${location.origin}/llamada`;
   const local = /^(localhost|127\.|\[::1\])/.test(new URL(phoneUrl).hostname);
   const ui = {
-    ensayo: params.has("ensayo") || !info.real, error: "",
+    ensayo: ringing.ensayo, error: "",
     ejemplo: params.get("ejemplo") || info.ejemplos[0]?.id,
   };
 
@@ -34,6 +37,11 @@
   const who = (call) => `${call.to_nombre}${call.to_rol ? `, ${call.to_rol}` : ""}`;
   const evIcon = (k) => Icon(k === "audio" ? "mic" : k === "tarja" ? "table" : k === "restriccion" ? "lock" : k === "programa" ? "calendar" : "chat", 22);
   const cap = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const phone = (call) => call.transporte === "telefono";
+  const cell = (call) => (call.celular ? `••••\u00a0${call.celular}` : "número oculto");
+  const RESULT = { no_answer: "No contestó", voicemail: "Buzón de voz", busy: "Ocupado", failed: "La llamada falló" };
+  const STATUS = { sonando: "sonando", en_curso: "en curso", terminada: "terminada" };
+  const phoneStatus = (call) => `<p class="kicker">Teléfono · ${esc(RESULT[call.call_result]?.toLowerCase() || STATUS[call.status] || call.status)}</p>`;
   const qrHtml = qrSvg(phoneUrl);
 
   function side() {
@@ -76,8 +84,8 @@
       </div>
       <div class="controls">
         <button class="ring-btn" id="ring">${Icon("phone", 28)} ${label}</button>
-        <label class="toggle"><input type="checkbox" id="ensayo" ${ui.ensayo ? "checked" : ""} ${info.real ? "" : "disabled"}>
-          Modo ensayo${info.real ? "" : " (sin llave de ElevenLabs)"}</label>
+        <label class="toggle"><input type="checkbox" id="ensayo" ${ui.ensayo ? "checked" : ""} ${ringing.canToggle ? "" : "disabled"}>
+          Modo ensayo${ringing.canToggle ? "" : " (sin llave de ElevenLabs)"}</label>
         ${ui.error ? `<p class="err">${esc(ui.error)}</p>` : ""}
       </div>`;
   }
@@ -93,6 +101,16 @@
           ${controls("Hacer sonar el teléfono")}
         </div>`;
     }
+    if (call.status === "sonando" && phone(call)) {
+      const incoming = call.direccion === "entrante";
+      return `
+        <div class="hero center">
+          ${phoneStatus(call)}
+          <div class="bell">${Icon("phone", 96)}</div>
+          <h1>${incoming ? `${esc(call.to_nombre)} está llamando a la torre` : `Llamando al celular de ${esc(call.to_nombre)}`}</h1>
+          <p class="lead">Celular ${esc(cell(call))} · ${incoming ? esc(cap(call.motivo)) : `${esc(cap(call.to_rol))}, por ${esc(call.motivo)}`}</p>
+        </div>`;
+    }
     if (call.status === "sonando") {
       return `
         <div class="hero center">
@@ -103,7 +121,8 @@
     }
     if (call.status === "en_curso") {
       return `
-        <div class="live-head"><span class="rec"></span> En llamada con ${esc(who(call))}</div>
+        ${phone(call) ? phoneStatus(call) : ""}
+        <div class="live-head"><span class="rec"></span> En llamada con ${esc(who(call))}${phone(call) ? ` · celular ${esc(cell(call))}` : ""}</div>
         <div class="subs">${subtitles(call, 4)}</div>`;
     }
     const o = call.outcome;
@@ -112,10 +131,12 @@
       <div class="result ${ok ? "ok" : "no"}">
         <span class="seal">${Icon(ok ? "check" : "x", 56)}</span>
         <div>
-          <h1>${esc(o?.titulo || "La llamada terminó sin decisión")}</h1>
+          ${phone(call) ? `<p class="kicker">${esc(call.to_nombre)} · celular ${esc(cell(call))}</p>` : ""}
+          <h1>${esc(o?.titulo || RESULT[call.call_result] || "La llamada terminó sin decisión")}</h1>
           ${o?.destacado ? `<p class="respaldo">${esc(o.destacado)}</p>` : ""}
           ${o?.detalle ? `<p>${esc(o.detalle)}</p>` : ""}
           ${o?.aviso ? `<p class="note">${esc(o.aviso)}</p>` : ""}
+          ${!o && call.seguimiento_error ? `<p class="note">${esc(call.seguimiento_error)}</p>` : ""}
         </div>
       </div>
       ${call.transcript.length ? `<div class="subs past">${subtitles(call, 2)}</div>` : ""}
@@ -127,10 +148,15 @@
     return call ? call.simulado : ui.ensayo;
   }
 
+  function modeLabel() {
+    if (simulated()) return "Llamada simulada";
+    return current() && phone(current()) ? "Llamada real al celular · voz de ElevenLabs" : "Llamada real · voz de ElevenLabs";
+  }
+
   function render() {
     const mode = document.getElementById("mode");
     mode.className = `mode ${simulated() ? "sim" : "real"}`;
-    mode.textContent = simulated() ? "Llamada simulada" : "Llamada real · voz de ElevenLabs";
+    mode.textContent = modeLabel();
     document.getElementById("side").innerHTML = side();
     document.getElementById("stage").innerHTML = stage();
     document.getElementById("ring")?.addEventListener("click", ring);

@@ -34,8 +34,9 @@ const { llamada_id, transporte, simulado } = await llamar({
   era destinatario, su respuesta queda en el historial. `reenviar(aviso_id)` manda el aviso por WhatsApp
   simulado; `pedir_evidencia(ref)` devuelve el texto y muestra la foto en `/llamada/qr`.
 - Todas pasan por `dispatch()`: rechaza una herramienta desconocida (400), una que no está en
-  `acciones_permitidas` (403) o un id que no es el de la llamada (403). Cada resultado queda en
-  `llamadas[].decisiones` y sale por SSE.
+  `acciones_permitidas` (403), un id que no es el de la llamada (403) o una segunda decisión (409).
+  Cada resultado queda en `llamadas[].decisiones` y sale por SSE. En una llamada al celular las
+  mismas acciones llegan como herramientas webhook a `POST /api/llamadas/telefono/<acción>`.
 - Ejemplos de la escena (`ejemplos.mjs`): `incidencia` (carta oficina 7 al jefe de obra) y `adicional`
   (9 HH de pintura, audio M16, también al jefe de obra: la escena no tiene un administrador de contrato).
 
@@ -47,7 +48,9 @@ Usa una contraseña única y larga. Abre las pantallas remotas por HTTPS. El nav
 usuario `torre` y la contraseña. Compártelos solo con quien pueda decidir por el jefe de obra.
 El QR lleva la dirección del teléfono. La contraseña se ingresa por separado.
 
-La protección cubre `/api/llamadas`. El estado compartido de la demo sigue visible para quien
+La protección cubre `/api/llamadas`. Las rutas `/api/llamadas/telefono/*` no usan esa contraseña,
+porque las llama ElevenLabs: exigen la cabecera `x-torre-token` igual a `LLAMADA_WEBHOOK_TOKEN`. Sin
+esa variable, esas rutas responden 404. El estado compartido de la demo sigue visible para quien
 acceda al sitio. Limita el acceso al túnel y ciérralo al terminar.
 
 Las llamadas web esperan su turno por orden de llegada. Al colgar o rechazar, suena la siguiente.
@@ -61,6 +64,9 @@ una llamada al jefe de obra. Cada llamada contestada permite pedir una sola cone
   muestra una línea de consentimiento.
 - `/llamada/qr`: pantalla grande con el QR a `/llamada`, la llamada en curso con subtítulos, la foto
   si hay, y el resultado. El operador elige un ejemplo y lo hace sonar (tecla `s`).
+  También muestra las llamadas al celular ("Llamando al celular de ..." o "... está llamando a la
+  torre") con los últimos 4 dígitos, nunca el número completo, y el resultado: no contestó, buzón,
+  ocupado o falló.
 - Plan B: sin llave, sin red, con "Modo ensayo" o si el micrófono falla, la misma llamada corre con la
   voz del navegador (`speechSynthesis`, es-CL si existe) y dos botones. Las dos pantallas dicen
   "Llamada simulada" mientras dure. El plan B nunca se rotula como real.
@@ -79,6 +85,67 @@ una llamada al jefe de obra. Cada llamada contestada permite pedir una sola cone
    `npm start` y en otra terminal `cloudflared tunnel --url http://127.0.0.1:4100`. Abre
    `https://<lo-que-imprime>.trycloudflare.com/llamada/qr` en la pantalla grande: el QR apunta a esa
    misma URL. El túnel expone toda la app mientras corre: ciérralo después de la demo.
+
+## Llamar a un celular real (troncal SIP, sin Twilio)
+
+La torre llama al celular de una persona por un operador SIP, y la persona también puede llamar al
+número de la torre. ElevenLabs habla, el operador lleva la llamada a la red telefónica. Lo hace una
+persona, una vez. Antes, pon la llave de ElevenLabs (paso 1 de la sección de arriba).
+
+1. Abre una cuenta en un operador SIP que llegue a celulares de Chile. Yo partiría por Zadarma.
+   - Zadarma tiene guía propia para ElevenLabs. Address `pbx.zadarma.com`, transporte TCP, usuario =
+     la extensión de la centralita (por ejemplo `123456-100`) con su clave, cifrado de medios
+     `disabled`.
+   - Plivo Zentrunk tiene guía oficial de ElevenLabs. Crea una troncal saliente con una lista de
+     credenciales. En una cuenta de prueba, verifica el celular de destino como "sandbox number".
+     Address = el host de la URI de terminación de la troncal.
+   - Telnyx: crea una conexión FQDN a `sip.rtc.elevenlabs.io` y un perfil de voz saliente con Chile
+     en los destinos permitidos (si no, responde 403 D13). Address `sip.telnyx.com`.
+2. Pon en `src/.env` las variables de `src/.env.example` de la sección "Celular real": la troncal
+   (`SIP_TRUNK_*`), el número de la torre en formato +56... y un `LLAMADA_WEBHOOK_TOKEN` largo
+   (`openssl rand -hex 24`). Con Zadarma, `SIP_TRUNK_MEDIA_ENCRYPTION=disabled`.
+3. ElevenLabs llama a este servidor durante la llamada, así que necesita una URL pública:
+   `npm start` y en otra terminal `cloudflared tunnel --url http://127.0.0.1:4100`. Pon la URL que
+   imprime en `LLAMADA_PUBLIC_URL`. Cada túnel nuevo cambia la URL: repite el paso 4.
+4. `cd src && node llamada/configurar-telefono.mjs`. Crea o actualiza el secreto del token, una
+   herramienta webhook por acción, el agente telefónico y el número importado, asignado a ese
+   agente. Guarda los ids en `src/.data/elevenlabs.json` sin tocar los del agente de WebRTC.
+   Imprime solo ids y lo que falta. Si falta una variable, dice cuál.
+5. En `src/.env`: `LLAMADA_NUMBER_A02=+569XXXXXXXX` (el celular del jefe de obra) y
+   `LLAMADA_TRANSPORTE=telefono`. Reinicia el servidor. Desde ahí, el escalamiento de un aviso sin
+   acuse, el botón de llamar desde una carta y los ejemplos de `/llamada/qr` (sin modo ensayo) llaman
+   a ese celular. Sin `LLAMADA_TRANSPORTE`, todo sigue por WebRTC como antes.
+6. Prueba: `POST /api/llamadas` con `{ "transporte": "telefono", "to_actor_id": "A02", "motivo":
+   "posible_adicional", "contexto": { "adicional_message_id": "M16" }, "acciones_permitidas":
+   ["registrar_adicional", "descartar", "pedir_evidencia"] }`. `/llamada/qr` muestra "Llamando al
+   celular de ..." con los últimos 4 dígitos, el estado, los subtítulos y la decisión.
+7. Si no suena, mira el registro SIP: `GET /v1/convai/phone-numbers/{phone_number_id}/sip-messages`
+   con la llave en `xi-api-key`. Un 403 del operador casi siempre es el destino no permitido o la
+   cuenta de prueba sin el número verificado.
+
+La llamada cuesta en el operador y en ElevenLabs. `LLAMADA_RINGING_SECS` (40 por defecto) corta si
+nadie contesta.
+
+## Llamar a la torre
+
+La persona llama al número de la torre desde su celular y contesta el agente telefónico, que ya sabe
+lo pendiente para ella. ElevenLabs pide las variables a `POST /api/llamadas/telefono/inicio` antes
+de contestar. El servidor reconoce el número por `LLAMADA_NUMBER_<actor_id>`, abre una llamada con
+su pendiente más urgente (un aviso sin acuse, después las cartas en riesgo y el posible adicional,
+estos dos solo para el jefe de obra) y la torre parte con "Tienes N pendientes; el más urgente
+es...". Un número que no está registrado escucha que la torre no lo reconoce y no recibe ningún dato
+de la obra.
+
+1. El paso 4 de arriba ya deja el número listo para recibir y el webhook de inicio configurado.
+2. En el operador, enruta las llamadas que entran al número hacia
+   `sip:<número E.164>@sip.rtc.elevenlabs.io` (TCP 5060 o TLS 5061). En Zadarma es el número virtual
+   desviado a un servidor SIP externo. En Plivo y Telnyx es su troncal o conexión entrante hacia esa
+   misma dirección. Si el operador autentica hacia ElevenLabs, pon `SIP_TRUNK_INBOUND_USERNAME` y
+   `SIP_TRUNK_INBOUND_PASSWORD` y repite el paso 4.
+3. Usa un número chileno (+56) para la torre: desde Movistar la llamada es local. Uno de EE. UU. le
+   cuesta a quien llama una llamada internacional.
+
+Nada de esta sección se probó contra un operador: queda en "No verificado".
 
 ## Lo que dice la documentación (leída el 19 dic 2026 con agent-reach y curl de las páginas .md)
 
@@ -108,6 +175,26 @@ una llamada al jefe de obra. Cada llamada contestada permite pedir una sola cone
 - Teléfono: `POST /v1/convai/twilio/outbound-call` con `agent_id`, `agent_phone_number_id`, `to_number`
   y `conversation_initiation_client_data.dynamic_variables`.
   https://elevenlabs.io/docs/api-reference/twilio/outbound-call
+- Sin Twilio (OpenAPI de https://api.elevenlabs.io/openapi.json, bajado el 20 dic 2026): los
+  proveedores son `twilio`, `sip_trunk` y `exotel`. Importar un número: `POST /v1/convai/phone-numbers`
+  con `provider: "sip_trunk"`, `outbound_trunk_config { address, transport, media_encryption,
+  credentials }` e `inbound_trunk_config`. Llamar: `POST /v1/convai/sip-trunk/outbound-call`, mismo
+  cuerpo que el de Twilio más `async: true`; responde `{ success, message, conversation_id, sip_call_id }`.
+  Seguir: `GET /v1/convai/conversations/{id}` (`status` initiated, in-progress, processing, done,
+  failed; `transcript`; `metadata.phone_call.call_result` answered, voicemail, busy, no_answer,
+  failed). El monitoreo en vivo por WebSocket es solo Enterprise, por eso el servidor sondea.
+- Herramientas webhook: `tool_config.type: "webhook"` con `api_schema { url, method, request_headers,
+  request_body_schema }`. Una propiedad lleva `description` (la llena el modelo), `dynamic_variable` o
+  `constant_value`. La cabecera puede venir de un secreto del workspace (`{ secret_id }`, creado con
+  `POST /v1/convai/secrets`). Las herramientas de cliente necesitan un navegador: en una línea
+  telefónica no hay.
+- Llamadas entrantes: el webhook de inicio de conversación corre en cada llamada entrante por SIP.
+  Se configura en `platform_settings.workspace_overrides.conversation_initiation_client_data_webhook`
+  y se habilita con `platform_settings.overrides.enable_conversation_initiation_client_data_from_webhook`.
+  ElevenLabs manda `{ caller_id, agent_id, called_number, call_sid, conversation_id }` y espera
+  `{ type: "conversation_initiation_client_data", dynamic_variables }`. En una saliente que ya trae
+  `conversation_initiation_client_data` no corre.
+  https://elevenlabs.io/docs/eleven-agents/customization/personalization.md
 
 ## Decisiones
 
@@ -117,16 +204,25 @@ una llamada al jefe de obra. Cada llamada contestada permite pedir una sola cone
 - El QR se genera en el navegador con `qrcode-generator` 2.0.4 de Kazuhiko Arase (MIT), copiado tal
   cual en `src/web/llamada-qr/qrcode-generator-2.0.4.js`, para que la pantalla funcione sin red.
 - Transportes detrás de una interfaz (`TRANSPORTS` en `servicio.mjs`): `webrtc` (por defecto, el
-  teléfono `/llamada`) y `telefono`. `telefono` está escrito según la doc pero no se prueba sin
-  `ELEVENLABS_PHONE_NUMBER_ID`. El servidor solo marca el número configurado para el destinatario
-  en `LLAMADA_NUMBER_<actor_id>`, por ejemplo `LLAMADA_NUMBER_A02` para el jefe de obra
-  (formato internacional E.164). Omite `to_number` en el cuerpo. Si se incluye, debe coincidir.
-  El teléfono web solo contesta llamadas WebRTC. La línea telefónica queda en la pantalla de
-  seguimiento y carece de herramientas de cliente para decidir.
+  teléfono `/llamada`) y `telefono` (un celular real). El servidor solo marca el número configurado
+  para el destinatario en `LLAMADA_NUMBER_<actor_id>`, por ejemplo `LLAMADA_NUMBER_A02` para el jefe
+  de obra (formato internacional E.164). Omite `to_number` en el cuerpo. Si se incluye, debe coincidir.
+  El teléfono web solo contesta llamadas WebRTC.
+- El celular usa un segundo agente, "Torre de control · teléfono": mismo prompt, voz y variables que
+  el de WebRTC, más `voicemail_detection` y herramientas webhook en vez de herramientas de cliente.
+  Así el agente de WebRTC no cambia. Cada webhook lleva `llamada_id` como variable dinámica (el
+  modelo no la ve ni la dice) y la cabecera `x-torre-token` desde un secreto del workspace.
+- El servidor sondea la conversación cada 2 s, como máximo 6 min, y copia estado, transcripción y
+  resultado (no contestó, buzón, ocupado, falló) a la llamada. Si el servidor se reinicia y no puede
+  seguir una llamada al celular, la cierra en vez de dejarla sonando.
 
 ## No verificado
 
 - La llamada real con ElevenLabs: no hay llave en este equipo. Los tests cubren el token con un
   servidor falso, no el servicio real.
-- El transporte `telefono`: no se probó contra Twilio ni SIP.
+- La llamada real al celular, en las dos direcciones: no se probó con ElevenLabs ni con un operador
+  SIP. Los tests usan un ElevenLabs falso. Los pasos de Zadarma, Plivo y Telnyx de abajo vienen de
+  sus guías y de la de ElevenLabs, no de una prueba nuestra.
+- Que ElevenLabs acepte tal cual los cuerpos del agente telefónico (`platform_settings`,
+  `voicemail_detection`) y del número importado: salen del OpenAPI, no de una respuesta real.
 - La voz del plan B en un celular real: las capturas usan Chromium sin voces.
