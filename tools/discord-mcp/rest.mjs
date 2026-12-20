@@ -34,6 +34,9 @@ const cooldowns = new Map();
 const buckets = new Map();
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// A request Discord does not answer in this time fails, so a stalled connection never hangs a tool.
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 export async function discord(path, { auth = true, token = auth ? savedToken() : undefined, json, ...request } = {}) {
   if (auth && !token) throw new Error(ASK_FOR_TOKEN);
   const route = routeName(request.method ?? "GET", path);
@@ -44,6 +47,7 @@ export async function discord(path, { auth = true, token = auth ? savedToken() :
     let delay;
     while ((delay = Math.max(cooldowns.get(global) ?? 0, cooldowns.get(key()) ?? 0) - Date.now()) > 0) await wait(delay);
     const response = await fetch(`${API_URL}${path}`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...request,
       ...(json && { body: JSON.stringify(json) }),
       headers: {
@@ -52,7 +56,10 @@ export async function discord(path, { auth = true, token = auth ? savedToken() :
         ...(json && { "Content-Type": "application/json" }),
       },
     });
-    const body = response.status === 204 ? {} : await response.json().catch(() => ({}));
+    const body = response.status === 204 ? {} : await response.json().catch(error => {
+      if (!response.ok && error instanceof SyntaxError) return {};
+      throw error;
+    });
     recordCall(route, response, body);
     const bucket = response.headers.get("x-ratelimit-bucket");
     if (bucket) buckets.set(route, bucket);

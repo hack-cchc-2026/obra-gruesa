@@ -13,6 +13,8 @@ on:
 
 permissions:
   actions: read
+  checks: read
+  contents: read
   pull-requests: read
 
 jobs:
@@ -23,6 +25,12 @@ jobs:
       && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
+      # Without the checkout the notice still posts, with no duplicate check and the Hilo line by grep.
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/discord-mcp
       - name: Post to Discord
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,7 +40,7 @@ jobs:
           RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_CREATED: ${{ github.event.workflow_run.created_at }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -40,11 +48,17 @@ jobs:
             echo "::notice::DISCORD_CI_WEBHOOK is not set; skipping."
             exit 0
           fi
-          # A body edit or a re-run on the same commit that repeats the earlier result was already reported.
-          PREV=$( { gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_ID/runs?head_sha=$HEAD_SHA&status=completed&per_page=50" \
-            --jq "[.workflow_runs[] | select(.id != $RUN_ID and .created_at < \"$RUN_CREATED\" and (.conclusion == \"cancelled\" or .conclusion == \"skipped\" | not))] | sort_by(.created_at) | last | .conclusion // empty" || true; } )
-          if [ "$PREV" = "$CONCLUSION" ]; then
-            echo "::notice::The previous CI run on this commit had the same result ($CONCLUSION); skipping."
+          # A re-run or a body edit that fails exactly like the result before it on this commit stays quiet.
+          NOTIFY=tools/discord-mcp/ci-notify.mjs
+          if [ ! -f "$NOTIFY" ]; then
+            echo "::warning::The checkout failed; posting without the duplicate check."
+            SKIP=
+          elif ! SKIP=$(node "$NOTIFY"); then
+            echo "::warning::Could not read the CI run history; posting without the duplicate check."
+            SKIP=
+          fi
+          if [ -n "$SKIP" ]; then
+            echo "::notice::$SKIP Skipping."
             exit 0
           fi
           BRANCH=$(printf '%s' "$RUN_BRANCH" | tr -d '`')
@@ -57,8 +71,12 @@ jobs:
             # `Dueño:` is the old name of the line (PRs opened before the rename).
             # `|| true`: a PR without these lines must still be reported (the shell runs with pipefail).
             OWNER=$( { echo "$BODY" | grep -iE '^(Responsable|Dueño):' || true; } | head -1 | sed 's/^[^:]*: *//' | cut -c1-80)
-            THREAD=$( { echo "$BODY" | grep -oE 'https://discord.com/channels/[0-9]+/[0-9]+' || true; } | head -1)
-            TEXT="❌ CI $CONCLUSION en PR #$PR «$TITLE» (\`$BRANCH\`). Responsable: ${OWNER:-sin responsable}. Hilo: ${THREAD:-sin hilo}. $RUN_URL"
+            if [ -f "$NOTIFY" ]; then
+              THREAD=$( { printf '%s' "$BODY" | node "$NOTIFY" hilo || true; } )
+            else
+              THREAD=$( { echo "$BODY" | grep -iE '^Hilo:' || true; } | head -1 | grep -oE 'https://[a-z.]*discord(app)?\.com/channels/[0-9]+/[0-9]+' | head -1 || true)
+            fi
+            TEXT="❌ CI $CONCLUSION en PR #$PR «${TITLE}» (\`$BRANCH\`). Responsable: ${OWNER:-sin responsable}. Hilo: ${THREAD:-sin hilo}. $RUN_URL"
           else
             TEXT="❌ CI $CONCLUSION en \`$BRANCH\` (sin PR). $RUN_URL"
           fi

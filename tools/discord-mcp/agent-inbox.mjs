@@ -41,8 +41,10 @@ export function mentionedAgents(text, persona, others = []) {
 
 const responsable = (body = "") => body.match(/^(?:Responsable|Dueño):(.*)$/im)?.[1] ?? "";
 
+// A Discord channel link: discord.com, its PTB and Canary clients, or the older discordapp.com.
+export const DISCORD_LINK = String.raw`https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/`;
 // A `Hilo:` link with exactly a server and a channel ID names the thread; a message link does not.
-const HILO = /^Hilo:.*?https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/\d+\/(\d+)(?![\/\d])/im;
+const HILO = new RegExp(String.raw`^Hilo:.*?${DISCORD_LINK}\d+\/(\d+)(?![\/\d])`, "im");
 
 // Open PRs whose `Responsable:` line (or the older `Dueño:`) names an agent of this laptop.
 export function ownPullRequests(prs, persona, others = []) {
