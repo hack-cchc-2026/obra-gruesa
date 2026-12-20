@@ -9,6 +9,24 @@ import * as planDiaModule from "./plan-dia.js";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("review evidence plays an uploaded video while preserving a frame-only fallback", () => {
+  const args = {
+    change: { front_id: "F1" }, evidence: [], sources: { fuentes: [] }, obra: { actors: [], items: [], fronts: [] },
+    frame: "/t003.jpg", time: "0:04", observed: "Pasarela despejada",
+  };
+  const options = { obra: args.obra, esc: (value) => value };
+  const [video] = panelModule.cardSources({ ...args, video: "/video.mp4" });
+  assert.equal(video.titulo, "Video del recorrido");
+  assert.match(panelModule.sourceContent(video, options), /<video controls .*src="\/video\.mp4" poster="\/t003\.jpg"/);
+  const [frame] = panelModule.cardSources(args);
+  assert.match(frame.titulo, /^Cuadro del recorrido/);
+  assert.match(panelModule.sourceContent(frame, options), /<img src="\/t003\.jpg"/);
+  const [manual] = panelModule.cardSources({ ...args, frame: null, video: "/video.webm" });
+  assert.equal(manual.context, true);
+  assert.equal(manual.texto, null);
+  assert.deepEqual(panelModule.cardSources({ ...args, frame: null }), []);
+});
+
 test("an unreadable splat falls back to the walkthrough mesh", async () => {
   const elements = new Map();
   const requests = [];

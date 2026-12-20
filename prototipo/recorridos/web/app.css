@@ -718,8 +718,8 @@ body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows:
 .source-feed article > small { color: var(--ink-3); }
 .source-feed article > h3 { margin: 4px 0 10px; font-size: 19px; }
 .source-feed article > p { white-space: pre-wrap; margin: 10px 0; }
-.source-feed img, .source-feed audio { display: block; width: 100%; margin: 12px 0; }
-.source-feed img { object-fit: contain; max-height: 62dvh; background: var(--bg); }
+.source-feed img, .source-feed audio, .source-feed video { display: block; width: 100%; margin: 12px 0; }
+.source-feed img, .source-feed video { object-fit: contain; max-height: 62dvh; background: var(--bg); }
 @media (max-width: 640px) { .source-panel { width: 100%; } }
 
  .prog-grid:has(#side[hidden]) { grid-template-columns: minmax(0,1fr); }

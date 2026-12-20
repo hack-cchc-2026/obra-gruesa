@@ -738,8 +738,19 @@ function uploadFile(file) {
   xhr.open("POST", `/api/recorridos?nombre=${encodeURIComponent(file.name)}`);
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round((100 * e.loaded) / e.total); setLoad("busy", { bar: p, msg: "Subiendo el video", small: `${p} %` }); } };
   xhr.upload.onload = () => setLoad("busy cutting", { bar: 0, msg: "Cortando en cuadros con ffmpeg", small: "" });
-  xhr.onload = () => { if (xhr.status >= 300) failure(JSON.parse(xhr.responseText).mensaje); };
-  xhr.onerror = () => failure("No se pudo subir el video. Revisa que el servidor siga corriendo.");
+  xhr.onload = () => {
+    if (xhr.status < 300) return;
+    let msg = "No se pudo subir el video.";
+    try { msg = JSON.parse(xhr.responseText).mensaje || msg; } catch (error) { console.warn(error.message); }
+    S.loading = false;
+    renderRevisiones(false);
+    failure(msg);
+  };
+  xhr.onerror = () => {
+    S.loading = false;
+    renderRevisiones(false);
+    failure("No se pudo subir el video. Revisa que el servidor siga corriendo.");
+  };
   xhr.send(file);
 }
 async function useExample() {
@@ -909,6 +920,7 @@ function sourcesOf(c) {
     change: c, evidence: cardEvidence(c), sources: S.fuentes, obra: S.obra,
     itemId: c.item_id || constraint(c.constraint_id)?.item_id || programItemOf(c)?.id,
     frame: c.after?.frame && frameUrl(c.after.walkthrough_id, c.after.frame),
+    video: S.fuentes.fuentes.find((f) => f.id === "video-" + S.run?.id)?.media,
     time: mmss(c.after?.frame_t || 0), observed: observationText(c.observed_after)
   });
 }
@@ -1339,6 +1351,7 @@ const AVISO_ORDER = { en_riesgo: 0, confirmar: 1, depende: 2 };
 const avisos = () => (S.manana || []).filter((m) => m.status in AVISO_ORDER).sort((a, b) => AVISO_ORDER[a.status] - AVISO_ORDER[b.status]);
 function headline(m) {
   if (!m.reasons.length) return item(m.item_id).name;
+  if (m.reasons[0].type === "bloqueo_informado") return m.reasons[0].text;
   if (m.reasons[0].type === "doble_asignacion") {
     const other = m.reasons[0].refs.map((id) => item(id)?.name).filter(Boolean);
     return `La cuadrilla también tiene a cargo ${other.join(" y ")}.`;
@@ -1505,6 +1518,7 @@ function renderSummary() {
     <div class="panel-h"><b>Cambios del día</b><span>${plural(list.length, "cambio", "cambios")}</span></div>
     <div class="dc-list">${rows}</div>
     ${planningLeftoversHtml()}
+    <button class="btn ghost" data-tab="manana">Ver acciones de mañana</button>
     ${S.aceptado
       ? `<div class="acc-done">${icon("check", 26)}<div>Programa actualizado<small>Aceptado por ${esc(actor(S.aceptado.accepted_by).name)} (OT) a las ${clockOf(S.aceptado.accepted_at)}</small></div></div>`
       : `<button class="btn primary big" id="accept-btn" ${S.accepting ? "disabled" : ""}>${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra y lo que queda por revisar mantiene su estado anterior. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
@@ -1550,7 +1564,7 @@ async function acceptPlan() {
     const button = $("#accept-btn");
     if (button) button.disabled = false;
   }
-  showTab("programa");
+  showTab("manana");
 }
 
 /* ---------- Events ---------- */
@@ -1661,6 +1675,7 @@ function afterOrq() {
   renderTabbar();
   if (S.tab === "agentes") renderAgentes();
   if (S.tab === "revisiones" && !S.deciding) renderRevisiones(false);
+  if (S.tab === "resumen") renderSummary();
 }
 function pushLog(event, data) {
   // An event can reach both the snapshot of /api/agentes/registro and the live stream.
@@ -1731,9 +1746,10 @@ const HANDLERS = {
     S.extracted = true;
     onLote(d, live);
   },
-  "lectura.listo": (d) => {
+  "lectura.listo": (d, live) => {
     S.front_states = d.front_states;
     onListo();
+    if (live && d.aviso) toast(d.aviso);
     renderTabbar();
   },
   "comparacion.listo": (d) => {

@@ -31,6 +31,12 @@ export async function expectedFrames(videoPath) {
   return Math.round(seconds / FRAME_STEP_S);
 }
 
+export async function validateVideo(videoPath) {
+  const stream = await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_type", "-of", "csv=p=0", videoPath]);
+  if (stream.trim() !== "video") throw new Error("El archivo no contiene un video.");
+  await expectedFrames(videoPath);
+}
+
 /**
  * Extracts frames into outDir and calls onFrame({t, file}, total) for each frame as soon as ffmpeg has
  * finished writing it (the image2 muxer closes tNNN before it opens tNNN+1).

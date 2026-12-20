@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { chmod, copyFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { spawn, spawnSync } from "node:child_process";
+import { chmod, copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -59,6 +59,76 @@ function sseEvents(body) {
     },
   };
 }
+
+test("a fresh WhatsApp report and a real video reach the review, accepted summary and tomorrow", {
+  timeout: 30000,
+  skip: ["ffmpeg", "ffprobe"].some((cmd) => spawnSync(cmd, ["-version"]).error?.code === "ENOENT"),
+}, async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "recorridos-entrada-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const server = path.join(dir, "server.mjs");
+  for (const entry of ["server.mjs", "lib", "routes", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
+    await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
+  }
+  const video = path.join(dir, "terreno.mp4");
+  const encoded = spawnSync("ffmpeg", ["-v", "error", "-loop", "1", "-i",
+    path.join(dir, "data/recorridos/r2/frames/t001.jpg"), "-t", "3", "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", video]);
+  assert.equal(encoded.status, 0, encoded.stderr?.toString());
+  const base = await startServer(t, server);
+  const get = (route) => fetch(base + route).then((res) => res.json());
+  const post = (route, body) => fetch(base + route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  t.after(() => events.close());
+  const text = "Faltan 7 placas para el cierre; el trabajo quedó al 37%.";
+  assert.equal((await post("/api/fuentes/whatsapp", { texto: " " })).status, 400);
+  assert.equal((await post("/api/fuentes/whatsapp", { texto: text, item_id: "P99" })).status, 400);
+  assert.equal((await fetch(base + "/api/recorridos?nombre=mal.mp4", { method: "POST", body: "no es video" })).status, 400);
+  const wsp = await post("/api/fuentes/whatsapp", { texto: text, actor_id: "A06", item_id: "P07" });
+  assert.equal(wsp.status, 200);
+  const mensaje = (await wsp.json()).fuentes.find((f) => f.texto === text);
+  assert.equal(mensaje.simulado, false);
+  const bytes = await readFile(video);
+  const upload = await fetch(base + "/api/recorridos?nombre=terreno.mp4", { method: "POST", body: bytes });
+  assert.equal(upload.status, 202);
+  const { id } = await upload.json();
+  assert.match((await events.next("lectura.listo")).aviso, /revisión manual/);
+  let risk;
+  do risk = (await events.next("manana.listo")).manana.find((card) => card.item_id === "P07" && card.reasons.some((r) => r.refs.includes(mensaje.id)));
+  while (!risk);
+  assert.equal(risk.status, "en_riesgo");
+  assert.ok(risk.follow.some((f) => f.text.includes("liberar el frente")));
+  const { fuentes, evidencias } = await get("/api/fuentes");
+  assert.equal(evidencias.find((e) => e.fuente_id === mensaje.id).avance_pct, 37);
+  const uploaded = fuentes.find((f) => f.id === "video-" + id);
+  const media = await fetch(base + uploaded.media);
+  assert.equal(media.headers.get("content-type"), "video/mp4");
+  assert.equal(media.headers.get("accept-ranges"), "bytes");
+  assert.deepEqual(Buffer.from(await media.arrayBuffer()), bytes);
+  for (const [range, start, end] of [["bytes=5-10", 5, 10], ["bytes=10-", 10, bytes.length - 1], ["bytes=-8", bytes.length - 8, bytes.length - 1]]) {
+    const partial = await fetch(base + uploaded.media, { headers: { range } });
+    assert.equal(partial.status, 206);
+    assert.equal(partial.headers.get("content-range"), "bytes " + start + "-" + end + "/" + bytes.length);
+    assert.deepEqual(Buffer.from(await partial.arrayBuffer()), bytes.subarray(start, end + 1));
+  }
+  for (const range of ["bytes=20-5", "bytes=-0", "bytes=" + bytes.length + "-"]) {
+    const unsatisfiable = await fetch(base + uploaded.media, { headers: { range } });
+    assert.equal(unsatisfiable.status, 416);
+    assert.equal(unsatisfiable.headers.get("content-range"), "bytes */" + bytes.length);
+  }
+  assert.equal((await fetch(base + `/api/recorridos/${id}/%2e%2e%2fvideo.mp4`)).status, 404);
+  const { revisiones } = await get("/api/revisiones");
+  const card = revisiones.find((r) => r.item_id === "P07");
+  assert.ok(card.recomendacion.fuente_ids.includes(mensaje.id));
+  const accepted = await post("/api/plan/aceptar", { decisiones: { [card.id]: "por_revisar" } });
+  assert.equal(accepted.status, 200);
+  const persisted = JSON.parse(await readFile(path.join(dir, "data/estado.json"), "utf8"));
+  assert.equal(persisted.decisiones[card.id], "por_revisar");
+  assert.ok(persisted.fuentes.fuentes.some((f) => f.id === uploaded.id));
+  assert.ok(persisted.revisiones.some((r) => r.id === card.id));
+  assert.ok(persisted.manana.some((r) => r.id === risk.id));
+  assert.equal((await post("/api/seguir", { manana_id: risk.id, to_id: risk.follow[0].to_id })).status, 200);
+  assert.ok((await get("/api/estado")).seguimiento.some((msg) => msg.manana_id === risk.id));
+});
 
 test("the fuentes routes load, add, stream and clear the sources", { timeout: 15000 }, async (t) => {
   const base = await startServer(t);

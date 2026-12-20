@@ -58,10 +58,23 @@ test("each message publishes a live step, and the audio step says it was transcr
   assert.ok(publicados.some((t) => t.startsWith("Recibí el mensaje de Andrés") && t.includes("sin partida")));
 });
 
-test("an uploaded chat is read as the example and keeps the message times", async () => {
-  const { fuente, mensajes, observaciones } = await procesar({ nombre: "Chat obra.txt", contenido: "x" }, ctx().ctx);
+test("an uploaded chat reads its own messages and associates explicit reports", async () => {
+  const contenido = "21/12/26, 15:42 - Marcela Díaz: P03 quedó al 35%.\nSegunda mano pendiente.\n[21/12/26, 16:10:00] Jorge Muñoz: P04 quedó terminado.";
+  const { fuente, mensajes, observaciones } = await procesar({ nombre: "Chat obra.txt", contenido }, ctx().ctx);
   assert.equal(fuente.archivo, "Chat obra.txt");
   assert.equal(fuente.recibido_at, now().toISOString());
   assert.ok(mensajes.every((m) => m.archivo === "Chat obra.txt"));
-  assert.equal(observaciones.find((o) => o.item_id === "P03").recibido_at, "2026-12-21T13:42:00Z");
+  assert.equal(mensajes[0].autor_id, "A04");
+  assert.equal(mensajes[1].autor_id, "A05");
+  assert.equal(observaciones.length, 2);
+  assert.deepEqual(observaciones.map((o) => [o.item_id, o.dice, o.avance_pct, o.simulado]), [
+    ["P03", "bloqueado", 35, false], ["P04", "terminado", 100, false],
+  ]);
+  assert.match(observaciones[0].evidencia.cita, /Segunda mano pendiente/);
+  for (const observation of observaciones) assert.deepEqual(validarObservacion(observation), []);
+});
+
+test("an empty chat and an archive are rejected instead of producing example reports", async () => {
+  await assert.rejects(procesar({ nombre: "chat.txt", contenido: " " }, ctx().ctx), /chat de texto válido/);
+  await assert.rejects(procesar({ nombre: "chat.zip", contenido: "bytes" }, ctx().ctx), /\.txt/);
 });

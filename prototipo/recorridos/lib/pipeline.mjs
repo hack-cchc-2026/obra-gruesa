@@ -7,6 +7,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { extractFrames } from "./frames.mjs";
+import { LlmUnavailable } from "./llm.mjs";
 
 const LIB = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(LIB, "..", "data");
@@ -115,6 +116,7 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, cache
       frames: cachedWalkthrough?.frames ?? frames,
     };
     let batchStart = Date.now();
+    let aviso;
     const after = await modules.readWalkthrough({
       walkthrough: reading,
       obra,
@@ -125,8 +127,12 @@ export async function runPipeline({ walkthrough, video, framesDir, outDir, cache
         emit("lectura.lote", { frames: batch, observaciones, desde_cache: sources["leer.mjs"] === "real" && fromCache === true });
         batchStart = Date.now();
       },
+    }).catch((error) => {
+      if (!video || cachedWalkthrough || !(error instanceof LlmUnavailable)) throw error;
+      aviso = "Video recibido y disponible para revisión manual; no hubo lectura automática.";
+      return [];
     });
-    emit("lectura.listo", { front_states: after });
+    emit("lectura.listo", { front_states: after, ...(aviso && { aviso }) });
 
     await sleep(paceMs);
     const changes = await modules.compareWalkthroughs(before, after);
