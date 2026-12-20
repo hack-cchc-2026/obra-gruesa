@@ -204,7 +204,7 @@ const S = {
   run: null, frames: [], total: 0, extracted: false, loading: false,
   readIdx: 0, batches: 0, obs: [], frontHits: new Set(),
   front_states: null, changes: null, plan_update: null, manana: null,
-  seguimiento: [], aceptado: null,
+  seguimiento: [], aceptado: null, accepting: false,
   decisions: {}, reviewIdx: 0, deciding: false,
   synced: false, tab: "programa", phone: null, entered: {},
   upload: null, fuentes: { fuentes: [], evidencias: [], planificacion: null },
@@ -1008,7 +1008,10 @@ async function decide(decision) {
   if (S.deciding || revisionesMode() !== "review") return;
   S.deciding = true;
   const c = reviewList()[S.reviewIdx];
-  S.decisions[c.id] = decision;
+  if (S.decisions[c.id] !== decision) {
+    S.decisions = { ...S.decisions, [c.id]: decision };
+    S.aceptado = null;
+  }
   const card = $("#rv-card");
   card.insertAdjacentHTML("beforeend", `<div class="rv-stamp ${decision}">${icon(DECIDED[decision].icon, 34)}${DECIDED[decision].stamp}</div>`);
   await sleep(380);
@@ -1390,7 +1393,7 @@ function renderSummary() {
     ${planningLeftoversHtml()}
     ${S.aceptado
       ? `<div class="acc-done">${icon("check", 26)}<div>Programa actualizado<small>Aceptado por ${esc(actor(S.aceptado.accepted_by).name)} (OT) a las ${clockOf(S.aceptado.accepted_at)}</small></div></div>`
-      : `<button class="btn primary big" id="accept-btn">${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra y lo que queda por revisar mantiene su estado anterior. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
+      : `<button class="btn primary big" id="accept-btn" ${S.accepting ? "disabled" : ""}>${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra y lo que queda por revisar mantiene su estado anterior. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
 }
 // The day's decisions on one frente, for the plan detail once the review is ready.
 function frontDecisionLines(id) {
@@ -1407,15 +1410,27 @@ function frontDecisionLines(id) {
   ];
 }
 async function acceptPlan() {
+  if (S.accepting || S.aceptado) return;
+  const decisions = S.decisions;
+  S.accepting = true;
   $("#accept-btn").disabled = true;
-  const r = await fetch("/api/plan/aceptar", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ decisiones: S.decisions, plan_aceptado: programPlan() }),
-  });
-  const body = await r.json();
-  if (!r.ok) { $("#accept-btn").disabled = false; return failure(body.mensaje); }
-  S.aceptado = body;
+  try {
+    const r = await fetch("/api/plan/aceptar", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decisiones: decisions, plan_aceptado: programPlan() }),
+    });
+    const body = await r.json();
+    if (!r.ok) return failure(body.mensaje);
+    if (S.decisions !== decisions) return;
+    S.aceptado = body;
+  } catch {
+    return failure("No se pudo confirmar la actualización del programa. Vuelve a intentarlo.");
+  } finally {
+    S.accepting = false;
+    const button = $("#accept-btn");
+    if (button) button.disabled = false;
+  }
   showTab("programa");
 }
 
@@ -1449,7 +1464,7 @@ function focusFirstOpen() {
 }
 function setFuentes(payload) {
   S.fuentes = { fuentes: payload?.fuentes || [], evidencias: payload?.evidencias || [], planificacion: payload?.planificacion || null };
-  if (S.reviewIdx >= reviewList().length) focusFirstOpen();
+  if (!S.synced || S.reviewIdx >= reviewList().length) focusFirstOpen();
   renderTabbar();
   if (S.tab === "revisiones") renderRevisiones(false);
   else if (S.tab !== "fuentes") renderView();
