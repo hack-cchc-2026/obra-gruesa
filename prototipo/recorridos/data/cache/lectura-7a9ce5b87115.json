@@ -1,0 +1,177 @@
+{
+  "key": "lectura-7a9ce5b87115",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 21871,
+    "cost_usd": 0.08934999999999998,
+    "created_at": "2026-12-19T22:02:00.182Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 48,
+        "seen": "Dormitorio amoblado, movido",
+        "front_id": "F06",
+        "private": true
+      },
+      {
+        "t": 50,
+        "seen": "Vista desde la pasarela hacia una puerta abierta de dormitorio, piso de vidrio abajo",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 52,
+        "seen": "Dormitorio amoblado con ventanal",
+        "front_id": "F07",
+        "private": true
+      },
+      {
+        "t": 54,
+        "seen": "Dormitorio amoblado, cuadro movido y oscuro",
+        "front_id": "F07",
+        "private": true
+      },
+      {
+        "t": 56,
+        "seen": "Pasarela con piso de vidrio y papel de diario en el piso",
+        "front_id": "F04",
+        "private": false
+      },
+      {
+        "t": 58,
+        "seen": "Hall con piso cubierto con diarios, focos sin lámpara en el cielo y puerta blanca al fondo",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 60,
+        "seen": "Puerta blanca del hall con paredes verde-gris, piso sin cubrir",
+        "front_id": "F05",
+        "private": false
+      },
+      {
+        "t": 62,
+        "seen": "Cuadro movido muy cerca de una puerta, sin información útil",
+        "front_id": null,
+        "private": false
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 48,
+        "kind": "frente",
+        "front_id": "F06",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio amoblado y terminado",
+        "box": null,
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 52,
+        "kind": "frente",
+        "front_id": "F07",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio amoblado con ventanal",
+        "box": null,
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 54,
+        "kind": "frente",
+        "front_id": "F07",
+        "item_id": null,
+        "constraint_id": null,
+        "state": "terminado",
+        "observed": "Dormitorio amoblado",
+        "box": null,
+        "confidence": 0.4
+      },
+      {
+        "frame_t": 56,
+        "kind": "partida",
+        "front_id": "F04",
+        "item_id": "P11",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso de la pasarela cubierto con diarios y protección",
+        "box": [
+          0.15,
+          0.4,
+          0.55,
+          0.25
+        ],
+        "confidence": 0.7
+      },
+      {
+        "frame_t": 58,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P11",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso cubierto con diarios y plástico",
+        "box": [
+          0.2,
+          0.55,
+          0.6,
+          0.45
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 58,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P04",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Cajas oscuras en el cielo sin lámpara",
+        "box": [
+          0.25,
+          0.04,
+          0.4,
+          0.2
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 58,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Puerta del hall blanca, sin pintura verde-gris",
+        "box": [
+          0.47,
+          0.27,
+          0.18,
+          0.45
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 60,
+        "kind": "partida",
+        "front_id": "F05",
+        "item_id": "P03",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Puerta del hall blanca, sin pintar verde-gris",
+        "box": [
+          0.28,
+          0.17,
+          0.42,
+          0.52
+        ],
+        "confidence": 0.6
+      }
+    ]
+  }
+}

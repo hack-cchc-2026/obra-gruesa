@@ -1,0 +1,160 @@
+{
+  "key": "lectura-e02b3e06dcb9",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 19221,
+    "cost_usd": 0.08786530000000001,
+    "created_at": "2026-12-19T22:02:54.624Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 16,
+        "seen": "Pared verde-gris con zócalo y piso cubierto con cartón, una bolsa; cuadro movido",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 18,
+        "seen": "Puerta de acceso de madera abierta con escalera de tijera, piso de la entrada",
+        "front_id": "F01",
+        "private": false
+      },
+      {
+        "t": 20,
+        "seen": "Patio con portón negro y pila de tablas claras junto a escalera roja",
+        "front_id": "F02",
+        "private": false
+      },
+      {
+        "t": 22,
+        "seen": "Patio con portón y pila de tablas claras a la derecha, bajo techo translúcido",
+        "front_id": "F02",
+        "private": false
+      },
+      {
+        "t": 24,
+        "seen": "Muro verde del patio y pila de tablas claras apiladas en primer plano",
+        "front_id": "F02",
+        "private": false
+      },
+      {
+        "t": 26,
+        "seen": "Patio con betonera amarilla, bulto envuelto en plástico y planchas verdes",
+        "front_id": "F02",
+        "private": false
+      },
+      {
+        "t": 28,
+        "seen": "Portón negro con escalera roja y pila de tablas claras en primer plano",
+        "front_id": "F02",
+        "private": false
+      },
+      {
+        "t": 30,
+        "seen": "Jardín con arbustos y palmera, sin trabajos visibles",
+        "front_id": "F02",
+        "private": false
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 16,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso del acceso cubierto con cartón y una bolsa encima",
+        "box": [
+          0,
+          0.82,
+          1,
+          0.18
+        ],
+        "confidence": 0.5
+      },
+      {
+        "frame_t": 18,
+        "kind": "partida",
+        "front_id": "F01",
+        "item_id": "P14",
+        "constraint_id": null,
+        "state": "sin_empezar",
+        "observed": "Piso de la entrada con cartón de protección junto a la puerta",
+        "box": [
+          0,
+          0.75,
+          0.75,
+          0.25
+        ],
+        "confidence": 0.45
+      },
+      {
+        "frame_t": 20,
+        "kind": "restriccion",
+        "front_id": "F02",
+        "item_id": "P02",
+        "constraint_id": "R01",
+        "state": "cumplida",
+        "observed": "Pila de tablas de madera clara de largo parejo junto al portón",
+        "box": [
+          0,
+          0.5,
+          0.62,
+          0.18
+        ],
+        "confidence": 0.85
+      },
+      {
+        "frame_t": 22,
+        "kind": "restriccion",
+        "front_id": "F02",
+        "item_id": "P02",
+        "constraint_id": "R01",
+        "state": "cumplida",
+        "observed": "Pila de tablas de madera clara apiladas en el patio",
+        "box": [
+          0.5,
+          0.62,
+          0.5,
+          0.35
+        ],
+        "confidence": 0.85
+      },
+      {
+        "frame_t": 24,
+        "kind": "restriccion",
+        "front_id": "F02",
+        "item_id": "P02",
+        "constraint_id": "R01",
+        "state": "cumplida",
+        "observed": "Pila alta de tablas de madera clara limpias",
+        "box": [
+          0.36,
+          0.55,
+          0.64,
+          0.45
+        ],
+        "confidence": 0.85
+      },
+      {
+        "frame_t": 28,
+        "kind": "restriccion",
+        "front_id": "F02",
+        "item_id": "P02",
+        "constraint_id": "R01",
+        "state": "cumplida",
+        "observed": "Pila de tablas de madera clara en primer plano junto al portón",
+        "box": [
+          0,
+          0.73,
+          0.78,
+          0.27
+        ],
+        "confidence": 0.85
+      }
+    ]
+  }
+}

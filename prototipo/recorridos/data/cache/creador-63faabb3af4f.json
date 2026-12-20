@@ -1,0 +1,21 @@
+{
+  "key": "creador-63faabb3af4f",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 8133,
+    "cost_usd": 0.014437,
+    "created_at": "2026-12-20T07:55:41.013Z"
+  },
+  "answer": {
+    "descripcion": "Lee guías de despacho de proveedores para saber qué materiales llegaron a la obra, cuántos, cuándo y qué falta por recibir.",
+    "instrucciones": "Lee la guía de despacho completa y extrae solo lo que está escrito. Busca:\n\n1. Identificación: número de guía, fecha de emisión, emisor (proveedor), destino (obra o bodega) y referencia (orden de compra u otro documento). Si el destino no es esta obra, dilo.\n2. Detalle de materiales: por cada línea, código, descripción, cantidad y unidad. Relaciona cada material con la partida o el frente que lo usa, solo si la descripción o la referencia lo permiten (por ejemplo, huellas y contrahuellas de roble para escaleras o peldaños). Si no puedes asociarlo con seguridad, indica que la partida no está clara.\n3. Faltantes y entregas pendientes: revisa las observaciones y busca frases como \"faltan\", \"quedan pendientes\", \"segundo despacho\", \"entrega parcial\" o \"sin stock\". Anota qué falta, cuántas unidades y la fecha prometida. Si la guía no da fecha, escribe \"sin fecha informada\".\n4. Recepción en obra: fecha y hora de recepción, quién recibió y si hay firma. Indica si la guía aparece recibida o sin recepción. Si hay observaciones de daños o diferencias, inclúyelas.\n5. Restricciones: un faltante o una entrega tardía puede frenar una partida o un frente. Dilo como riesgo o restricción solo cuando el documento lo respalde. Señala también si una fecha prometida cae en un día no hábil y la guía no lo aclara.\n6. Cuadre: compara las cantidades de la guía con la orden de compra solo si la guía trae esa cantidad. Si la guía no incluye lo pedido, no calcules diferencias. Anota solo el faltante que la guía declara.\n\nReglas: no inventes datos, cantidades, fechas, partidas ni proveedores. Si un dato no aparece o es ilegible, escribe \"no informado\". Si el documento se declara simulado o de demostración, menciónalo. Entrega un resumen breve y claro, con lo recibido, lo pendiente con su fecha y las partidas o frentes que podrían verse afectados.",
+    "acepta": [
+      ".pdf",
+      ".jpg",
+      ".jpeg",
+      ".png",
+      ".txt"
+    ]
+  }
+}

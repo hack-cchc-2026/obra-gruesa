@@ -1,0 +1,96 @@
+{
+  "key": "lectura-8232f6ae6471",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 18907,
+    "cost_usd": 0.0856719,
+    "created_at": "2026-12-19T22:04:25.485Z"
+  },
+  "answer": {
+    "frames": [
+      {
+        "t": 80,
+        "seen": "Ventanal del dormitorio 2 con canasto y paño sobre el piso claro",
+        "front_id": "F07",
+        "private": false
+      },
+      {
+        "t": 82,
+        "seen": "Dormitorio 2 con muros pintados verde claro, piso claro terminado, silla, repisa y bultos envueltos; cuadro movido",
+        "front_id": "F07",
+        "private": false
+      },
+      {
+        "t": 84,
+        "seen": "Esquina del dormitorio 2 con muros pintados, guardapolvo verde, piso claro y bulto en plástico",
+        "front_id": "F07",
+        "private": false
+      },
+      {
+        "t": 86,
+        "seen": "Balcón con baranda metálica, piso gris y vista al jardín",
+        "front_id": "F08",
+        "private": false
+      },
+      {
+        "t": 88,
+        "seen": "Balcón con baranda y vista a la piscina",
+        "front_id": "F08",
+        "private": false
+      },
+      {
+        "t": 90,
+        "seen": "Cuadro movido, marco de puerta y baranda del balcón",
+        "front_id": "F08",
+        "private": false
+      },
+      {
+        "t": 92,
+        "seen": "Muro pintado y mueble de madera, cuadro movido",
+        "front_id": "F08",
+        "private": false
+      },
+      {
+        "t": 94,
+        "seen": "Tableros claros apoyados en el muro y escalera de tijera, muro verde",
+        "front_id": "F08",
+        "private": false
+      }
+    ],
+    "observations": [
+      {
+        "frame_t": 82,
+        "kind": "restriccion",
+        "front_id": "F07",
+        "item_id": "P05",
+        "constraint_id": "R06",
+        "state": "cumplida",
+        "observed": "Muros pintados y piso claro terminado en el dormitorio 2",
+        "box": [
+          0,
+          0.05,
+          1,
+          0.95
+        ],
+        "confidence": 0.6
+      },
+      {
+        "frame_t": 84,
+        "kind": "restriccion",
+        "front_id": "F07",
+        "item_id": "P05",
+        "constraint_id": "R06",
+        "state": "cumplida",
+        "observed": "Muros pintados, guardapolvo verde y piso claro terminado en el dormitorio 2",
+        "box": [
+          0,
+          0.1,
+          1,
+          0.9
+        ],
+        "confidence": 0.75
+      }
+    ]
+  }
+}

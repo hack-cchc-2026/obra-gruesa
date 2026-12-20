@@ -1,0 +1,194 @@
+{
+  "key": "orquestador-4c3124b55d11",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 12513,
+    "cost_usd": 0.0410447,
+    "created_at": "2026-12-20T07:50:12.756Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "C03",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El video muestra los peldaños sin el revestimiento antiguo y Luis confirma con foto que la escalera quedó lista para la madera nueva.",
+          "observacion_ids": [
+            "obs-video-r2-C03",
+            "obs-whatsapp-ev-wsp-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida termina hoy según el plan y queda cumplida."
+          }
+        ]
+      },
+      {
+        "id": "C09",
+        "item_id": "P11",
+        "titulo": "Retiro protección y limpieza pasarela",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "rechazar",
+          "motivo": "Sofía mandó foto: al limpiar se trizó un vidrio del piso, se volvió a proteger y la pasarela está cerrada con cinta. Eso pesa más que el video que la ve limpia.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p11",
+            "obs-video-r2-C09"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "Estaba planificada para el 23 de diciembre y se adelantó, pero con el vidrio trizado no se puede dar por terminada."
+          }
+        ]
+      },
+      {
+        "id": "C10",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Jorge dice que los tres focos prenden, pero es solo texto y el video tiene poca confianza. Conviene una foto o una revisión en terreno antes de aceptar.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p04",
+            "obs-video-r2-C10"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Parte hoy según el plan y ya se informa como terminada, adelantada respecto de lo previsto hasta mañana."
+          }
+        ]
+      },
+      {
+        "id": "C11",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "rechazar",
+          "motivo": "Marcela dice en audio que las puertas llevan solo la primera mano y la segunda se da mañana. El video ve la puerta pintada, pero no muestra que esté terminada.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p03",
+            "obs-video-r2-C11"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Va como a la mitad y la segunda mano queda para mañana, dentro del plazo hasta el 22."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P06",
+        "item_id": "P06",
+        "titulo": "Canalización eléctrica oficina 7",
+        "cambio": {
+          "de": null,
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Jorge mandó foto de la canalización terminada con las cajas a la vista para el protocolo. Falta el protocolo antes de cerrar el tabique.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Cierra hoy, dentro del plazo. No hay video que lo confirme."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P05",
+        "item_id": "P05",
+        "titulo": "Aseo final dormitorio 2",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Solo hay un mensaje de Sofía que dice «casi listo», sin porcentaje ni foto y con confianza baja. No alcanza para cambiar nada.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p05"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_informacion",
+            "texto": "Está planificada para el 22 de diciembre y no hay información que la respalde."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P09",
+        "item_id": "P09",
+        "titulo": "Guardapolvos dormitorio 1",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "El audio de Luis casi no se entiende y no dice qué se hizo. No se puede sacar ningún avance.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p09"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "La partida está planificada para el 29 y 30 de diciembre, no para hoy."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "El video ve la pasarela limpia y sin protección, pero Sofía informó con foto un vidrio trizado y la pasarela cerrada con cinta.",
+        "observacion_ids": [
+          "obs-video-r2-C09",
+          "obs-whatsapp-ev-wsp-p11"
+        ]
+      },
+      {
+        "texto": "El video muestra la puerta del hall pintada, pero Marcela aclara que solo lleva la primera mano.",
+        "observacion_ids": [
+          "obs-video-r2-C11",
+          "obs-whatsapp-ev-wsp-p03"
+        ]
+      },
+      {
+        "texto": "El video y Luis coinciden en que la escalera quedó sin el revestimiento antiguo.",
+        "observacion_ids": [
+          "obs-video-r2-C03",
+          "obs-whatsapp-ev-wsp-p01"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "La escalera está lista para la madera nueva.",
+      "La pasarela tiene un vidrio trizado y está cerrada hasta que lo revisen.",
+      "La pintura de puertas sigue con una mano pendiente y los focos y el aseo del dormitorio 2 necesitan mejor respaldo."
+    ]
+  }
+}

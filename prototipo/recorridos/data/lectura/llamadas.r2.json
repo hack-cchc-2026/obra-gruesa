@@ -1,0 +1,96 @@
+{
+  "ms": 5,
+  "calls": [
+    {
+      "cacheKey": "lectura-21eb3f4e1bcc",
+      "path": "cache",
+      "ms": 0,
+      "cost_usd": 0,
+      "original": {
+        "path": "cli",
+        "model": "claude-sonnet-5-5",
+        "ms": 18314,
+        "cost_usd": 0.0862539,
+        "created_at": "2026-12-19T22:02:35.401Z"
+      }
+    },
+    {
+      "cacheKey": "lectura-e02b3e06dcb9",
+      "path": "cache",
+      "ms": 0,
+      "cost_usd": 0,
+      "original": {
+        "path": "cli",
+        "model": "claude-sonnet-5-5",
+        "ms": 19221,
+        "cost_usd": 0.08786530000000001,
+        "created_at": "2026-12-19T22:02:54.624Z"
+      }
+    },
+    {
+      "cacheKey": "lectura-741923ac17ed",
+      "path": "cache",
+      "ms": 0,
+      "cost_usd": 0,
+      "original": {
+        "path": "cli",
+        "model": "claude-sonnet-5-5",
+        "ms": 24582,
+        "cost_usd": 0.0963202,
+        "created_at": "2026-12-19T22:03:19.208Z"
+      }
+    },
+    {
+      "cacheKey": "lectura-f9feb93391e7",
+      "path": "cache",
+      "ms": 0,
+      "cost_usd": 0,
+      "original": {
+        "path": "cli",
+        "model": "claude-sonnet-5-5",
+        "ms": 21466,
+        "cost_usd": 0.0909635,
+        "created_at": "2026-12-19T22:03:40.676Z"
+      }
+    },
+    {
+      "cacheKey": "lectura-e17bc395edd6",
+      "path": "cache",
+      "ms": 0,
+      "cost_usd": 0,
+      "original": {
+        "path": "cli",
+        "model": "claude-sonnet-5-5",
+        "ms": 25899,
+        "cost_usd": 0.0980528,
+        "created_at": "2026-12-19T22:04:06.576Z"
+      }
+    },
+    {
+      "cacheKey": "lectura-8232f6ae6471",
+      "path": "cache",
+      "ms": 0,
+      "cost_usd": 0,
+      "original": {
+        "path": "cli",
+        "model": "claude-sonnet-5-5",
+        "ms": 18907,
+        "cost_usd": 0.0856719,
+        "created_at": "2026-12-19T22:04:25.485Z"
+      }
+    },
+    {
+      "cacheKey": "lectura-4ea1a5531b8a",
+      "path": "cache",
+      "ms": 0,
+      "cost_usd": 0,
+      "original": {
+        "path": "cli",
+        "model": "claude-sonnet-5-5",
+        "ms": 14575,
+        "cost_usd": 0.0455287,
+        "created_at": "2026-12-19T22:04:40.061Z"
+      }
+    }
+  ]
+}

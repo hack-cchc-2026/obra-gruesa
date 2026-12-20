@@ -1,0 +1,182 @@
+[
+  {
+    "id": "r2-1",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": "P01",
+    "kind": "partida",
+    "front_id": "F03",
+    "state": "terminado",
+    "observed": "Peldaños grises sin revestimiento, con tarros y herramientas encima",
+    "frame_t": 38,
+    "box": [
+      0.02,
+      0.32,
+      0.96,
+      0.66
+    ],
+    "confidence": 0.95,
+    "frame": "t020.jpg"
+  },
+  {
+    "id": "r2-2",
+    "walkthrough_id": "r2",
+    "constraint_id": "R01",
+    "item_id": "P02",
+    "kind": "restriccion",
+    "front_id": "F02",
+    "state": "cumplida",
+    "observed": "Pila de tablas de madera clara nueva junto al portón",
+    "frame_t": 24,
+    "box": [
+      0.35,
+      0.5,
+      0.65,
+      0.5
+    ],
+    "confidence": 0.9,
+    "frame": "t013.jpg"
+  },
+  {
+    "id": "r2-3",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": null,
+    "kind": "fuera_de_programa",
+    "front_id": "F05",
+    "state": "terminado",
+    "observed": "Piso de madera clara instalado en el hall, limpio",
+    "frame_t": 72,
+    "box": [
+      0.1,
+      0.62,
+      0.75,
+      0.38
+    ],
+    "confidence": 0.85,
+    "frame": "t037.jpg"
+  },
+  {
+    "id": "r2-4",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": "P04",
+    "kind": "partida",
+    "front_id": "F05",
+    "state": "terminado",
+    "observed": "Focos empotrados instalados en el cielo del hall",
+    "frame_t": 72,
+    "box": [
+      0.15,
+      0,
+      0.6,
+      0.14
+    ],
+    "confidence": 0.7,
+    "frame": "t037.jpg"
+  },
+  {
+    "id": "r2-5",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": "P03",
+    "kind": "partida",
+    "front_id": "F05",
+    "state": "en_curso",
+    "observed": "Puertas del hall pintadas verde-gris",
+    "frame_t": 74,
+    "box": [
+      0.42,
+      0.2,
+      0.32,
+      0.6
+    ],
+    "confidence": 0.7,
+    "frame": "t038.jpg"
+  },
+  {
+    "id": "r2-6",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": "P11",
+    "kind": "partida",
+    "front_id": "F04",
+    "state": "terminado",
+    "observed": "Piso de vidrio de la pasarela despejado",
+    "frame_t": 48,
+    "box": [
+      0,
+      0.55,
+      0.62,
+      0.45
+    ],
+    "confidence": 0.55,
+    "frame": "t025.jpg"
+  },
+  {
+    "id": "r2-7",
+    "walkthrough_id": "r2",
+    "constraint_id": "R06",
+    "item_id": "P05",
+    "kind": "restriccion",
+    "front_id": "F07",
+    "state": "cumplida",
+    "observed": "Muros verde claro, piso claro y mobiliario de vuelta",
+    "frame_t": 82,
+    "box": [
+      0,
+      0.15,
+      1,
+      0.85
+    ],
+    "confidence": 0.8,
+    "frame": "t042.jpg"
+  },
+  {
+    "id": "r2-8",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": "P14",
+    "kind": "partida",
+    "front_id": "F01",
+    "state": "en_curso",
+    "observed": "Acceso con el piso cubierto con cartón y materiales; la protección sigue puesta",
+    "frame_t": 0,
+    "box": [
+      0,
+      0.72,
+      0.65,
+      0.28
+    ],
+    "confidence": 0.7,
+    "frame": "t001.jpg"
+  },
+  {
+    "id": "r2-9",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": null,
+    "kind": "frente",
+    "front_id": "F06",
+    "state": "terminado",
+    "observed": "Dormitorio amoblado, sin cambios",
+    "frame_t": 54,
+    "box": null,
+    "confidence": 0.9,
+    "frame": "t028.jpg"
+  },
+  {
+    "id": "r2-10",
+    "walkthrough_id": "r2",
+    "constraint_id": null,
+    "item_id": "P06",
+    "kind": "partida",
+    "front_id": "F09",
+    "state": "no_visto",
+    "observed": "El recorrido no pasa por la oficina 7",
+    "frame_t": null,
+    "box": null,
+    "confidence": 1,
+    "frame": null
+  }
+]

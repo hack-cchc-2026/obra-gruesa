@@ -1,0 +1,45 @@
+{
+  "key": "agente-guia_despacho-2c8f88dca45d",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 7559,
+    "cost_usd": 0.0239733,
+    "created_at": "2026-12-20T08:00:38.443Z"
+  },
+  "answer": {
+    "resumen": "Guía de despacho simulada N° 004512 (Maderas del Valle, OC-0412, emitida el 19-12-2026) con 16 huellas y 14 contrahuellas de roble para la obra Clorinda. Se recibió el 19-12-2026 a las 10:40 y faltan 2 contrahuellas, que llegan el martes 22-12-2026.",
+    "observaciones": [
+      {
+        "item_id": "P02",
+        "front_id": null,
+        "constraint_id": null,
+        "dice": "informa",
+        "avance_pct": null,
+        "texto": "Llegaron 16 huellas y 14 contrahuellas de roble para el revestimiento de la escalera. Faltan 2 contrahuellas, que llegan el martes 22-12-2026, el día en que parte la partida.",
+        "cita": "faltan 2 contrahuellas de la OC-0412. Llegan en un segundo despacho el martes 22-12-2026.",
+        "confianza": 0.85
+      },
+      {
+        "item_id": null,
+        "front_id": null,
+        "constraint_id": "R01",
+        "dice": "informa",
+        "avance_pct": null,
+        "texto": "La madera para peldaños llegó a la bodega de obra, pero la entrega es parcial: faltan 2 contrahuellas hasta el 22-12-2026. La restricción figura liberada.",
+        "cita": "Recibido en obra: sábado 19-12-2026, 10:40, bodeguero de obra (firma simulada).",
+        "confianza": 0.8
+      },
+      {
+        "item_id": null,
+        "front_id": "F03",
+        "constraint_id": null,
+        "dice": "informa",
+        "avance_pct": null,
+        "texto": "Llegó a la bodega de obra la madera de roble para los peldaños de la escalera, salvo 2 contrahuellas pendientes.",
+        "cita": "1 | HU-ROB-120 | Huella de peldaño en roble, 120 x 28 cm | 16 | un",
+        "confianza": 0.75
+      }
+    ]
+  }
+}
