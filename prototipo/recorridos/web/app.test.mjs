@@ -186,6 +186,7 @@ test("uploaded walkthrough evidence opens only the cited frame", () => {
 });
 
 function pageContext(extra = {}) {
+  const { fetch = () => new Promise(() => {}), ...globals } = extra;
   const elements = new Map();
   const context = createContext({
     URLSearchParams,
@@ -199,9 +200,9 @@ function pageContext(extra = {}) {
         return elements.get(selector);
       },
     },
-    fetch: () => new Promise(() => {}),
+    fetch: (url, options) => url === "/api/revision/decision" ? Promise.resolve({ ok: true }) : fetch(url, options),
     requestAnimationFrame: () => 0,
-    ...extra,
+    ...globals,
   });
   context.scheduleModule = scheduleModule;
   context.panelModule = panelModule;
@@ -225,6 +226,33 @@ const GANTT_SETUP = `
     constraints: [], unplanned: [],
   };
 `;
+
+test("both Gantt views show the affected rows' Mañana follow-ups without changing the accepted plan", () => {
+  const { context, elements, run } = pageContext();
+  runInContext(`${GANTT_SETUP}
+    S.mana${"na"} = [
+      { id: "M1", item_id: "I1", status: "en_riesgo", reasons: [{ text: "Falta foto del frente" }], follow: [{ to_id: "A1" }] },
+      { id: "M2", item_id: "I2", status: "depende", blocked_by: "M1", follow: [] },
+    ];
+    restoreAcceptance({
+      aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" },
+      decisiones: { C2: "aceptado" },
+      plan_aceptado: programPlan(),
+    });
+    renderGantt();
+  `, context);
+  const gantt = () => elements.get("#gantt").innerHTML;
+  const acceptedPlan = run("programPlan()");
+  assert.doesNotMatch(gantt(), /g-followup/);
+  runInContext('S.seguimiento = [{ manana_id: "M1", to_id: "A1", reply: null }]; renderGantt();', context);
+  assert.match(gantt(), /Pintura<\/b>.*g-followup.*En espera.*Falta foto del frente/);
+  assert.match(gantt(), /Moldaje<\/b>.*g-followup.*En espera.*Depende de pintura/);
+  assert.match(gantt(), /data-ref="item:I2"/);
+  runInContext('S.seguimiento[0].reply = { simulated: true }; S.ganttView = "detalle"; renderGantt();', context);
+  assert.match(gantt(), /Pintura<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Falta foto del frente/);
+  assert.match(gantt(), /Moldaje<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Depende de pintura/);
+  assert.deepEqual(run("programPlan()"), acceptedPlan);
+});
 
 test("future readings without a mark render without a stamp, in both views", () => {
   const { context, elements } = pageContext();

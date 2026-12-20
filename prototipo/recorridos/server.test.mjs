@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { chmod, copyFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -25,11 +26,12 @@ test("the server listens on IPv4 loopback by default, not a wildcard address", {
   assert.fail("The server exited before it started listening");
 });
 
-async function startServer(t, server = fileURLToPath(new URL("./server.mjs", import.meta.url))) {
+async function startServer(t, server = fileURLToPath(new URL("./server.mjs", import.meta.url)), onChild = () => {}) {
   const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: "0" };
   delete env.HOST;
   const child = spawn(process.execPath, [server], { env, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => child.kill());
+  onChild(child);
   for await (const line of createInterface({ input: child.stdout })) {
     const m = line.match(/^Recorridos en (\S+)/);
     if (m) return m[1];
@@ -136,6 +138,69 @@ test("estado keeps the accepted plan separate until a reset or a new run", { tim
     assert.equal(fresh.aceptado, null);
     assert.equal(fresh.plan_aceptado ?? null, null);
   }
+});
+
+test("reviews and Mañana actions survive a server restart and reset clears both", { timeout: 15000 }, async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "recorridos-follow-up-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const server = path.join(dir, "server.mjs");
+  await copyFile(new URL("./server.mjs", import.meta.url), server);
+  await mkdir(path.join(dir, "data"));
+  for (const entry of ["lib", "routes", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
+    await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
+  }
+  let child;
+  const start = () => startServer(t, server, (process) => { child = process; });
+  let base = await start();
+  const restart = async () => {
+    const exited = once(child, "exit");
+    child.kill();
+    await exited;
+    base = await start();
+  };
+  const get = (path) => fetch(base + path).then((response) => response.json());
+  const post = (path, body) => fetch(base + path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  assert.equal((await post("/api/recorridos/ejemplo")).status, 202);
+  await events.next("manana.listo");
+  await events.close();
+  let reviews;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    reviews = await get("/api/revisiones");
+    if (reviews.revisiones.length && !reviews.pendientes) break;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  const { revisiones } = reviews;
+  assert.ok(revisiones.length);
+  const { id } = revisiones[0];
+  assert.equal((await post("/api/revision/decision", { id, decision: "aceptado" })).status, 200);
+  await restart();
+  const draft = await get("/api/estado");
+  assert.equal(draft.decisiones[id], "aceptado");
+  assert.equal(draft.aceptado, null);
+  assert.deepEqual((await get("/api/revisiones")).revisiones, revisiones);
+  assert.equal((await post("/api/plan/aceptar", { decisiones: draft.decisiones, plan_aceptado: draft.plan_update })).status, 200);
+  const risk = draft.manana.find((entry) => entry.follow.length);
+  const request = { manana_id: risk.id, to_id: risk.follow[0].to_id, text: "¿Puedes enviar una foto?" };
+  assert.equal((await post("/api/seguir", { ...request, to_id: "desconocido" })).status, 404);
+  const { mensaje } = await (await post("/api/seguir", request)).json();
+  assert.equal(mensaje.text, request.text);
+  assert.equal(mensaje.status, "esperando_respuesta");
+  await restart();
+  assert.deepEqual((await get("/api/estado")).seguimiento, [mensaje]);
+  const { mensaje: answered } = await (await post(`/api/seguir/${mensaje.id}/respuesta`)).json();
+  assert.equal(answered.reply.simulated, true);
+  assert.equal(answered.status, "respondido");
+  await restart();
+  const saved = await get("/api/estado");
+  assert.deepEqual(saved.seguimiento, [answered]);
+  assert.deepEqual(saved.plan_aceptado, draft.plan_update);
+  assert.equal((await post("/api/reiniciar")).status, 200);
+  await restart();
+  assert.deepEqual((await get("/api/estado")).seguimiento, []);
+  assert.equal((await get("/api/estado")).aceptado, null);
 });
 
 test("the server serves the shared recommendation rules as a browser module", { timeout: 10000 }, async (t) => {

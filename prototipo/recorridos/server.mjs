@@ -8,14 +8,15 @@ import { pipeline as streamPipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
 import { detectTipo, emptyFuentes, FuenteInvalida, loadEjemplo, TIPOS, withEjemplo, withVideo } from "./lib/fuentes.mjs";
-import { acceptedRecord } from "./lib/aceptar.mjs";
+import { acceptedRecord, cleanDecisions } from "./lib/aceptar.mjs";
 import { ask } from "./lib/llm.mjs";
 import { cargarRegistro } from "./lib/agentes/registro.mjs";
 import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
-import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo } from "./lib/orquestador.mjs";
+import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo, tarjetas } from "./lib/orquestador.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
+const STATE_FILE = path.join(DATA, "estado.json");
 const WEB = path.join(ROOT, "web");
 const THREE = path.join(ROOT, "../maqueta/vendor");
 const UPLOADS = path.join(DATA, "subidas");
@@ -64,6 +65,28 @@ function freshState() {
 
 const clients = new Set();
 let fuentes = emptyFuentes();
+try {
+  const saved = await readJson(STATE_FILE);
+  if (saved.state) {
+    state = { ...freshState(), ...saved.state, running: false };
+    fuentes = saved.fuentes;
+    orquestador.restore(saved.reviews);
+  }
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+
+function saveDay(next) {
+  const temporary = `${STATE_FILE}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify({ state: next, fuentes, reviews: orquestador.snapshot() }));
+  fs.renameSync(temporary, STATE_FILE);
+  state = next;
+}
+
+function clearSavedDay() {
+  fs.rmSync(STATE_FILE, { force: true });
+}
+
 function setFuentes(next) {
   fuentes = next;
   for (const res of clients) res.write(`event: fuentes\ndata: ${JSON.stringify(fuentes)}\n\n`);
@@ -81,6 +104,7 @@ function emit(event, data) {
 
 async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrough }) {
   walkthrough.frames_dir = framesDir || outDir;
+  clearSavedDay();
   state = { ...freshState(), run: walkthrough, running: true };
   state.recorridos.push(walkthrough);
   for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
@@ -308,35 +332,57 @@ const routes = [
     MODEL_NAMES.includes(model) ? serveFile(res, path.join(MODELS, id, model)) : send(res, 404, { mensaje: "No existe" })],
 
   ["POST", /^\/api\/plan\/aceptar$/, async (req, res) => {
+    const body = await readBody(req);
     if (!state.plan_update) return send(res, 409, { mensaje: "Todavía no hay una actualización del programa para aceptar." });
-    const aceptado = acceptedRecord({ state, body: await readBody(req) });
-    await fsp.writeFile(path.join(DATA, "estado.json"), JSON.stringify(aceptado, null, 2));
-    state.aceptado = { accepted_at: aceptado.accepted_at, accepted_by: aceptado.accepted_by };
-    state.plan_aceptado = aceptado.plan_aceptado;
-    state.decisiones = aceptado.decisiones;
+    const aceptado = acceptedRecord({ state, body });
+    if (!aceptado.plan_aceptado) return send(res, 400, { mensaje: "Falta el programa actualizado para confirmar." });
+    saveDay({ ...state, aceptado: { accepted_at: aceptado.accepted_at, accepted_by: aceptado.accepted_by },
+      plan_aceptado: aceptado.plan_aceptado, decisiones: aceptado.decisiones });
     send(res, 200, state.aceptado);
   }],
 
+  ["POST", /^\/api\/revision\/decision$/, async (req, res) => {
+    const { id, decision } = await readBody(req);
+    const decisions = typeof id === "string" ? cleanDecisions({ [id]: decision }) : {};
+    if (!Object.keys(decisions).length) return send(res, 400, { mensaje: "La decisión de la revisión no es válida." });
+    const review = orquestador.vigentes().revisiones.find((r) => r.id === id) ?? tarjetas({
+      changes: state.changes ?? [], planItems: state.plan_update?.items, observaciones: orquestador.observaciones(), obra,
+    }).find((r) => r.id === id);
+    if (!review) return send(res, 404, { mensaje: "Esa revisión no existe." });
+    if (state.decisiones?.[id] === decision) return send(res, 200, {});
+    const carried = state.plan_aceptado?.items.filter((i) => i.report_id && i.id !== review.item_id);
+    saveDay({ ...state, decisiones: { ...state.decisiones, ...decisions }, aceptado: null,
+      plan_aceptado: carried?.length ? { items: carried } : null });
+    send(res, 200, {});
+  }],
+
   ["POST", /^\/api\/seguir$/, async (req, res) => {
-    const { manana_id, to_id } = await readBody(req);
+    const { manana_id, to_id, text } = await readBody(req);
     const risk = state.manana?.find((m) => m.id === manana_id);
     const follow = risk?.follow.find((f) => f.to_id === to_id);
     if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
-    const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
-    state.seguimiento = [...state.seguimiento.filter((m) => m.id !== mensaje.id), mensaje];
+    const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: typeof text === "string" && text.trim() ? text.trim() : follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
+    const existing = state.seguimiento.find((m) => m.id === mensaje.id);
+    if (existing) return send(res, 200, { mensaje: existing });
+    saveDay({ ...state, seguimiento: [...state.seguimiento, mensaje] });
     send(res, 200, { mensaje });
   }],
 
   ["POST", /^\/api\/seguir\/([A-Za-z0-9-]+)\/respuesta$/, (req, res, url, [id]) => {
-    const mensaje = state.seguimiento.find((m) => m.id === id);
-    if (!mensaje) return send(res, 404, { mensaje: "Ese seguimiento no existe." });
-    mensaje.reply = { text: SIMULATED_REPLIES[`${mensaje.manana_id}:${mensaje.to_id}`] || "Recibido, te confirmo en un rato.", at: new Date().toISOString(), simulated: true };
-    mensaje.status = "respondido";
+    const existing = state.seguimiento.find((m) => m.id === id);
+    if (!existing) return send(res, 404, { mensaje: "Ese seguimiento no existe." });
+    if (existing.reply) return send(res, 200, { mensaje: existing });
+    const mensaje = { ...existing, status: "respondido", reply: {
+      text: SIMULATED_REPLIES[`${existing.manana_id}:${existing.to_id}`] || "Recibido, te confirmo en un rato.",
+      at: new Date().toISOString(), simulated: true,
+    } };
+    saveDay({ ...state, seguimiento: state.seguimiento.map((m) => m.id === id ? mensaje : m) });
     send(res, 200, { mensaje });
   }],
 
   ["POST", /^\/api\/reiniciar$/, (req, res) => {
     if (state.running) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
+    clearSavedDay();
     state = freshState();
     orquestador.reiniciar();
     estado.reiniciar();

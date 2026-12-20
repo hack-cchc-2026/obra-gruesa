@@ -1008,10 +1008,23 @@ async function decide(decision, { agent = false } = {}) {
   S.deciding = true;
   const c = reviewList()[S.reviewIdx];
   if (S.decisions[c.id] !== decision) {
+    const previousDecisions = S.decisions;
+    const previousAcceptance = S.aceptado;
+    const previousCarried = S.carriedReports;
     S.decisions = { ...S.decisions, [c.id]: decision };
     const previous = S.aceptado?.plan_aceptado?.items ?? S.carriedReports;
     S.carriedReports = previous.filter((i) => i.report_id && i.id !== c.item_id);
     S.aceptado = null;
+    try {
+      const response = await fetch("/api/revision/decision", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: c.id, decision }),
+      });
+      if (!response.ok) throw new Error((await response.json()).mensaje);
+    } catch {
+      Object.assign(S, { decisions: previousDecisions, aceptado: previousAcceptance, carriedReports: previousCarried, deciding: false });
+      failure("No se pudo guardar la decisión. Vuelve a intentarlo.");
+      return;
+    }
   }
   const card = $("#rv-card");
   card.classList.add(DECIDED[decision].fly);
@@ -1129,7 +1142,8 @@ function renderGantt(animate = false) {
 }
 function renderGanttDetail() {
   const { chart, kpis } = schedule.scheduleHtml(S.obra, programPlan(), {
-    esc, extraName: u => front(u.front_id).name + " · " + observationText(u.observed)
+    esc, extraName: u => front(u.front_id).name + " · " + observationText(u.observed),
+    followup: followupHtml,
   });
   $("#gantt").innerHTML = chart;
   $("#kpis").innerHTML = kpis;
@@ -1141,7 +1155,7 @@ const GROUP_LABEL = { por_revisar: "Por revisar", no_cumplido: "No cumplido", fu
 // Rows of the main view: the four groups of the day first, then the partidas still ahead in the lookahead.
 function ganttLayout() {
   const byStart = (a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
-  const ahead = (shown) => S.obra.items.filter((it) => !shown.has(it.id) && it.end >= G_START && it.start <= G_END).sort(byStart);
+  const ahead = (shown) => S.obra.items.filter((it) => !shown.has(it.id) && (followupFor(it.id) || (it.end >= G_START && it.start <= G_END))).sort(byStart);
   const pu = programPlan();
   if (!pu) return { groups: null, rows: ahead(new Set()).map((it) => ({ it })) };
   const { groups } = schedule.forecast(S.obra, pu);
@@ -1181,8 +1195,10 @@ function renderGanttMain(animate) {
   // Partidas still ahead sit under a plain divider: the day groups are only the four of iteration 3.
   const headH = (r) => (r.group === "proximas" ? 12 : GH);
   const headsH = rows.filter((r) => r.group).reduce((a, r) => a + headH(r), 0), lines = rows.filter((r) => !r.group).length;
-  el.style.minHeight = `${56 + lines * 44 + headsH}px`;
-  const rh = Math.max(44, Math.min(48, Math.floor((H - 54 - headsH) / Math.max(lines, 1))));
+  const followupHeight = 34;
+  const extraHeight = rows.filter((r) => r.it && followupFor(r.it.id)).length * followupHeight;
+  el.style.minHeight = `${56 + lines * 44 + headsH + extraHeight}px`;
+  const baseHeight = Math.max(44, Math.min(48, Math.floor((H - 54 - headsH - extraHeight) / Math.max(lines, 1))));
   const today = S.obra.today, tomorrow = S.obra.tomorrow;
   const ti = diffDays(G_START, today);
   const xOf = (iso) => LW + diffDays(G_START, iso) * dw;
@@ -1205,6 +1221,8 @@ function renderGanttMain(animate) {
   const stamps = [];
   let top = 0;
   for (const row of rows) {
+    const followup = row.it ? followupHtml(row.it.id) : "";
+    const rh = baseHeight + (followup ? followupHeight : 0);
     if (row.group) {
       h += row.group === "proximas"
         ? `<div class="g-group proximas" style="top:${top}px;height:12px" aria-hidden="true"></div>`
@@ -1228,7 +1246,7 @@ function renderGanttMain(animate) {
     const libs = (pu?.constraints || []).filter((c) => constraint(c.id)?.item_id === it.id);
     const rejTitle = pi?.rejected ? ` title="Rechazado por la OT: la lectura de hoy no cuenta en el programa"` : "";
     const unstamped = !pi || MARK[pi.mark] ? "" : pi.rejected ? '<i class="g-unstamped rej">rechazado por la OT</i>' : pi.por_revisar ? '<i class="g-unstamped rev">por revisar</i>' : '<i class="g-unstamped">(sin sello)</i>';
-    h += `<div class="g-row ${dev ? "dev" : ""} ${pi?.rejected ? "rej" : ""} ${pi?.por_revisar ? "rev" : ""}" style="top:${top}px;height:${rh}px"${rejTitle}><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id)?.name || "")} · ${esc(actor(it.responsible_id)?.name || "")}</span>${unstamped}</div></div>`;
+    h += `<div class="g-row ${dev ? "dev" : ""} ${pi?.rejected ? "rej" : ""} ${pi?.por_revisar ? "rev" : ""}" style="top:${top}px;height:${rh}px"${rejTitle}><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id)?.name || "")} · ${esc(actor(it.responsible_id)?.name || "")}</span>${unstamped}${followup}</div></div>`;
     if (x1 > x0) {
       h += `<div class="g-bar ${fullX0 < LW ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px"${rejTitle}>`;
       if (pi && !pi.rejected && !pi.por_revisar && pi.seen_progress !== null) {
@@ -1347,6 +1365,21 @@ function headline(m) {
 }
 const followTarget = (m) => (m.follow.length ? m : S.manana.find((x) => x.id === m.blocked_by && x.follow.length));
 const msgFor = (mananaId, toId) => S.seguimiento.find((s) => s.manana_id === mananaId && s.to_id === toId);
+function followupFor(itemId) {
+  const risk = S.manana?.find((m) => m.item_id === itemId);
+  if (!risk) return null;
+  const target = followTarget(risk);
+  const messages = target?.follow.map((f) => msgFor(target.id, f.to_id)).filter(Boolean);
+  if (!messages?.length) return null;
+  const responded = messages.length === target.follow.length && messages.every((m) => m.reply);
+  const reason = risk === target ? headline(risk) : `Depende de ${item(target.item_id).name.toLowerCase()}`;
+  return { status: responded ? "Con respuesta" : "En espera", reason, responded };
+}
+function followupHtml(itemId) {
+  const followup = followupFor(itemId);
+  if (!followup) return "";
+  return `<div class="g-followup ${followup.responded ? "answered" : ""}"><strong>Hoy · ${followup.status} (simulado)</strong><span title="${esc(followup.reason)}">${esc(followup.reason)}</span></div>`;
+}
 function renderSide() {
   const el = $("#side");
   el.hidden = Boolean(S.plan_update);
@@ -1438,10 +1471,9 @@ async function sendPhone() {
   const m = S.manana.find((x) => x.id === S.phone.mananaId);
   const f = m.follow[S.phone.idx];
   $("#ph-send").disabled = true;
-  const r = await fetch("/api/seguir", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ manana_id: m.id, to_id: f.to_id }) });
+  const r = await fetch("/api/seguir", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ manana_id: m.id, to_id: f.to_id, text: $("#ph-input")?.value }) });
   const body = await r.json();
   if (!r.ok) return failure(body.mensaje);
-  body.mensaje.text = $("#ph-input")?.value || body.mensaje.text;
   S.seguimiento = [...S.seguimiento.filter((s) => s.id !== body.mensaje.id), body.mensaje];
   renderPhone(true);
   const ticks = $("#ticks");
@@ -1525,10 +1557,11 @@ function frontDecisionLines(id) {
 }
 function restoreAcceptance({ aceptado, decisiones, plan_aceptado }) {
   S.aceptado = aceptado ? { ...aceptado, plan_aceptado } : null;
+  S.carriedReports = aceptado ? [] : plan_aceptado?.items ?? [];
   S.decisions = { ...decisiones };
 }
 async function acceptPlan() {
-  if (S.accepting || S.aceptado) return;
+  if (S.accepting || S.aceptado || S.deciding) return;
   const decisions = S.decisions;
   const acceptedPlan = programPlan();
   S.accepting = true;

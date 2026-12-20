@@ -395,6 +395,13 @@ export function createOrquestador({ obra, ask, eventos, emit, contexto = () => (
     },
     vigentes,
     observaciones: () => state.observaciones,
+    snapshot() {
+      const { queue, pendientes, ...snapshot } = state;
+      return snapshot;
+    },
+    restore(snapshot) {
+      state = { ...emptyState(), ...snapshot };
+    },
     reiniciar() {
       state = emptyState();
     },
