@@ -21,6 +21,8 @@ cd src && npm install && npm start      # http://localhost:4100
 
 | Var | Effect when set | When unset |
 |---|---|---|
+| `LLM_MODE=openai` | Both services use the OpenAI Responses API for cache misses. Requires `OPENAI_API_KEY` on the server. | Existing provider selection applies. |
+| `OPENAI_MODEL` | Model with image and structured output support | `gpt-5.4-mini` |
 | `ANTHROPIC_API_KEY` | `src/lectura/llm.mjs` calls the API | falls back to the `claude -p` CLI, then to the cache |
 | `LLM_MODE=cache` | only cached answers (`src/lectura/cache/`), never calls a model | |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID` | real voice at `/llamada` (WebRTC token minted by the server) | "Llamada simulada": browser voice and buttons |
