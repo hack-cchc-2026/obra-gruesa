@@ -4,6 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { pipeline as streamPipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findCachedWalkthrough, loadModules, runPipeline } from "./lib/pipeline.mjs";
@@ -13,6 +14,8 @@ import { ask } from "./lib/llm.mjs";
 import { cargarRegistro } from "./lib/agentes/registro.mjs";
 import { createEstadoAgentes } from "./lib/estado-agentes.mjs";
 import { createOrquestador, evidenciasDe, fuentesDe, observacionesDeVideo, tarjetas } from "./lib/orquestador.mjs";
+import { validateVideo } from "./lib/frames.mjs";
+import { reviewedRisks, tomorrowRisks } from "./lib/manana.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(ROOT, "data");
@@ -29,9 +32,11 @@ const MODEL_NAMES = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb", "mo
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
+const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
 const COMMITTED = new Set(["r1", "r2"]);
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".glb": "model/gltf-binary" };
+const VIDEO_TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".m4v": "video/mp4", ".webm": "video/webm" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".glb": "model/gltf-binary", ...VIDEO_TYPES };
 
 const readJson = async (file) => JSON.parse(await fsp.readFile(file, "utf8"));
 const obra = await readJson(path.join(DATA, "obra.json"));
@@ -61,6 +66,17 @@ const SIMULATED_REPLIES = {
 let state = freshState();
 function freshState() {
   return { run: null, running: false, log: [], recorridos: [r1], front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, decisiones: null };
+}
+let uploading = false;
+
+const liveWhatsApp = () => orquestador.observaciones().filter((o) => o.agente === "whatsapp" && !o.simulado);
+
+function updateLiveTomorrow(force = false) {
+  if (!state.plan_update || !state.manana) return;
+  const observaciones = liveWhatsApp();
+  if (!observaciones.length && !force) return;
+  state.manana = tomorrowRisks({ obra, changes: state.changes, plan_update: state.plan_update, observaciones, previousCards: state.manana });
+  return state.manana;
 }
 
 const clients = new Set();
@@ -112,7 +128,7 @@ function emit(event, data) {
 
 async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrough }) {
   await orquestador.esperarEntregas();
-  if (state.running) return false;
+  if (state.running || (uploading && !video)) return false;
   walkthrough.frames_dir = framesDir || outDir;
   const inputs = { ...fuentes, fuentes: fuentes.fuentes.filter((f) => f.tipo !== "video") };
   const reviews = orquestador.sinRecorrido();
@@ -139,11 +155,12 @@ async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrou
         estado.estado("video", "listo", fuente.id);
         state.plan_update = proposed.plan_update;
         state.manana = data.manana;
+        const tomorrow = updateLiveTomorrow() ? { ...data, manana: state.manana } : data;
         state.running = false;
-        state.log.push({ event: "plan.propuesto", data: proposed }, { event, data }, { event: "revisiones.actualizadas", data: reviews });
+        state.log.push({ event: "plan.propuesto", data: proposed }, { event, data: tomorrow }, { event: "revisiones.actualizadas", data: reviews });
         try { saveDay(); } catch (e) { console.error("[pipeline]", e); }
         publish("plan.propuesto", proposed);
-        publish(event, data);
+        publish(event, tomorrow);
         publish("revisiones.actualizadas", reviews);
       }).catch((e) => {
         state.running = false;
@@ -198,8 +215,12 @@ async function runAgent(agent, entrada) {
   const planificacion = planificacionDe(tipo, result);
   estado.archivos(tipo, leidas);
   estado.estado(tipo, "listo", leidas[0]?.id);
-  orquestador.onEntrega({ agente: tipo, fuentes: leidas, observaciones, planificacion })
-    .catch((e) => console.error("[orquestador]", e));
+  const review = orquestador.onEntrega({ agente: tipo, fuentes: leidas, observaciones, planificacion });
+  if (tipo === "whatsapp" && !entrada.ejemplo) {
+    await review;
+    const manana = updateLiveTomorrow();
+    if (manana) emit("manana.listo", { manana });
+  } else review.catch((e) => console.error("[orquestador]", e));
   return { fuentes: leidas, evidencias: evidenciasDe(observaciones, leidas), planificacion };
 }
 
@@ -224,13 +245,35 @@ function send(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readBody(req) {
+async function readBody(req, body) {
   let raw = "";
-  for await (const chunk of req) raw += chunk;
-  return raw ? JSON.parse(raw) : {};
+  if (body) raw = body.toString("utf8");
+  else for await (const chunk of req) raw += chunk;
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new FuenteInvalida("El cuerpo JSON no es válido.");
+  }
 }
 
-async function serveFile(res, file, cache = "no-cache") {
+async function readSourceBody(req) {
+  if (Number(req.headers["content-length"]) > MAX_SOURCE_BYTES) return null;
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    length += chunk.length;
+    if (length > MAX_SOURCE_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, length);
+}
+
+function sourceTooLarge(res) {
+  res.setHeader("connection", "close");
+  return send(res, 413, { mensaje: "La fuente supera el límite de 5 MB." });
+}
+
+async function serveFile(res, file, cache = "no-cache", range) {
   let handle;
   try {
     handle = await fsp.open(file);
@@ -241,17 +284,32 @@ async function serveFile(res, file, cache = "no-cache") {
   try {
     const st = await handle.stat();
     if (!st.isFile()) return send(res, 404, { mensaje: "No existe" });
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": st.size, "cache-control": cache });
-    await streamPipeline(handle.createReadStream({ autoClose: false }), res);
+    const headers = { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "content-length": st.size, "cache-control": cache };
+    let bounds;
+    if (range !== undefined) {
+      headers["accept-ranges"] = "bytes";
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/i.exec(range);
+        if (match && (match[1] || match[2])) {
+          const start = match[1] ? Number(match[1]) : Math.max(0, st.size - Number(match[2]));
+          const end = Math.min(st.size - 1, match[1] && match[2] ? Number(match[2]) : st.size - 1);
+          if (start <= end) {
+            bounds = { start, end };
+            headers["content-range"] = "bytes " + start + "-" + end + "/" + st.size;
+            headers["content-length"] = end - start + 1;
+          }
+        }
+        if (!bounds) {
+          res.writeHead(416, { "accept-ranges": "bytes", "content-range": "bytes */" + st.size });
+          return res.end();
+        }
+      }
+    }
+    res.writeHead(bounds ? 206 : 200, headers);
+    await streamPipeline(handle.createReadStream({ autoClose: false, ...bounds }), res);
   } finally {
     await handle.close();
   }
-}
-
-function stamp() {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date());
-  const v = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return `${v.year}${v.month}${v.day}-${v.hour}${v.minute}${v.second}`;
 }
 
 const routes = [
@@ -288,37 +346,69 @@ const routes = [
   }],
 
   ["POST", /^\/api\/recorridos\/ejemplo$/, async (req, res) => {
-    if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
+    if (state.running || uploading) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
     const walkthrough = { ...r2 };
     if (!await startRun({ walkthrough, framesDir: framesDirFor("r2") })) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
     send(res, 202, { id: walkthrough.id });
   }],
 
   ["POST", /^\/api\/recorridos$/, async (req, res, url) => {
-    if (state.running) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
-    const nombre = path.basename(url.searchParams.get("nombre") || "video.mp4");
-    const id = `sub-${stamp()}`;
+    if (state.running || uploading) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
+    const nombre = path.basename((url.searchParams.get("nombre") || "video.mp4").replaceAll("\\", "/"));
+    const ext = path.extname(nombre).toLowerCase();
+    if (!Object.hasOwn(VIDEO_TYPES, ext)) return send(res, 400, { mensaje: "Elige un video MP4, MOV, M4V o WebM." });
+    const id = `sub-${randomUUID()}`;
     const dir = path.join(UPLOADS, id);
-    await fsp.mkdir(dir, { recursive: true });
-    const video = path.join(dir, `video${path.extname(nombre) || ".mp4"}`);
-    await streamPipeline(req, fs.createWriteStream(video));
-    const { size } = await fsp.stat(video);
-    if (!size) return send(res, 400, { mensaje: "El video llegó vacío." });
-    const cachedWalkthrough = await findCachedWalkthrough(video, [r1, r2]);
-    const framesDir = cachedWalkthrough && framesDirFor(cachedWalkthrough.id);
-    const walkthrough = { id, label: "Recorrido de hoy", date: obra.today, date_label: "Fecha de la demo: el video no trae fecha de grabación", source: "video", file: nombre, author_id: "A02", frames: [] };
-    if (!await startRun({ walkthrough, video, framesDir, outDir: path.join(dir, "frames"), cachedWalkthrough })) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
-    send(res, 202, { id });
+    const video = path.join(dir, `video${ext}`);
+    uploading = true;
+    let started = false;
+    try {
+      await fsp.mkdir(dir, { recursive: true });
+      await streamPipeline(req, fs.createWriteStream(video));
+      if (!(await fsp.stat(video)).size) return send(res, 400, { mensaje: "El video llegó vacío." });
+      try {
+        await validateVideo(video);
+      } catch (error) {
+        if (error.message.includes("No encuentro ffmpeg")) return send(res, 503, { mensaje: error.message });
+        return send(res, 400, { mensaje: "No pude leer el archivo como video." });
+      }
+      const cachedWalkthrough = await findCachedWalkthrough(video, [r1, r2]);
+      const framesDir = cachedWalkthrough && framesDirFor(cachedWalkthrough.id);
+      const walkthrough = { id, label: "Recorrido de hoy", date: obra.today, date_label: "Fecha de la demo: el video no trae fecha de grabación", source: "video", file: nombre, author_id: "A02", frames: [], media: `/api/recorridos/${id}/video${ext}` };
+      if (!await startRun({ walkthrough, video, framesDir, outDir: path.join(dir, "frames"), cachedWalkthrough })) return send(res, 409, { mensaje: "Ya hay un recorrido en proceso." });
+      started = true;
+      send(res, 202, { id });
+    } finally {
+      uploading = false;
+      if (!started) await fsp.rm(dir, { recursive: true, force: true });
+    }
   }],
 
+  ["GET", /^\/api\/recorridos\/(sub-[a-f0-9-]{36})\/(video\.(?:mp4|mov|m4v|webm))$/, (req, res, url, [id, file]) =>
+    serveFile(res, path.join(UPLOADS, id, file), "no-cache", req.headers.range ?? "")],
+  ["GET", /^\/api\/recorridos\/contraste\/(r1|r2)-(escalera|hall|pasarela|patio)\.jpg$/, (req, res, url, [round, front]) =>
+    serveFile(res, path.join(ROOT, "../datos/recorridos", `${round}-${front}.jpg`))],
   ["GET", /^\/api\/recorridos\/([a-z0-9-]+)\/frames\/(t\d{3}\.jpg)$/, (req, res, url, [id, file]) =>
     serveFile(res, path.join(framesDirFor(id), file), "public, max-age=3600")],
 
   // The browser and the node tests share one copy of the recommendation rules. Served from lib/
   // instead of a symlink in web/, which git checks out as a plain text file on Windows.
   ["GET", /^\/recomendar\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "recomendar.mjs"))],
+  ["GET", /^\/manana-risks\.js$/, (req, res) => serveFile(res, path.join(ROOT, "lib", "manana.mjs"))],
 
   ["GET", /^\/api\/fuentes$/, (req, res) => send(res, 200, fuentes)],
+
+  ["POST", /^\/api\/fuentes\/whatsapp$/, async (req, res) => {
+    const body = await readSourceBody(req);
+    if (body === null) return sourceTooLarge(res);
+    const entrada = await readBody(req, body);
+    const result = await runAgent(registro.porTipo("whatsapp"), {
+      texto: entrada?.texto ?? entrada?.text, actor_id: entrada?.actor_id, item_id: entrada?.item_id,
+    });
+    setFuentes(withEjemplo(fuentes, result));
+    saveDay();
+    send(res, 200, fuentes);
+  }],
 
   ["POST", /^\/api\/fuentes\/ejemplo$/, async (req, res) => {
     const tipos = TIPOS.filter((tipo) => ejemploFuentes.fuentes.some((f) => f.tipo === tipo));
@@ -330,14 +420,14 @@ const routes = [
   }],
 
   ["POST", /^\/api\/fuentes$/, async (req, res, url) => {
+    const body = await readSourceBody(req);
+    if (body === null) return sourceTooLarge(res);
     let input;
     if (String(req.headers["content-type"]).startsWith("application/json")) {
-      input = await readBody(req);
+      input = await readBody(req, body);
     } else {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      if (!chunks.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
-      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: Buffer.concat(chunks) };
+      if (!body.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
+      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: body };
     }
     try {
       const nombre = path.basename(input.nombre || "archivo");
@@ -354,8 +444,13 @@ const routes = [
   }],
 
   ["DELETE", /^\/api\/fuentes$/, async (req, res) => {
+    const hadLive = liveWhatsApp().length > 0;
     setFuentes(emptyFuentes());
     await orquestador.quitarFuentes();
+    if (hadLive) {
+      const manana = updateLiveTomorrow(true);
+      if (manana) emit("manana.listo", { manana });
+    }
     saveDay();
     send(res, 200, fuentes);
   }],
@@ -396,8 +491,10 @@ const routes = [
   }],
 
   ["POST", /^\/api\/seguir$/, async (req, res) => {
-    const { manana_id, to_id, text } = await readBody(req);
-    const risk = state.manana?.find((m) => m.id === manana_id);
+    const { manana_id, to_id, text, decisiones } = await readBody(req);
+    const risks = reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana,
+      decisions: cleanDecisions(decisiones ?? state.decisiones), observaciones: liveWhatsApp() });
+    const risk = risks?.find((m) => m.id === manana_id);
     const follow = risk?.follow.find((f) => f.to_id === to_id);
     if (!follow) return send(res, 404, { mensaje: "No hay un mensaje de seguimiento para ese riesgo y esa persona." });
     const mensaje = { id: `${manana_id}-${to_id}`, manana_id, to_id, channel: follow.channel, text: typeof text === "string" && text.trim() ? text.trim() : follow.text, sent_at: new Date().toISOString(), status: "esperando_respuesta", reply: null };
@@ -420,7 +517,7 @@ const routes = [
   }],
 
   ["POST", /^\/api\/reiniciar$/, (req, res) => {
-    if (state.running) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
+    if (state.running || uploading) return send(res, 409, { mensaje: "Espera a que termine el recorrido en proceso." });
     clearSavedDay();
     state = freshState();
     orquestador.reiniciar();
@@ -456,6 +553,7 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(WEB + path.sep)) return send(res, 403, { mensaje: "Fuera de web/" });
     await serveFile(res, file);
   } catch (e) {
+    if (e instanceof FuenteInvalida && !res.headersSent) return send(res, 400, { mensaje: e.message });
     console.error(`[server] ${req.method} ${url.pathname}:`, e);
     if (!res.headersSent) send(res, 500, { mensaje: e.message });
   }

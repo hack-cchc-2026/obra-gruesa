@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -32,10 +32,10 @@ test("the server listens on IPv4 loopback by default, not a wildcard address", {
   assert.fail("The server exited before it started listening");
 });
 
-async function startServer(t, { stateFile, pace = "0", onChild = () => {} } = {}) {
+async function startServer(t, { server = fileURLToPath(new URL("./server.mjs", import.meta.url)), stateFile, pace = "0", onChild = () => {} } = {}) {
   const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: pace, RECORRIDOS_STATE_FILE: stateFile ?? await isolatedState(t) };
   delete env.HOST;
-  const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], { env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [server], { env, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => child.kill());
   onChild(child);
   for await (const line of createInterface({ input: child.stdout })) {
@@ -67,6 +67,78 @@ function sseEvents(body) {
     },
   };
 }
+
+test("a fresh WhatsApp report and a real video reach the review, accepted summary and tomorrow", {
+  timeout: 30000,
+  skip: ["ffmpeg", "ffprobe"].some((cmd) => spawnSync(cmd, ["-version"]).error?.code === "ENOENT"),
+}, async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "recorridos-entrada-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const server = path.join(dir, "server.mjs");
+  for (const entry of ["server.mjs", "lib", "routes", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
+    await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
+  }
+  const video = path.join(dir, "terreno.mp4");
+  const encoded = spawnSync("ffmpeg", ["-v", "error", "-loop", "1", "-i",
+    path.join(dir, "data/recorridos/r2/frames/t001.jpg"), "-t", "3", "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p", video]);
+  assert.equal(encoded.status, 0, encoded.stderr?.toString());
+  const stateFile = await isolatedState(t);
+  const base = await startServer(t, { server, stateFile });
+  const get = (route) => fetch(base + route).then((res) => res.json());
+  const post = (route, body) => fetch(base + route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  t.after(() => events.close());
+  const text = "Faltan 7 placas para el cierre; el trabajo quedó al 37%.";
+  assert.equal((await post("/api/fuentes/whatsapp", { texto: " " })).status, 400);
+  assert.equal((await post("/api/fuentes/whatsapp", { texto: text, item_id: "P99" })).status, 400);
+  assert.equal((await fetch(base + "/api/recorridos?nombre=mal.mp4", { method: "POST", body: "no es video" })).status, 400);
+  const wsp = await post("/api/fuentes/whatsapp", { texto: text, actor_id: "A06", item_id: "P07" });
+  assert.equal(wsp.status, 200);
+  const mensaje = (await wsp.json()).fuentes.find((f) => f.texto === text);
+  assert.equal(mensaje.simulado, false);
+  const bytes = await readFile(video);
+  const upload = await fetch(base + "/api/recorridos?nombre=terreno.mp4", { method: "POST", body: bytes });
+  assert.equal(upload.status, 202);
+  const { id } = await upload.json();
+  assert.match((await events.next("lectura.listo")).aviso, /revisión manual/);
+  let risk;
+  do risk = (await events.next("manana.listo")).manana.find((card) => card.item_id === "P07" && card.reasons.some((r) => r.refs.includes(mensaje.id)));
+  while (!risk);
+  assert.equal(risk.status, "en_riesgo");
+  assert.ok(risk.follow.some((f) => f.text.includes("liberar el frente")));
+  const { fuentes, evidencias } = await get("/api/fuentes");
+  assert.equal(evidencias.find((e) => e.fuente_id === mensaje.id).avance_pct, 37);
+  const uploaded = fuentes.find((f) => f.id === "video-" + id);
+  const media = await fetch(base + uploaded.media);
+  assert.equal(media.headers.get("content-type"), "video/mp4");
+  assert.equal(media.headers.get("accept-ranges"), "bytes");
+  assert.deepEqual(Buffer.from(await media.arrayBuffer()), bytes);
+  for (const [range, start, end] of [["bytes=5-10", 5, 10], ["bytes=10-", 10, bytes.length - 1], ["bytes=-8", bytes.length - 8, bytes.length - 1]]) {
+    const partial = await fetch(base + uploaded.media, { headers: { range } });
+    assert.equal(partial.status, 206);
+    assert.equal(partial.headers.get("content-range"), "bytes " + start + "-" + end + "/" + bytes.length);
+    assert.deepEqual(Buffer.from(await partial.arrayBuffer()), bytes.subarray(start, end + 1));
+  }
+  for (const range of ["bytes=20-5", "bytes=-0", "bytes=" + bytes.length + "-"]) {
+    const unsatisfiable = await fetch(base + uploaded.media, { headers: { range } });
+    assert.equal(unsatisfiable.status, 416);
+    assert.equal(unsatisfiable.headers.get("content-range"), "bytes */" + bytes.length);
+  }
+  assert.equal((await fetch(base + `/api/recorridos/${id}/%2e%2e%2fvideo.mp4`)).status, 404);
+  const { revisiones } = await get("/api/revisiones");
+  const card = revisiones.find((r) => r.item_id === "P07");
+  assert.ok(card.recomendacion.fuente_ids.includes(mensaje.id));
+  const { plan_update } = await get("/api/estado");
+  const accepted = await post("/api/plan/aceptar", { plan_aceptado: plan_update, decisiones: { [card.id]: "por_revisar" } });
+  assert.equal(accepted.status, 200);
+  const persisted = JSON.parse(await readFile(stateFile, "utf8"));
+  assert.equal(persisted.state.decisiones[card.id], "por_revisar");
+  assert.ok(persisted.fuentes.fuentes.some((f) => f.id === uploaded.id));
+  assert.ok(persisted.reviews.revisiones.some((r) => r.id === card.id));
+  assert.ok(persisted.state.manana.some((r) => r.id === risk.id));
+  assert.equal((await post("/api/seguir", { manana_id: risk.id, to_id: risk.follow[0].to_id })).status, 200);
+  assert.ok((await get("/api/estado")).seguimiento.some((msg) => msg.manana_id === risk.id));
+});
 
 test("the fuentes routes load, add, stream and clear the sources", { timeout: 15000 }, async (t) => {
   const base = await startServer(t);
@@ -105,6 +177,26 @@ test("the fuentes routes load, add, stream and clear the sources", { timeout: 15
 
   const vacio = await json("/api/fuentes", { method: "DELETE" });
   assert.deepEqual(vacio.body, { fuentes: [], evidencias: [], planificacion: null });
+});
+
+test("source uploads have a byte limit for both sized and streamed bodies", { timeout: 10000 }, async (t) => {
+  const base = await startServer(t);
+  const url = base + "/api/fuentes?nombre=IMG_2041.jpg";
+  const limit = 5 * 1024 * 1024;
+  const sized = await fetch(url, { method: "POST", body: Buffer.alloc(limit + 1) });
+  assert.equal(sized.status, 413);
+  const streamed = await fetch(url, {
+    method: "POST", duplex: "half",
+    body: (async function* () { yield Buffer.alloc(limit); yield Buffer.of(1); })(),
+  });
+  assert.equal(streamed.status, 413);
+  const whatsapp = await fetch(base + "/api/fuentes/whatsapp", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ texto: "a".repeat(limit) }),
+  });
+  assert.equal(whatsapp.status, 413);
+  assert.deepEqual((await (await fetch(base + "/api/fuentes")).json()).fuentes, []);
+  assert.equal((await fetch(url, { method: "POST", body: Buffer.alloc(limit) })).status, 200);
 });
 
 test("estado keeps the accepted plan separate until a reset or a new run", { timeout: 15000 }, async (t) => {
@@ -267,7 +359,7 @@ test("a failed background save leaves the server available", { timeout: 10000 },
 test("the first offered program can be accepted and restored immediately", { timeout: 10000 }, async (t) => {
   const stateFile = await isolatedState(t);
   let child;
-  const base = await startServer(t, { stateFile, pace: "300", onChild: (process) => { child = process; } });
+  const base = await startServer(t, { stateFile, onChild: (process) => { child = process; } });
   const events = sseEvents((await fetch(base + "/api/eventos")).body);
   const post = (route, body) => fetch(base + route, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),

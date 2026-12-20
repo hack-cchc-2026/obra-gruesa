@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { tomorrowPlan } from "./web/manana.js";
-import { tomorrowRisks } from "./lib/manana.mjs";
+import { reviewedRisks, tomorrowRisks } from "./lib/manana.mjs";
 
 const data = (name) => JSON.parse(readFileSync(new URL(`./data/${name}.json`, import.meta.url)));
 const obra = data("obra");
@@ -15,6 +15,20 @@ test("only tomorrow's window is planned, including both endpoints and access war
   assert.ok(recommended.every((row) => row.coordination.length));
   assert.deepEqual(blocked.map(({ item }) => item.id), ["P07"]);
   assert.equal(blocked[0].blockers.length, 2);
+});
+
+test("a WhatsApp blocker keeps an otherwise ready partida out of the recommendations", () => {
+  const item = { id: "P01", name: "Tabique", start: obra.tomorrow, end: obra.tomorrow, responsible_id: "A06" };
+  const project = { tomorrow: obra.tomorrow, items: [item], constraints: [], commitments: [], fronts: [] };
+  const plan_update = { items: [], constraints: [] };
+  const source = { item_id: item.id, dice: "bloqueado", fuente_id: "wsp-1", texto: "Faltan placas." };
+  const withoutReport = tomorrowRisks({ obra: project, changes: [], plan_update });
+  assert.equal(tomorrowPlan(project, plan_update, {}, withoutReport).recommended[0].item.id, item.id);
+  const withReport = tomorrowRisks({ obra: project, changes: [], plan_update, observaciones: [source] });
+  assert.equal(withReport[0].status, "en_riesgo");
+  const { recommended, blocked } = tomorrowPlan(project, plan_update, {}, withReport);
+  assert.deepEqual(recommended, []);
+  assert.deepEqual(blocked.map((row) => [row.item.id, row.blockers]), [[item.id, ["WhatsApp: «Faltan placas.»"]]]);
 });
 
 test("an accepted report clears the predecessor but only an accepted release clears the protocol", () => {
@@ -30,6 +44,18 @@ test("an accepted report clears the predecessor but only an accepted release cle
   assert.equal(partial.blocked[0].blockers.length, 1);
   assert.ok(partial.blocked[0].blockers[0].includes(obra.constraints.find((c) => c.id === "R07").description));
   assert.equal(evaluate({ report: "aceptado", release: "aceptado" }).blocked.length, 0);
+});
+
+test("recomputing risks after a rejected reading keeps the live WhatsApp blocker", () => {
+  const item = { id: "P01", name: "Tabique", start: obra.tomorrow, end: obra.tomorrow, responsible_id: "A06" };
+  const project = { tomorrow: obra.tomorrow, items: [item], constraints: [], commitments: [], fronts: [] };
+  const plan = { items: [{ id: item.id, evidence_change_ids: ["C01"] }], constraints: [] };
+  const observaciones = [{ item_id: item.id, dice: "bloqueado", fuente_id: "wsp-1", texto: "Falta la marcación.", faltan_marcaciones: true }];
+  const risks = tomorrowRisks({ obra: project, changes: [], plan_update: plan, observaciones });
+  const revised = reviewedRisks({ obra: project, plan, risks, decisions: { C01: "rechazado" }, observaciones });
+  assert.deepEqual(revised, risks);
+  assert.match(revised[0].follow[0].text, /completar la tarja/);
+  assert.equal(reviewedRisks({ obra: project, plan, risks, decisions: { C01: "rechazado" } })[0].status, "listo");
 });
 
 test("accepted progress overrides the previous percentage and finished work leaves the recommendations", () => {

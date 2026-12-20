@@ -6,7 +6,7 @@ function listNames(items) {
   return new Intl.ListFormat('es').format(items.map(item => item.name));
 }
 
-export function tomorrowRisks({ obra, changes, plan_update }) {
+export function tomorrowRisks({ obra, changes, plan_update, observaciones = [], previousCards = [] }) {
   const { tomorrow: date } = obra;
   const commitments = new Map(obra.commitments.filter(entry => entry.date === date)
     .map(entry => [entry.item_id, entry.id]));
@@ -22,6 +22,12 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
   const lowConfidence = new Map(changes.filter(change => change.kind === 'partida' && change.confidence < 0.6)
     .map(change => [change.id, change]));
   const candidateIds = new Set([...scheduled, ...updates.keys()]);
+  const blockers = new Map();
+  for (const observation of observaciones) {
+    if (observation.dice === "bloqueado" || ["avance", "terminado"].includes(observation.dice)) {
+      blockers.set(observation.item_id, observation);
+    }
+  }
   const cards = [];
   const blockerByItem = new Map();
 
@@ -40,6 +46,14 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
       if (to == null) return;
       if (!messages.has(to)) messages.set(to, []);
       messages.get(to).push(text);
+    }
+
+    const reported = blockers.get(id);
+    if (reported?.dice === "bloqueado") {
+      const text = `WhatsApp: «${reported.texto}»`;
+      reasons.push({ type: "bloqueo_informado", text, refs: [reported.fuente_id] });
+      const request = reported.faltan_marcaciones ? "¿Puedes confirmar quién falta por marcar y completar la tarja?" : "¿Qué falta para liberar el frente y a qué hora queda listo?";
+      follow(item.responsible_id, `Para «${item.name}»: ${request}`);
     }
 
     for (const constraint of obra.constraints.filter(entry => entry.item_id === id)) {
@@ -91,7 +105,7 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
       follow(item.responsible_id, `${text} ¿Me mandas una foto para confirmar el avance?`);
     }
 
-    let status = uncertain ? 'confirmar' : reasons.length ? 'en_riesgo' : 'listo';
+    let status = reported?.dice === "bloqueado" ? "en_riesgo" : uncertain ? 'confirmar' : reasons.length ? 'en_riesgo' : 'listo';
     if (isActive(item, date)) {
       for (const blocker of activeBlockers) {
         if (blocker.id === id || accessVia.get(item.front_id) !== blocker.front_id) continue;
@@ -111,10 +125,24 @@ export function tomorrowRisks({ obra, changes, plan_update }) {
   }
 
   const priority = { en_riesgo: 0, confirmar: 1, listo: 2, depende: 3 };
+  const previousIds = new Map(previousCards.map((c) => [c.item_id, c.id]));
+  let next = Math.max(0, ...previousCards.map((c) => Number(c.id.slice(1))));
   const numberedCards = cards.sort((a, b) => priority[a.status] - priority[b.status])
-    .map((card, index) => ({ id: `M${index + 1}`, ...card }));
+    .map((card) => ({ id: previousIds.get(card.item_id) ?? `M${++next}`, ...card }));
   const cardIds = new Map(numberedCards.map(card => [card.item_id, card.id]));
   return numberedCards.map(card => ({
     ...card, blocked_by: cardIds.get(blockerByItem.get(card.item_id)) ?? null,
   }));
+}
+
+export function reviewedRisks({ obra, changes = [], plan, risks, decisions = {}, observaciones = [] }) {
+  if (!risks || !plan) return risks;
+  const excluded = (id) => decisions[id] === 'rechazado' || decisions[id] === 'por_revisar';
+  const items = plan.items.filter((i) => !(i.evidence_change_ids?.length && i.evidence_change_ids.every(excluded)));
+  const constraints = (plan.constraints ?? []).filter((c) => !excluded(c.evidence_change_id));
+  if (items.length === plan.items.length && constraints.length === (plan.constraints?.length ?? 0)) return risks;
+  const updated = tomorrowRisks({ obra, changes: changes.filter((c) => !excluded(c.id)), plan_update: { items, constraints }, observaciones });
+  const existingIds = new Map(risks.map(({ item_id, id }) => [item_id, id]));
+  const newIds = new Map(updated.map(({ item_id, id }) => [id, existingIds.get(item_id) ?? `M-${item_id}`]));
+  return updated.map((card) => ({ ...card, id: newIds.get(card.id), blocked_by: newIds.get(card.blocked_by) ?? null }));
 }

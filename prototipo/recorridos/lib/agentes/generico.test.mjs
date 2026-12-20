@@ -50,6 +50,23 @@ test("an image goes to the model as a file, not as text", async () => {
   assert.deepEqual(req.images, ["/tmp/subida/guia.png"]);
 });
 
+test("uploaded PDF and image bytes reach the model as temporary attachments", async () => {
+  const { procesar } = agenteDesdeFicha({ ...ficha, acepta: [".pdf", ".png"] });
+  for (const nombre of ["guia.pdf", "foto.png"]) {
+    const contenido = Buffer.from("synthetic attachment");
+    let attachment;
+    const result = await procesar({ nombre, contenido }, { obra, now, paso() {}, ask: async ({ images }) => {
+      assert.equal(images.length, 1);
+      [attachment] = images;
+      assert.equal(path.extname(attachment), path.extname(nombre));
+      assert.deepEqual(await fs.readFile(attachment), contenido);
+      return { resumen: "Adjunto leído", observaciones: [] };
+    } });
+    assert.equal(result.fuente.resumen, "Adjunto leído");
+    await assert.rejects(fs.access(attachment), { code: "ENOENT" });
+  }
+});
+
 test("agentesCreados loads only active fichas, as agents of section 2", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "fichas-"));
   await guardarFicha(ficha, dir);

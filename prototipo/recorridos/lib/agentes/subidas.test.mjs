@@ -46,11 +46,13 @@ test("the example run keeps the example source ids", async () => {
 });
 
 test("whatsapp: two chat uploads give distinct chat, message and observation ids", async () => {
-  const corridas = [await whatsapp.procesar({ nombre: "uno.txt" }, ctx), await whatsapp.procesar({ nombre: "dos.txt" }, ctx), await whatsapp.procesar({ nombre: "uno.txt" }, ctx)];
+  const contenido = "21/12/26, 14:10 - Marcela Díaz: P03 quedó al 30%.";
+  const corridas = [await whatsapp.procesar({ nombre: "uno.txt", contenido }, ctx), await whatsapp.procesar({ nombre: "dos.txt", contenido }, ctx), await whatsapp.procesar({ nombre: "uno.txt", contenido }, ctx)];
   assert.equal(new Set(corridas.map((r) => r.fuente.id)).size, 3, "chats repetidos");
   const mensajes = corridas.flatMap((r) => r.mensajes.map((m) => m.id));
   assert.equal(new Set(mensajes).size, mensajes.length, `mensajes repetidos: ${mensajes.length} con ${new Set(mensajes).size} IDs`);
   const obs = corridas.flatMap((r) => r.observaciones);
+  assert.equal(obs.length, 3);
   assert.equal(new Set(obs.map((o) => o.id)).size, obs.length, `observaciones repetidas: ${obs.length} con ${new Set(obs.map((o) => o.id)).size} IDs`);
   for (const r of corridas) {
     const ids = new Set(r.mensajes.map((m) => m.id));
