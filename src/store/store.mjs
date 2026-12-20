@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -17,21 +17,30 @@ export function newId(prefix) {
   return `${prefix}-${Date.now().toString(36)}-${counter}`;
 }
 
+function readScene(file) {
+  let contents;
+  try {
+    contents = readFileSync(file, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return {};
+    throw error;
+  }
+
+  try {
+    return JSON.parse(contents);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    const backup = `${file}.corrupt`;
+    renameSync(file, backup);
+    console.warn(`La escena guardada contiene JSON inválido. Se respaldó en ${backup}.`);
+    return {};
+  }
+}
+
 export function createStore({ file = DATA_FILE, persist = true } = {}) {
   const bus = new EventEmitter();
   bus.setMaxListeners(100);
-  let state = emptyState();
-
-  if (persist && existsSync(file)) {
-    try {
-      state = { ...emptyState(), ...JSON.parse(readFileSync(file, "utf8")) };
-    } catch {
-      // A save interrupted mid-write (older builds) leaves unreadable JSON; set it aside and
-      // start empty so the seed can rebuild the scene instead of crashing every startup.
-      console.warn(`Escena guardada ilegible (${file}); se aparta y se parte de la semilla`);
-      try { renameSync(file, `${file}.corrupt`); } catch { /* the next save overwrites it */ }
-    }
-  }
+  let state = persist ? { ...emptyState(), ...readScene(file) } : emptyState();
 
   function save() {
     if (!persist) return;
