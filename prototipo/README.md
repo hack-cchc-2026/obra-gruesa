@@ -4,9 +4,22 @@ Esta es la v1. La v2, con el feedback del equipo del 19 de diciembre, está en
 [`spec-v2.md`](spec-v2.md): Last Planner pasa a ser una vista opcional y el agente es la torre de
 control de la oficina técnica. Los datos, el contrato y los casos de evaluación de aquí se reusan.
 
-Prueba desechable, no es la demo. El rumbo en `main` todavía no tiene una decisión vigente, así que
-esto valida si la propuesta se puede construir y si se entiende. Si el equipo confirma la propuesta
-con ✅ en #reuniones, lo que funcione pasa a la demo.
+El equipo aprobó la propuesta D1.a para revisar los compromisos de mañana (D-001).
+Esta carpeta incluye una maqueta con datos simulados y fotos reales de la obra.
+
+## Cómo probar la maqueta
+
+Desde la raíz del repositorio, ejecuta `python3 -m http.server 8000 --bind 127.0.0.1 --directory prototipo`.
+
+- En el [presentador](http://127.0.0.1:8000/maqueta/), avanza con la flecha derecha.
+  Los cinco pasos muestran cómo cambian el panel y el teléfono.
+- En la [galería](http://127.0.0.1:8000/maqueta/componentes.html?d=D1#D1-a), las tarjetas
+  son estáticas. Puedes ver el [recorte de D1.a](../docs/evidencia/pr-31/d1-a-recorte.webp)
+  y la [segunda tarjeta con datos simulados](../docs/evidencia/pr-31/d1-a3-simulado.webp).
+
+Para comprobar la dotación de K01 en los casos de V2, ejecuta
+`python3 -B -m unittest prototipo/eval/test_v2.py`. Esta prueba revisa los datos de entrada.
+La evaluación del motor sigue pendiente.
 
 ## La propuesta en corto
 
