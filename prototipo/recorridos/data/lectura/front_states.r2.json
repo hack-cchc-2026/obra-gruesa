@@ -140,11 +140,12 @@
     "item_id": null,
     "constraint_id": null,
     "state": "terminado",
-    "observed": "Dormitorio amoblado y terminado",
+    "observed": "",
     "frame_t": null,
     "frame": null,
     "box": null,
-    "confidence": 0.6
+    "confidence": 0.6,
+    "_prompt_observed": "Dormitorio amoblado y terminado"
   },
   {
     "id": "r2-9",
@@ -154,11 +155,12 @@
     "item_id": null,
     "constraint_id": null,
     "state": "terminado",
-    "observed": "Dormitorio amoblado con ventanal",
+    "observed": "",
     "frame_t": null,
     "frame": null,
     "box": null,
-    "confidence": 0.5
+    "confidence": 0.5,
+    "_prompt_observed": "Dormitorio amoblado con ventanal"
   },
   {
     "id": "r2-10",
@@ -168,11 +170,12 @@
     "item_id": null,
     "constraint_id": null,
     "state": "terminado",
-    "observed": "Dormitorio amoblado",
+    "observed": "",
     "frame_t": null,
     "frame": null,
     "box": null,
-    "confidence": 0.6
+    "confidence": 0.6,
+    "_prompt_observed": "Dormitorio amoblado"
   },
   {
     "id": "r2-11",

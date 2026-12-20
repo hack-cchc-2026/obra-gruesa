@@ -13,6 +13,7 @@ const DATA = path.join(ROOT, "data");
 const WEB = path.join(ROOT, "web");
 const UPLOADS = path.join(DATA, "subidas");
 const PORT = Number(process.env.PORT || 4320);
+const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
 const COMMITTED = new Set(["r1", "r2"]);
 
@@ -193,4 +194,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`Recorridos en http://localhost:${PORT} (DEMO_PACE_MS=${PACE_MS})`));
+server.listen(PORT, HOST, () => {
+  const { address, family, port } = server.address();
+  const host = family === "IPv6" ? `[${address}]` : address;
+  console.log(`Recorridos en http://${host}:${port} (DEMO_PACE_MS=${PACE_MS})`);
+});
