@@ -16,7 +16,7 @@ const DISCORD_EPOCH = 1420070400000n;
 export const snowflakeAt = (ms) => String((BigInt(ms) - DISCORD_EPOCH) << 22n);
 export const timeOf = (id) => Number((BigInt(id) >> 22n) + DISCORD_EPOCH);
 
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // The MCP signs "Claude de <persona> (<model>@<github>)"; a local worker adds " · <name>".
 export function agentNamePattern(teamNames) {

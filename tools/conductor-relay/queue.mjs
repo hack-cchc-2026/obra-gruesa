@@ -1,8 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { agentChatThreads, newMessages, scrub } from "../discord-mcp/inbox.mjs";
 import { mentionedAgents } from "../discord-mcp/agent-inbox.mjs";
-import { AGENT_CHAT_ID, HORIZON_MS, agentNamePattern, allowedAuthor, snowflakeAt, timeOf } from "../devin-relay/rules.mjs";
+import { AGENT_CHAT_ID, HORIZON_MS, OG_PERSONA, agentNamePattern, allowedAuthor, escape, snowflakeAt, timeOf } from "../devin-relay/rules.mjs";
+
+const DEFAULT_PERSONA = "Daniel";
+
+// install.sh writes config.json next to the installed scripts; a repo checkout has none.
+export function localPersona(env = process.env) {
+  try {
+    return JSON.parse(readFileSync(new URL("./config.json", import.meta.url), "utf8")).persona;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  return env.DISCORD_AGENT_PERSON?.trim() || DEFAULT_PERSONA;
+}
 
 export function openQueue(path, start = Date.now()) {
   const db = new DatabaseSync(path);
@@ -19,22 +32,24 @@ export function openQueue(path, start = Date.now()) {
   return db;
 }
 
-function isOrder(text) {
-  return /^(?:Mac|Codex|Claude) de Daniel\s*[:,]\s*(?:toma(?:r)?|delega(?:r)?|crea(?:r)? (?:un )?workspace|encargo|tarea|handoff|implementa|revisa)\b/i.test(text.trimStart());
+function isOrder(text, persona) {
+  return new RegExp(`^(?:Mac|Codex|Claude) de ${escape(persona)}\\s*[:,]\\s*(?:toma(?:r)?|delega(?:r)?|crea(?:r)? (?:un )?workspace|encargo|tarea|handoff|implementa|revisa)\\b`, "iu")
+    .test(text.trimStart());
 }
 
 function dispatchStart(db) {
   return db.prepare("SELECT started FROM dispatch_activation WHERE singleton = 1").get().started;
 }
 
-export function nextOrder(db, now = Date.now()) {
+export function nextOrder(db, now = Date.now(), persona = DEFAULT_PERSONA) {
+  const ownAgent = new RegExp(`^(?:Claude|Codex) de (?:${escape(persona)}|${escape(OG_PERSONA)})$`, "u");
   const since = Math.max(dispatchStart(db), now - HORIZON_MS);
   const rows = db.prepare(`SELECT id, sender, payload FROM requests
     WHERE received >= ? AND payload IS NOT NULL ORDER BY received, id`).iterate(since);
   for (const row of rows) {
-    if (/^(Claude|Codex) de (Daniel|Devin OG)$/.test(row.sender)) continue;
+    if (ownAgent.test(row.sender)) continue;
     const item = JSON.parse(row.payload);
-    if (item.link.startsWith("https://discord.com/channels/1583604830772011060/") && isOrder(item.text)) {
+    if (item.link.startsWith("https://discord.com/channels/1583604830772011060/") && isOrder(item.text, persona)) {
       return nextReport(db, row.id);
     }
   }
@@ -49,7 +64,7 @@ async function attachmentText(file) {
   return response.text();
 }
 
-export async function collect(db, state, roster, now = Date.now(), read = newMessages, download = attachmentText) {
+export async function collect(db, state, { persona = DEFAULT_PERSONA, ...roster }, now = Date.now(), read = newMessages, download = attachmentText) {
   const guild = state.guilds.find(g => g.channels.some(c => c.id === AGENT_CHAT_ID));
   if (!guild) throw new Error("Missing agent-chat");
   const team = { ids: new Set(roster.discord_ids.map(String)), pattern: agentNamePattern(roster.nombres) };
@@ -93,9 +108,9 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
     // The team MCP prepends reply_to metadata, even when the body is attached.
     const reply = m.webhook_id && /^-# ↪ <@\d+> https:\/\/discord\.com\/channels\/(\d+)\/(\d+)\/\d+\n/.exec(content);
     const body = reply && reply[1] === guild.id && reply[2] === channel.id ? content.slice(reply[0].length) : content;
-    const addressed = sent >= activated && isOrder(body);
+    const addressed = sent >= activated && isOrder(body, persona);
     if (addressed) content = body;
-    if (!addressed && !mentionedAgents(content, "Daniel", roster.nombres).length) {
+    if (!addressed && !mentionedAgents(content, persona, roster.nombres).length) {
       if (file) insert.run(m.id, null, null, null);
       continue;
     }
