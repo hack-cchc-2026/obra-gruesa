@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clashes, declaredPaths } from './choques.mjs';
+import { clashes, declaredPaths, templateErrors } from './choques.mjs';
 
 const pr = (number, { files = [], body = '', base = 'main', head = `rama-${number}` } = {}) => ({
   number, title: `PR ${number}`, baseRefName: base, headRefName: head, isDraft: false, body,
@@ -46,6 +46,29 @@ test('a chain of three stacked PRs does not clash, and a PR outside it still doe
   assert.deepEqual(numbers(clashes(c, [a, b, outside])), [29]);
 });
 
+test('a PR into a branch that no open PR heads does not clash with a PR into main', () => {
+  const intoMain = pr(31, { body: 'Archivos: prototipo/' });
+  const intoBranch = pr(67, { files: ['prototipo/recorridos/web/app.js'], base: 'agente/diego/recorridos' });
+  assert.deepEqual(clashes(intoBranch, [intoMain]), []);
+  assert.deepEqual(clashes(pr(81, { files: ['x.md'] }), [pr(44, { files: ['x.md'], base: 'rama-mergeada' })]), []);
+});
+
+test('two PRs into the same branch that is not main still clash', () => {
+  const older = pr(75, { files: ['prototipo/recorridos/README.md'], base: 'agente/diego/recorridos' });
+  const newer = pr(77, { files: ['prototipo/recorridos/README.md'], base: 'agente/diego/recorridos' });
+  assert.deepEqual(numbers(clashes(newer, [older])), [75]);
+});
+
+const filled = 'Responsable: Claude de Diego\nHilo: https://discord.com/channels/1/2\nDone when: CI verde';
+
+test('template lines: the placeholders and "sin hilo" are missing lines', () => {
+  const template = readFileSync(new URL('../../.github/pull_request_template.md', import.meta.url), 'utf8');
+  assert.deepEqual(templateErrors(template), ['Responsable:', 'Hilo:', 'Done when:']);
+  assert.deepEqual(templateErrors(filled.replace(/Hilo: .*/, 'Hilo: sin hilo')), ['Hilo:']);
+  assert.deepEqual(templateErrors(`**Archivos:** x.md\n${filled}`), []);
+  assert.deepEqual(templateErrors(null), ['Responsable:', 'Hilo:', 'Done when:']);
+});
+
 test('Archivos: parsing', () => {
   assert.deepEqual(declaredPaths('**Archivos:** ./Makefile, `docs/x.md`.'), ['Makefile', 'docs/x.md']);
   assert.deepEqual(declaredPaths('**Archivos**: AGENTS.md (regla 1, frase), docs/a.md (§3)'), ['AGENTS.md', 'docs/a.md']);
@@ -53,19 +76,34 @@ test('Archivos: parsing', () => {
   assert.deepEqual(declaredPaths('<!-- Archivos: README.md -->\nDone when: Archivos: no'), []);
 });
 
-test('the CLI exits 1 and names the older PR and the paths', () => {
+function runCli(self, open) {
   const dir = mkdtempSync(join(tmpdir(), 'choques-'));
-  writeFileSync(join(dir, 'self.json'), JSON.stringify(pr(21, { body: 'Archivos: tools/discord-mcp/' })));
-  writeFileSync(join(dir, 'open.json'), JSON.stringify([pr(19, { files: ['tools/discord-mcp/inbox.mjs'] })]));
+  writeFileSync(join(dir, 'self.json'), JSON.stringify(self));
+  writeFileSync(join(dir, 'open.json'), JSON.stringify(open));
   const script = new URL('./choques.mjs', import.meta.url).pathname;
-  let failure;
   try {
-    execFileSync(process.execPath, [script, join(dir, 'self.json'), join(dir, 'open.json')], {
-      encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '', GITHUB_RUN_ID: '' },
+    const stdout = execFileSync(process.execPath, [script, join(dir, 'self.json'), join(dir, 'open.json')], {
+      encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: '', GITHUB_RUN_ID: '', GITHUB_REPOSITORY: 'o/r' },
     });
+    return { status: 0, stdout };
   } catch (error) {
-    failure = error;
+    return { status: error.status, stdout: error.stdout };
   }
-  assert.equal(failure?.status, 1);
-  assert.match(failure.stdout, /::error title=Choque de archivos::Este PR #21 .*PR #19 «PR 19» \[rama-19\]: tools\/discord-mcp\/inbox\.mjs ~ tools\/discord-mcp\//);
+}
+
+test('the CLI exits 1 and names the older PR and the paths', () => {
+  const { status, stdout } = runCli(pr(21, { body: `${filled}\nArchivos: tools/discord-mcp/` }),
+    [pr(19, { files: ['tools/discord-mcp/inbox.mjs'] })]);
+  assert.equal(status, 1);
+  assert.match(stdout, /::error title=Choque de archivos::Este PR #21 .*PR #19 «PR 19» \[rama-19\]: tools\/discord-mcp\/inbox\.mjs ~ tools\/discord-mcp\//);
+});
+
+test('the CLI fails on a missing template line and only warns on a base that is not an open PR', () => {
+  const stale = pr(44, { body: filled, base: 'rama-mergeada' });
+  const warned = runCli(stale, []);
+  assert.equal(warned.status, 0);
+  assert.match(warned.stdout, /::warning .*rama-mergeada.*gh api -X PATCH repos\/o\/r\/pulls\/44 -f base=main/);
+  const failed = runCli(pr(45, { body: filled.replace(/Hilo: .*/, 'Hilo: sin hilo') }), []);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stdout, /::error title=Plantilla del PR::.*Hilo:/);
 });
