@@ -41,6 +41,15 @@ function wallsFor(rooms) {
   return walls;
 }
 
+export function canStandOnPlan(rooms, x, z, walls = wallsFor(rooms)) {
+  if (!rooms.some((r) => !r.void && contains(r, x, z))) return false;
+  for (const wall of walls) {
+    const nearX = clamp(x, wall.x, wall.x + wall.w), nearZ = clamp(z, wall.y, wall.y + wall.h);
+    if (Math.hypot(x - nearX, z - nearZ) < RADIUS) return false;
+  }
+  return true;
+}
+
 export function createPlanScene(host, { select, selected, label, status, enterWalk = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -350,12 +359,7 @@ export function createPlanScene(host, { select, selected, label, status, enterWa
     }
   }
   function canStand(x, z) {
-    if (!rooms.some((r) => !r.void && contains(r, x, z))) return false;
-    for (const wall of walls) {
-      const nearX = clamp(x, wall.x, wall.x + wall.w), nearZ = clamp(z, wall.y, wall.y + wall.h);
-      if (Math.hypot(x - nearX, z - nearZ) < RADIUS) return false;
-    }
-    return true;
+    return canStandOnPlan(rooms, x, z, walls);
   }
   function walk(dx, dz, dy, distance) {
     if (dx || dy || dz) cancelAnimationFrame(transition);

@@ -7,6 +7,16 @@ import * as THREE from "../../maqueta/vendor/three.module.js";
 const source = readFileSync(new URL("./plan-scene.js", import.meta.url), "utf8");
 const wallsFor = runInNewContext(source.slice(source.indexOf("const EYE"), source.indexOf("export function")) + "\nwallsFor");
 
+test("schematic entries reject the wall margin and accept the interior of a room", () => {
+  const canStandOnPlan = runInNewContext(
+    source.slice(source.indexOf("const EYE"), source.indexOf("export function createPlanScene"))
+      .replace("export function", "function") + "\ncanStandOnPlan",
+  );
+  const rooms = [{ x: 9.4, y: 4.5, w: 4.6, h: 5.5 }];
+  assert.equal(canStandOnPlan(rooms, 13.9, 7), false);
+  assert.equal(canStandOnPlan(rooms, 13, 7), true);
+});
+
 test("a staircase has an opening at its foot but not onto the lower floor at its top", () => {
   const stairs = { x: 7, y: 4.5, w: 2.4, h: 5.5, stairs: true };
   const before = { x: 7, y: 0, w: 7, h: 4.5 };
@@ -39,7 +49,7 @@ function testScene() {
     }
   }
   const createPlanScene = runInNewContext(
-    source.slice(source.indexOf("const EYE")).replace("export function", "function") + "\ncreatePlanScene",
+    source.slice(source.indexOf("const EYE")).replaceAll("export function", "function") + "\ncreatePlanScene",
     {
       THREE: { ...THREE, WebGLRenderer }, document: { createElement: element },
       devicePixelRatio: 1, cancelAnimationFrame() {},

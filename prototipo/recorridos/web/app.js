@@ -285,7 +285,10 @@ function showPlanLevel(level) {
   closePlanMedia();
   renderPlanDetail();
 }
-async function showPlanView(view) {
+function loadPlanScene() {
+  return import("./plan-scene.js");
+}
+async function showPlanView(view, entry) {
   plan.view = view;
   for (const button of $$("[data-plan-view]")) button.setAttribute("aria-pressed", String(button.dataset.planView === view));
   $("#plano-leer").hidden = view !== "2d";
@@ -293,7 +296,7 @@ async function showPlanView(view) {
   if (view === "3d" && !plan.scene && !plan.loading) {
     plan.loading = true;
     try {
-      const { createPlanScene } = await import("./plan-scene.js");
+      const { createPlanScene } = await loadPlanScene();
       plan.scene = createPlanScene($("#plan-scene"), {
         select: selectPlanFront,
         selected: () => plan.selected,
@@ -314,8 +317,14 @@ async function showPlanView(view) {
   }
   plan.scene?.setPlacing(plan.placing);
   plan.scene?.setVisible(plan.view === "3d");
-  if (plan.view === "3d") await refreshPlanModel();
-  else {
+  if (plan.view === "3d") {
+    const refresh = refreshPlanModel();
+    if (entry) {
+      plan.scene?.placeAt(entry.x, entry.y);
+      $("#plan-scene canvas")?.focus({ preventScroll: true });
+    }
+    await refresh;
+  } else {
     $("#plan-periods").hidden = true;
     $("#plan-source").textContent = "Esquema no a escala";
   }
@@ -345,6 +354,7 @@ function setPlanMode(mode) {
   if (mode === "walk") $("#plan-scene canvas")?.focus({ preventScroll: true });
 }
 async function placeFromPlan(target, event) {
+  const level = plan.level;
   const rooms = planRooms();
   let room, point;
   if (event) {
@@ -357,13 +367,18 @@ async function placeFromPlan(target, event) {
     if (room) point = { x: room.x + room.w / 2, y: room.y + room.h / 2 };
   }
   if (!room) return;
+  try {
+    const { canStandOnPlan } = await loadPlanScene();
+    if (plan.view !== "2d" || plan.level !== level || !canStandOnPlan(rooms, point.x, point.y)) return;
+  } catch (error) {
+    console.warn("No se pudo abrir el plano 3D", error);
+    return;
+  }
   setPlanPlacing(false);
   if (room.id) selectPlanFront(room.id);
   plan.showModel = false;
   setPlanMode("walk");
-  await showPlanView("3d");
-  plan.scene?.placeAt(point.x, point.y);
-  $("#plan-scene canvas")?.focus({ preventScroll: true });
+  await showPlanView("3d", point);
 }
 async function refreshPlanModel() {
   if (!plan.scene) return;

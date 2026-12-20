@@ -5,10 +5,10 @@ import { createContext, runInContext } from "node:vm";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
-function planPlacement() {
+function planPlacement(canStandOnPlan = () => true) {
   const listeners = new Map();
   const context = createContext({
-    URLSearchParams, location: { search: "" },
+    URLSearchParams, location: { search: "" }, canStandOnPlan,
     DOMPoint: class {
       constructor(x, y) { Object.assign(this, { x, y }); }
       matrixTransform() { return this; }
@@ -28,11 +28,11 @@ function planPlacement() {
     setPlanMode = (mode) => { plan.nav = mode; };
     setPlanPlacing = (placing) => { plan.placing = placing; };
     showPlanLevel = () => {};
-    showPlanView = (view) => { plan.view = view; };
+    loadPlanScene = async () => ({ canStandOnPlan });
+    showPlanView = (view, point) => { plan.view = view; entry = [point.x, point.y]; };
     selectPlanFront = (id) => { plan.selected = id; };
     plan.placing = true;
     let entry;
-    plan.scene = { placeAt: (x, z) => { entry = [x, z]; } };
     initPlan();
   `, context);
   return { listeners, read: (expression) => runInContext(expression, context) };
@@ -49,6 +49,12 @@ test("Ubicar accepts taps and drops in an unlabeled 2D room without changing the
     await Promise.resolve();
     assert.equal(read('JSON.stringify([plan.view, plan.nav, plan.selected, entry])'), '["3d","walk","F01",[3.5,3.25]]');
   }
+});
+
+test("Ubicar leaves the 2D plan and placement state unchanged if the point cannot be entered", async () => {
+  const { read } = planPlacement(() => false);
+  await read("placeFromPlan(null, { clientX: 13.9, clientY: 7 })");
+  assert.equal(read("JSON.stringify([plan.view, plan.nav, plan.placing, entry])"), '["2d","orbit",true,null]');
 });
 
 test("the plan keeps mixed readings and only links permitted walkthrough evidence", () => {
