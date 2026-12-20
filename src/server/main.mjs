@@ -9,9 +9,9 @@ import { buildSeed, PHOTO_DIR } from "../store/seed.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..");
 const WEB = join(SRC, "web");
-const PORT = Number(process.env.PORT || 4100);
-
 loadEnv(join(SRC, ".env"));
+
+const PORT = Number(process.env.PORT || 4100);
 
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",

@@ -2,6 +2,8 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { start } from "../main.mjs";
 import { createStore } from "../../store/store.mjs";
+import { buildSeed } from "../../store/seed.mjs";
+import { runAudit } from "./manana.mjs";
 
 let server;
 let base;
@@ -157,4 +159,21 @@ test("the audit stores the counts for the header and what it crossed", async () 
   const { audit } = (await state()).meta;
   assert.deepEqual(audit.counts, { en_riesgo: 3, confirmar: 0, depende: 2, listo: 0 });
   assert.deepEqual(audit.read, { items: 5, constraints: 11, workers: 11, messages: 13 });
+});
+
+test("a send made while the audit reads photos survives the audit", async () => {
+  const unit = createStore({ persist: false });
+  unit.replace(buildSeed());
+  await runAudit(unit);
+  const card = unit.snapshot().findings.find((c) => c.status === "en_riesgo");
+  const pending = runAudit(unit);
+  const message = unit.insert("messages", {
+    chat_id: card.action.to_id, from_id: unit.meta().owner_id, text: card.action.text,
+    photo: null, audio: null, buttons: [], reply_to: null, at: unit.now(), status: "delivered", finding_id: card.id,
+  });
+  unit.update("findings", card.id, { state: "whatsapp_enviado" });
+  await pending;
+  const after = unit.snapshot();
+  assert.ok(after.messages.some((m) => m.id === message.id));
+  assert.equal(after.findings.find((c) => c.id === card.id).state, "whatsapp_enviado");
 });

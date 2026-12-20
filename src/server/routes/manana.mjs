@@ -72,21 +72,26 @@ export async function runAudit(store) {
   const input = auditInput(state);
   const { cards, simulado } = await reviewTomorrow(input);
   const tomorrow = input.tomorrow;
+  // Sends and decisions made while the photos were being read are in the store, not in the
+  // snapshot taken above; merge the audit into the current state so the replace keeps them.
+  const now = store.snapshot();
   // A card the oficina técnica already handled keeps its state and history when the audit runs again.
-  const handled = new Map(state.findings.filter((f) => f.date === tomorrow && f.state !== "pendiente").map((f) => [f.id, f]));
+  const handled = new Map(now.findings.filter((f) => f.date === tomorrow && f.state !== "pendiente").map((f) => [f.id, f]));
   const fresh = cards.map((c) => {
     const old = handled.get(c.id);
     return { ...c, date: tomorrow, simulado, state: old?.state || c.state || "pendiente", history: old?.history || c.history || [],
       ...(old?.decision ? { decision: old.decision } : {}) };
   });
   const ids = new Set(fresh.map((c) => c.id));
-  const kept = state.findings.filter((f) => f.date !== tomorrow && !ids.has(f.id));
+  const kept = now.findings.filter((f) => f.date !== tomorrow && !ids.has(f.id));
+  const readUpdates = state.site_updates.filter((u) => !now.site_updates.some((x) => x.id === u.id));
   store.replace({
-    ...state,
+    ...now,
+    site_updates: [...now.site_updates, ...readUpdates],
     findings: [...kept, ...fresh],
-    meta: { ...state.meta, audit: { tomorrow, simulado, ran_at: state.meta.now, counts: countBy(fresh), read: {
+    meta: { ...now.meta, audit: { tomorrow, simulado, ran_at: now.meta.now, counts: countBy(fresh), read: {
       items: fresh.length, constraints: input.constraints.length, workers: input.workers.length,
-      messages: state.messages.filter((m) => m.chat_id === "grupo" && SITE_DAY.format(new Date(m.at)) === input.today).length,
+      messages: now.messages.filter((m) => m.chat_id === "grupo" && SITE_DAY.format(new Date(m.at)) === input.today).length,
     } } },
   });
   return { simulado, cards: fresh };
