@@ -1,0 +1,17 @@
+GUÍA DE DESPACHO ELECTRÓNICA N° 004512
+DOCUMENTO SIMULADO PARA LA DEMO: el emisor, el RUT y la firma no son reales.
+
+Emisor: Maderas del Valle (nombre simulado)
+RUT emisor: 00.000.000-0 (simulado)
+Fecha de emisión: 19-12-2026
+Destino: Obra Clorinda, bodega de obra
+Referencia: Orden de compra OC-0412
+Motivo del traslado: venta
+
+Detalle
+Línea | Código | Descripción | Cantidad | Unidad
+1 | HU-ROB-120 | Huella de peldaño en roble, 120 x 28 cm | 16 | un
+2 | CH-ROB-120 | Contrahuella en roble, 120 x 18 cm | 14 | un
+
+Observaciones del despacho: faltan 2 contrahuellas de la OC-0412. Llegan en un segundo despacho el martes 22-12-2026.
+Recibido en obra: sábado 19-12-2026, 10:40, bodeguero de obra (firma simulada).
