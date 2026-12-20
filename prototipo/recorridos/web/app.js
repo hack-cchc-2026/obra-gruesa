@@ -13,6 +13,7 @@ const ICON_PATHS = {
   back: '<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>',
   arrowUp: '<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>',
   arrows: '<path d="M8 7l-5 5 5 5"/><path d="M16 7l5 5-5 5"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   x: '<path d="M18 6 6 18"/><path d="M6 6l12 12"/>',
   eyeoff: '<path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5.1-5.9"/><path d="M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/>',
@@ -50,6 +51,8 @@ const frameUrl = (wid, file) => `/api/recorridos/${wid}/frames/${file}`;
 const confWord = (c) => (c >= 0.8 ? "alta" : c >= 0.6 ? "media" : "baja");
 const initials = (name) => name.split(" ").map((w) => w[0]).slice(0, 2).join("");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const addDays = (iso, n) => new Date(parseDay(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
+const diffDays = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 864e5);
 // The example videos carry the time WhatsApp delivered them in their name: video-2-recibido-2026-12-19-1135.mp4.
 
 const STATE_LABEL = { sin_empezar: "Sin empezar", en_curso: "En curso", terminado: "Terminado", bloqueado: "Bloqueado", no_visto: "No visto", cumplida: "Cumplida", pendiente: "Pendiente" };
@@ -68,6 +71,7 @@ const MARK = {
   en_plazo: { glyph: "●", word: "en plazo", color: "var(--green)" },
   fuera_de_programa: { glyph: "★", word: "fuera de programa", color: "var(--hazard)" },
 };
+const SEEN_FILL = { cumplido: "var(--green)", no_cumplido: "var(--red)", adelantado: "var(--blue)", en_plazo: "var(--green)" };
 const STATUS = {
   en_riesgo: { label: "En riesgo", kc: "var(--red)", ink: "var(--red-ink)" },
   confirmar: { label: "Confirmar", kc: "var(--amber)", ink: "var(--amber-ink)" },
@@ -202,7 +206,7 @@ const S = {
   readIdx: 0, batches: 0, obs: [], frontHits: new Set(),
   front_states: null, changes: null, plan_update: null, manana: null,
   seguimiento: [], aceptado: null, carriedReports: [], accepting: false,
-  decisions: {}, reviewIdx: 0, deciding: false,
+  decisions: {}, reviewIdx: 0, deciding: false, auto: null, ganttView: "principal",
   synced: false, tab: "programa", phone: null,
   upload: null, fuentes: { fuentes: [], evidencias: [], planificacion: null },
 };
@@ -714,6 +718,7 @@ function renderTabbar() {
   }).join("");
 }
 function showTab(id) {
+  if (S.auto && id !== "revisiones") S.auto.stop = true;
   S.tab = id;
   for (const t of TABS) $(`#v-${t.id}`).hidden = t.id !== id;
   $("#stamp-pop").hidden = true;
@@ -724,7 +729,10 @@ function showTab(id) {
 function renderView() {
   if (S.tab === "programa") {
     renderSide();
-    renderGantt();
+    const key = `${S.run?.id}:${S.aceptado ? "ok" : "propuesta"}`;
+    const animate = Boolean(S.plan_update) && renderView.gantt !== key;
+    if (animate) renderView.gantt = key;
+    renderGantt(animate);
   } else if (S.tab === "revisiones") {
     renderRevisiones(true);
   } else if (S.tab === "manana") renderTomorrow();
@@ -763,14 +771,16 @@ async function useExample() {
   const r = await fetch("/api/recorridos/ejemplo", { method: "POST" });
   if (!r.ok) failure((await r.json()).mensaje);
 }
-function failure(msg) {
+function failure(msg, kind = "") {
   const t = $("#toast");
-  t.className = "toast";
+  t.className = `toast ${kind}`;
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(failure.timer);
   failure.timer = setTimeout(() => (t.hidden = true), 7000);
 }
+
+const toast = (msg) => failure(msg, "info");
 
 function addTodayFrame(f, animate) {
   const i = S.frames.length - 1;
@@ -914,6 +924,7 @@ function renderRevisiones(animate) {
   }).join("") : "";
   if (mode === "review") renderReviewCard(animate);
   if (mode === "done") renderDayClose();
+  renderAuto();
 }
 function sourcesOf(c) {
   return panel.cardSources({
@@ -1005,8 +1016,8 @@ function impactHtml(c) {
   if (un) return `<div class="impact"><span class="im" style="--sc:var(--hazard)">★</span><div><small>Fuera de programa</small><p>${esc(un.question)}</p></div></div>`;
   return "";
 }
-async function decide(decision) {
-  if (S.deciding || revisionesMode() !== "review") return;
+async function decide(decision, { agent = false } = {}) {
+  if (S.deciding || revisionesMode() !== "review" || (S.auto && !agent)) return;
   S.deciding = true;
   const c = reviewList()[S.reviewIdx];
   if (S.decisions[c.id] !== decision) {
@@ -1024,6 +1035,67 @@ async function decide(decision) {
   S.deciding = false;
   renderRevisiones(true);
   renderTabbar();
+}
+/* ---------- Revisiones: the agent applies its own recommendations, card by card, in view ---------- */
+// What "Aplicar lo recomendado" will press: each undecided card, in deck order, with the agent's option.
+function recommendedQueue() {
+  return reviewList().filter((c) => !S.decisions[c.id])
+    .map((c) => ({ id: c.id, decision: OPTION[recommendationOf(c)?.opcion]?.decision }))
+    .filter((q) => q.decision);
+}
+function renderAuto() {
+  const btn = $("#rv-auto"), bar = $("#rv-auto-bar");
+  if (!btn || !bar) return;
+  const left = revisionesMode() === "review" ? recommendedQueue().length : 0;
+  btn.hidden = Boolean(S.auto) || !left;
+  bar.hidden = !S.auto;
+  if (S.auto) $("#rv-auto-text").textContent = `El agente aplica lo recomendado · ${Math.min(S.auto.done + 1, S.auto.total)} de ${S.auto.total}`;
+}
+async function agentPoint(target) {
+  const cursor = $("#agent-cursor");
+  target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  await sleep(220);
+  const r = target.getBoundingClientRect();
+  cursor.hidden = false;
+  cursor.style.transform = `translate(${r.left + r.width / 2}px, ${r.top + r.height / 2}px)`;
+  await sleep(760);
+}
+async function applyRecommended() {
+  if (S.auto || S.deciding || revisionesMode() !== "review") return;
+  const queue = recommendedQueue();
+  if (!queue.length) return;
+  S.auto = { stop: false, done: 0, total: queue.length };
+  const from = $("#rv-auto").getBoundingClientRect();
+  $("#agent-cursor").style.transform = `translate(${from.left + from.width / 2}px, ${from.top + from.height / 2}px)`;
+  document.body.classList.add("agent-on");
+  renderAuto();
+  try {
+    for (const { id, decision } of queue) {
+      if (S.auto.stop || S.tab !== "revisiones") break;
+      const idx = reviewList().findIndex((c) => c.id === id);
+      if (idx < 0 || S.decisions[id]) continue;
+      if (S.reviewIdx !== idx) { S.reviewIdx = idx; renderRevisiones(true); await sleep(260); }
+      $(".rv-rec")?.classList.add("agent-reading");
+      const btn = $(`.rv-btn[data-decision="${decision}"]`);
+      await agentPoint(btn);
+      if (S.auto.stop) break;
+      btn.classList.add("agent-press");
+      await sleep(300);
+      btn.classList.toggle("agent-press", false);
+      if (S.auto.stop || S.tab !== "revisiones") break;
+      await decide(decision, { agent: true });
+      S.auto.done++;
+      renderAuto();
+    }
+  } finally {
+    $("#agent-cursor").hidden = true;
+    document.body.classList.toggle("agent-on", false);
+    const done = S.auto.done;
+    S.auto = null;
+    for (const el of $$(".rv-rec.agent-reading")) el.classList.toggle("agent-reading", false);
+    renderAuto();
+    if (done) toast(`El agente aplicó ${plural(done, "recomendación", "recomendaciones")}. Puedes cambiar cualquiera.`);
+  }
 }
 function renderDayClose() {
   const list = reviewList();
@@ -1053,16 +1125,173 @@ function initWipe() {
   wipe.addEventListener("pointerup", () => (drag = false));
 }
 
-/* ---------- Programa: the Gantt ---------- */
+/* ---------- Programa: two views of the Gantt ---------- */
+// Principal: the lookahead with the day's stamps on today's line. Más detalle: real against plan,
+// dependencies, slack and the next milestone (holguras.js).
 let schedule, panel;
-function renderGantt() {
+function renderGantt(animate = false) {
+  const detail = S.ganttView === "detalle";
+  const mode = $("#gantt-mode");
+  if (mode) {
+    mode.innerHTML = detail ? `${icon("back", 18)}Vista principal` : `Más detalle${icon("arrowRight", 18)}`;
+    mode.ariaPressed = String(detail);
+  }
+  if (detail) renderGanttDetail();
+  else renderGanttMain(animate);
+  renderPlanStatus();
+}
+function renderGanttDetail() {
   const { chart, kpis } = schedule.scheduleHtml(S.obra, programPlan(), {
     esc, extraName: u => front(u.front_id).name + " · " + observationText(u.observed)
   });
   $("#gantt").innerHTML = chart;
   $("#kpis").innerHTML = kpis;
-  renderPlanStatus();
   schedule.drawLinks($("#gantt .schedule"));
+}
+
+const G_START = "2026-12-18", G_END = "2026-12-30";
+const GROUP_LABEL = { por_revisar: "Por revisar", no_cumplido: "No cumplido", fuera_de_programa: "Fuera de programa", cumplido: "Cumplido" };
+// Rows of the main view: the four groups of the day first, then the partidas still ahead in the lookahead.
+function ganttLayout() {
+  const byStart = (a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
+  const ahead = (shown) => S.obra.items.filter((it) => !shown.has(it.id) && it.end >= G_START && it.start <= G_END).sort(byStart);
+  const pu = programPlan();
+  if (!pu) return { groups: null, rows: ahead(new Set()).map((it) => ({ it })) };
+  const { groups } = schedule.forecast(S.obra, pu);
+  const rows = [], shown = new Set();
+  for (const key of Object.keys(GROUP_LABEL)) {
+    const list = key === "fuera_de_programa" ? groups[key] : groups[key].map((r) => r.item).sort(byStart);
+    if (!list.length) continue;
+    rows.push({ group: key, n: list.length });
+    for (const x of list) {
+      if (key === "fuera_de_programa") rows.push({ unplanned: x });
+      else { rows.push({ it: x }); shown.add(x.id); }
+    }
+  }
+  const rest = ahead(shown);
+  if (rest.length && rows.length) rows.push({ group: "proximas" });
+  return { groups, rows: [...rows, ...rest.map((it) => ({ it }))] };
+}
+function renderMainKpis(groups) {
+  if (!groups) {
+    $("#kpis").innerHTML = `<div class="kpi empty">${icon("clock", 20)}<span>Programa de la obra, sin sellos: falta leer el recorrido de hoy</span></div>`;
+    return;
+  }
+  const k = [["por_revisar", "?", "var(--violet)"], ["no_cumplido", MARK.no_cumplido.glyph, MARK.no_cumplido.color], ["fuera_de_programa", MARK.fuera_de_programa.glyph, MARK.fuera_de_programa.color]];
+  $("#kpis").innerHTML = k.map(([key, glyph, color]) =>
+    `<div class="kpi count ${key}"><span class="kpi-st" style="--sc:${color}">${glyph}</span><b>${groups[key].length}</b><span>${GROUP_LABEL[key]}</span></div>`).join("");
+}
+function renderGanttMain(animate) {
+  const el = $("#gantt");
+  const { groups, rows } = ganttLayout();
+  renderMainKpis(groups);
+  const n = diffDays(G_START, G_END) + 1;
+  const W = el.clientWidth, H = el.clientHeight;
+  const LW = Math.min(W < 1100 ? (innerWidth < 640 ? 190 : 290) : 400, Math.floor(W / 2));
+  const pu = programPlan();
+  const dw = (W - LW) / n;
+  const GH = 34;
+  // Partidas still ahead sit under a plain divider: the day groups are only the four of iteration 3.
+  const headH = (r) => (r.group === "proximas" ? 12 : GH);
+  const headsH = rows.filter((r) => r.group).reduce((a, r) => a + headH(r), 0), lines = rows.filter((r) => !r.group).length;
+  el.style.minHeight = `${56 + lines * 44 + headsH}px`;
+  const rh = Math.max(44, Math.min(48, Math.floor((H - 54 - headsH) / Math.max(lines, 1))));
+  const today = S.obra.today, tomorrow = S.obra.tomorrow;
+  const ti = diffDays(G_START, today);
+  const xOf = (iso) => LW + diffDays(G_START, iso) * dw;
+  const todayX = LW + (ti + 0.5) * dw;
+  el.style.setProperty("--lw", `${LW}px`);
+
+  let h = `<div class="g-head"><div class="g-corner"><b>Partida</b><span><i class="lg-seen"></i>visto</span><span><i class="lg-rep"></i>informado</span></div>`;
+  for (let i = 0; i < n; i++) {
+    const iso = addDays(G_START, i), d = parseDay(iso), we = [0, 6].includes(d.getUTCDay());
+    const walk = iso === S.prev?.date || iso === today;
+    h += `<div class="g-day ${we ? "we" : ""} ${iso === today ? "today" : ""} ${iso === tomorrow ? "tomorrow" : ""}"><span>${iso === today ? "hoy" : DAYS[d.getUTCDay()]}${walk ? `<i class="cam" title="Recorrido">${icon("video", 13)}</i>` : ""}</span><b>${d.getUTCDate()}</b></div>`;
+  }
+  h += `</div><div class="g-body">`;
+  for (let i = 0; i < n; i++) {
+    const iso = addDays(G_START, i), we = [0, 6].includes(parseDay(iso).getUTCDay());
+    h += `<div class="g-col ${we ? "we" : ""} ${iso === today ? "today" : ""}" style="left:${LW + i * dw}px;width:${dw}px"></div>`;
+  }
+  h += `<div class="g-today" style="left:${todayX}px"></div>`;
+
+  const stamps = [];
+  let top = 0;
+  for (const row of rows) {
+    if (row.group) {
+      h += row.group === "proximas"
+        ? `<div class="g-group proximas" style="top:${top}px;height:12px" aria-hidden="true"></div>`
+        : `<div class="g-group ${row.group}" style="top:${top}px;height:${GH}px"><b>${GROUP_LABEL[row.group]}</b><span>${row.n}</span></div>`;
+      top += headH(row);
+      continue;
+    }
+    if (row.unplanned) {
+      const u = row.unplanned;
+      h += `<div class="g-row star" style="top:${top}px;height:${rh}px"><div class="g-lab"><b>★ Piso nuevo en el ${esc(front(u.front_id).name.replace("Hall", "hall"))}</b><span>Fuera de programa · ¿quién lo hizo? ¿es adicional?</span></div></div>`;
+      stamps.push({ x: todayX, y: top + rh / 2, mark: "fuera_de_programa", ref: `change:${u.change_id}` });
+      h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${todayX + 26}px;top:${top + rh / 2}px"><span class="sw-word" style="color:var(--hazard)">fuera de programa</span><span class="disc star">${esc(observationText(u.observed))}</span></div>`;
+      top += rh;
+      continue;
+    }
+    const it = row.it;
+    const pi = pu?.items.find((x) => x.id === it.id);
+    const dev = pi && ["no_cumplido", "sin_evidencia"].includes(pi.mark);
+    const fullX0 = xOf(it.start), fullX1 = xOf(addDays(it.end, 1));
+    const x0 = Math.max(fullX0, LW), x1 = Math.min(fullX1, W);
+    const libs = (pu?.constraints || []).filter((c) => constraint(c.id)?.item_id === it.id);
+    const rejTitle = pi?.rejected ? ` title="Rechazado por la OT: la lectura de hoy no cuenta en el programa"` : "";
+    const unstamped = !pi || MARK[pi.mark] ? "" : pi.rejected ? '<i class="g-unstamped rej">rechazado por la OT</i>' : pi.por_revisar ? '<i class="g-unstamped rev">por revisar</i>' : '<i class="g-unstamped">(sin sello)</i>';
+    h += `<div class="g-row ${dev ? "dev" : ""} ${pi?.rejected ? "rej" : ""} ${pi?.por_revisar ? "rev" : ""}" style="top:${top}px;height:${rh}px"${rejTitle}><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id)?.name || "")} · ${esc(actor(it.responsible_id)?.name || "")}</span>${unstamped}</div></div>`;
+    if (x1 > x0) {
+      h += `<div class="g-bar ${fullX0 < LW ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px"${rejTitle}>`;
+      if (pi && !pi.rejected && !pi.por_revisar && pi.seen_progress !== null) {
+        const sx = fullX0 + (pi.seen_progress / 100) * (fullX1 - fullX0) - x0;
+        const w = Math.max(0, Math.min(sx, x1 - x0 - 4));
+        h += `<div class="g-seen" data-w="${w}" style="--sc:${SEEN_FILL[pi.mark] || "var(--blue)"};width:${animate ? 0 : w}px"></div>`;
+      } else if (pi && !pi.rejected && !pi.por_revisar) {
+        h += `<div class="g-seen dashed" style="width:100%"></div>`;
+      }
+      const rep = pi?.reported_progress ?? it.reported_progress;
+      if (pi && rep !== null && rep !== undefined) {
+        const rx = clamp(fullX0 + (rep / 100) * (fullX1 - fullX0) - x0 - 4, 1, x1 - x0 - 6);
+        h += `<span class="g-rep" style="left:${rx}px" title="Informado ${rep} %"></span>`;
+      }
+      h += `</div>`;
+    }
+    let after = x1 + 6;
+    if (pi) {
+      const m = MARK[pi.mark];
+      if (m) {
+        const sx = ti >= diffDays(G_START, it.start) && ti <= diffDays(G_START, it.end) ? todayX : clamp(todayX, x0 + 20, x1 - 20);
+        stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
+        after = Math.max(sx + 26, x1 + 8);
+      }
+      const rep = pi.reported_progress ?? it.reported_progress;
+      let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
+      if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
+      else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
+      else if (!pi.rejected && !pi.por_revisar && pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
+      if (pi.report_id) tail += `<span class="disc src">${icon("check", 13)}según ${esc(reportOf(it.id)?.from || "otra fuente")}, aceptado por la OT</span>`;
+      if (tail) h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
+    }
+    if (libs.length) {
+      const lx = pi ? after + 260 : x1 + 10;
+      h += `<div class="g-lib" style="left:${Math.min(lx, x1 + 10)}px;top:${top + rh / 2}px">${icon("check", 14)}${libs.map((c) => esc(constraint(c.id).description)).join(" · ")} <em>liberada hoy</em></div>`;
+    }
+    top += rh;
+  }
+  stamps.forEach((s, i) => {
+    const m = MARK[s.mark];
+    h += `<button class="stamp ${s.mark} ${animate ? "fall" : ""}" data-ref="${s.ref}" data-mark="${s.mark}" style="left:${s.x}px;top:${s.y}px;--sc:${m.color};animation-delay:${animate ? 300 + i * 140 : 0}ms" aria-label="${m.word}">${m.glyph}</button>`;
+  });
+  h += `</div>`;
+  el.innerHTML = h;
+  const scroller = el.parentElement;
+  if (scroller && scroller.scrollWidth > scroller.clientWidth) scroller.scrollLeft = Math.max(0, todayX - LW - 40);
+  if (animate) {
+    $$(".stamp-tail.fall", el).forEach((t, i) => (t.style.animationDelay = `${500 + i * 140}ms`));
+    requestAnimationFrame(() => requestAnimationFrame(() => $$(".g-seen[data-w]", el).forEach((s, i) => { s.style.transitionDelay = `${200 + i * 140}ms`; s.style.width = `${s.dataset.w}px`; })));
+  }
 }
 function renderPlanStatus() {
   const el = $("#plan-status");
@@ -1495,14 +1724,17 @@ async function init() {
   $("#ejemplo").addEventListener("click", useExample);
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],[data-decision],#rv-again,#ph-send,#ph-reply,#ph-next,#accept-btn");
+    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],[data-decision],#rv-again,#rv-auto,#rv-auto-stop,#gantt-mode,#ph-send,#ph-reply,#ph-next,#accept-btn");
     if (!t) return;
     if (t.dataset.tab) showTab(t.dataset.tab);
-    else if (t.dataset.pip) { S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); $("#pips .on").focus({ preventScroll: true }); }
+    else if (t.dataset.pip) { if (S.auto) return; S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); $("#pips .on").focus({ preventScroll: true }); }
     else if (t.dataset.wa) followCard(t.dataset.wa);
     else if (t.dataset.close !== undefined) closePhone();
     else if (t.dataset.decision) decide(t.dataset.decision);
     else if (t.id === "rv-again") { S.reviewIdx = 0; renderRevisiones(true); }
+    else if (t.id === "rv-auto") applyRecommended();
+    else if (t.id === "rv-auto-stop") { if (S.auto) S.auto.stop = true; }
+    else if (t.id === "gantt-mode") { S.ganttView = S.ganttView === "detalle" ? "principal" : "detalle"; renderGantt(true); }
     else if (t.id === "ph-send") sendPhone();
     else if (t.id === "ph-reply") simulateReply();
     else if (t.id === "ph-next") { S.phone.idx++; renderPhone(); }
@@ -1518,6 +1750,7 @@ async function init() {
   $("#gantt").addEventListener("focusout", () => ($("#stamp-pop").hidden = true));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S.phone) return closePhone();
+    if (e.key === "Escape" && S.auto) { S.auto.stop = true; return; }
     if (S.tab !== "revisiones" || S.phone || e.target.matches("textarea, input")) return;
     if (e.key === "ArrowRight") decide("aceptado");
     if (e.key === "ArrowLeft") decide("rechazado");

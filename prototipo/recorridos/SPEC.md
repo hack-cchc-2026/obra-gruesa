@@ -15,9 +15,10 @@ que si el equipo lo aprueba se mueve a `src/` sin rehacerlo.
    etiqueta de su frente y el frente se enciende en el plano.
 3. **Comparar.** Aparecen pares antes y después con una cortina deslizante. Sobre cada cuadro se dibujan
    marcas animadas: esquinas, un contorno que late, oscurecimiento fuera de la zona y una leyenda
-   ("Revestimiento retirado · confianza alta").
-4. **Programa.** La Gantt del lookahead muestra la barra planificada y, encima, la barra vista. Entran
-   sellos:
+   ("Revestimiento retirado · confianza alta"). "Aplicar lo recomendado" hace que el agente elija su
+   recomendación carta por carta, a la vista; todo se puede cambiar después.
+4. **Programa.** La Gantt del lookahead muestra la barra planificada y, encima, la barra vista, con las
+   partidas en cuatro grupos: por revisar, no cumplido, fuera de programa y cumplido. Entran sellos:
    - ✓ cumplido;
    - ✗ no cumplido;
    - ? sin evidencia;
@@ -25,7 +26,8 @@ que si el equipo lo aprueba se mueve a `src/` sin rehacerlo.
    - ★ fuera de programa, en una fila nueva.
 
    Al pasar sobre un sello se ve el cuadro que lo respalda, con su marca. La línea de hoy cruza la
-   Gantt.
+   Gantt. "Más detalle" abre el avance real contra el plan, las dependencias, las holguras y el próximo
+   hito.
 5. **Mañana.** Aparecen los compromisos de mañana, cada uno listo o en riesgo, con sus razones y su
    evidencia. El caso fuerte: la escalera es el único acceso al 2º piso, mañana se reviste y arriba
    trabajan pintura, electricidad y aseo.

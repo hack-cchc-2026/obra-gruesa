@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { forecast, scheduleHtml } from "../web/holguras.js";
-import { cardSources, sourceLines } from "../web/fuentes-panel.js";
+import { cardSources, sourceLines, sourceContent } from "../web/fuentes-panel.js";
 
 const load = path => JSON.parse(readFileSync(new URL(`../data/${path}.json`, import.meta.url)));
 const obra = load("obra");
@@ -78,4 +78,23 @@ test("the panel keeps the original audio transcript, related documents and video
   assert.equal(stairs.filter(f => f.tipo === "gantt").length, 1);
   const html = sourceLines(stairs, { esc: String, icon: () => "" }).join("");
   assert.equal(html.match(/aria-haspopup="dialog"/g).length, stairs.length);
+});
+
+test("long sources show only the card's partida: its Gantt row and its task in today's plan", () => {
+  const office = cardSources({
+    itemId: "P07", change: { front_id: "F09" }, sources, obra, evidence: [],
+  });
+  const gantt = office.find(f => f.tipo === "gantt");
+  const row = sourceContent(gantt, { obra, esc: String });
+  assert.match(row, /Tabiquería oficina 7/);
+  assert.match(row, /Canalización eléctrica oficina 7/, "names its predecessor");
+  assert.match(row, /Avance informado/);
+  assert.doesNotMatch(row, /Aseo final dormitorio 2|Recepción final|schedule/);
+
+  const stairs = cardSources({ itemId: "P01", change: { front_id: "F03" }, sources, obra, evidence: [] });
+  const planning = stairs.find(f => f.tipo === "planificacion");
+  assert.deepEqual(planning.planning.map(p => p.item_id), ["P01"]);
+  const text = sourceContent(planning, { obra, esc: String });
+  assert.equal(text.match(/<dt>Tarea de hoy<\/dt>/g).length, 1);
+  assert.doesNotMatch(text, /6 tareas planificadas/);
 });
