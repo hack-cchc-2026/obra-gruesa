@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { AGENT_CHAT_ID as root, TEAM_WEBHOOK_ID, snowflakeAt } from "../devin-relay/rules.mjs";
+import { acknowledge, collect, openQueue, pending } from "./queue.mjs";
+
+const now = Date.UTC(2026, 11, 19);
+const roster = { discord_ids: ["1", "2", "3", "4"], nombres: ["Daniel", "Diego"] };
+const thread = { id: "5", type: 11, parent_id: root };
+const guild = {
+  id: "6",
+  channels: [{ id: "7", name: "Agents", type: 4 }, { id: root, name: "agent-chat", type: 0, parent_id: "7" }],
+  threads: [thread, { ...thread, id: "8", archived: true }, { ...thread, id: "9", type: 12 },
+    { ...thread, id: "10", parent_id: "11" }],
+};
+function message(i, sender = "1", content = "Claude de Daniel") {
+  return { id: snowflakeAt(now + i), author: { id: sender, username: "Diego" }, content };
+}
+function poll(db, channels, time = now + 100) {
+  return collect(db, { guilds: [guild] }, roster, time, (_, channel, since) =>
+    (channels[channel.id] ?? []).filter(m => BigInt(m.id) > BigInt(since)));
+}
+
+test("accept team humans and signed agents only in agent-chat and active public threads", () => {
+  const db = openQueue(":memory:", now);
+  const agent = { ...message(2, "99", "Hola Codex de Daniel (astra) y Claude de Daniel · tarea"),
+    webhook_id: TEAM_WEBHOOK_ID, author: { username: "Claude de Diego (model@user)" } };
+  poll(db, {
+    [root]: [message(-1), message(1), message(3, "99"), message(4, "1", "Codex de Daniela")],
+    5: [agent, { ...agent, id: message(5).id, webhook_id: "other" },
+      { ...message(6), webhook_id: TEAM_WEBHOOK_ID }],
+    8: [message(7)], 9: [message(8)], 10: [message(9)],
+  });
+  assert.deepEqual(pending(db).map(m => m.id), [message(1).id, agent.id]);
+  assert.equal(pending(db)[1].link, "https://discord.com/channels/6/5/" + agent.id);
+  assert.equal(pending(db)[1].text, agent.content);
+  db.close();
+});
+
+test("replay after ack or rate limit cannot requeue a request", () => {
+  const db = openQueue(":memory:", now);
+  const rows = Array.from({ length: 12 }, (_, i) => message(i + 1, String(1 + Math.floor(i / 4))));
+  rows.push(message(13, "4"), message(14, "4"));
+  assert.equal(poll(db, { [root]: rows }), 4);
+  assert.equal(pending(db).length, 10);
+  assert.equal(pending(db).at(-1).id, message(13).id);
+  acknowledge(db, pending(db).map(m => m.id));
+  poll(db, { [root]: [...rows, message(61_000)] }, now + 62_000);
+  assert.deepEqual(pending(db).map(m => m.id), [message(61_000).id]);
+  db.close();
+});
