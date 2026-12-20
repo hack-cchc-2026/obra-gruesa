@@ -464,7 +464,7 @@ test("only a changed decision reopens acceptance and the next save uses the orig
   runInContext(`${GANTT_SETUP}
     S.changes = [{ id: "C2", kind: "partida", item_id: "I2", front_id: "F1", verdict: "avance" }];
     S.decisions = { C2: "por_revisar" };
-    S.aceptado = { accepted_by: "A1" };
+    S.aceptado = { accepted_by: "A1", plan_aceptado: programPlan() };
     Object.assign($("#rv-card"), { insertAdjacentHTML() {}, classList: { add() {} } });
     showTab = (tab) => { S.tab = tab; };
   `, context);
@@ -512,4 +512,57 @@ test("replaying sources after the video keeps a fully decided review closed on r
   `, context);
   assert.equal(run("reviewList().length"), 2);
   assert.equal(run("revisionesMode()"), "done");
+});
+
+test("editing another item after clearing sources keeps the accepted report through a second save", async () => {
+  const posts = [];
+  const { context, elements, run } = pageContext({
+    LIB: await import("../lib/recomendar.mjs"),
+    setTimeout: (fn) => fn(),
+    fetch: async (url, options) => {
+      if (url !== "/api/plan/aceptar") return new Promise(() => {});
+      posts.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" }) };
+    },
+  });
+  runInContext(`${GANTT_SETUP}
+    R = LIB;
+    S.tab = "fuentes";
+    S.changes = [{ id: "C2", kind: "partida", item_id: "I2", front_id: "F1", verdict: "avance" }];
+    S.decisions = { "fuentes-I1": "aceptado", C2: "por_revisar" };
+    const sources = { evidencias: [{ item_id: "I1", dice: "terminado", confianza: 0.95 }] };
+    setFuentes(sources);
+    Object.assign($("#rv-card"), { insertAdjacentHTML() {}, classList: { add() {} } });
+    showTab = () => {};
+    const accepted = programPlan();
+  `, context);
+  assert.equal(run("accepted.items[0].seen_progress"), 100);
+  await runInContext("acceptPlan()", context);
+  runInContext("setFuentes({})", context);
+  assert.deepEqual(run("programPlan()"), run("accepted"));
+  const reload = () => {
+    context.saved = posts.at(-1);
+    runInContext(`
+      restoreAcceptance({ ...saved, aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" } });
+      renderGantt(false);
+    `, context);
+    assert.match(elements.get("#gantt").innerHTML, /data-ref="item:I1"/);
+  };
+  reload();
+  assert.deepEqual(run("reviewList().map(c => c.id)"), ["C2"]);
+  await runInContext('S.reviewIdx = 0; decide("aceptado")', context);
+  assert.equal(run("S.aceptado"), null);
+  assert.equal(run("programPlan().items[1].mark"), "adelantado");
+  await runInContext("acceptPlan()", context);
+  assert.equal(posts.length, 2);
+  assert.deepEqual(posts[1].plan_aceptado.items[0], posts[0].plan_aceptado.items[0]);
+  assert.equal(posts[1].decisiones["fuentes-I1"], "aceptado");
+  reload();
+  assert.equal(run("S.plan_update.items[0].seen_progress"), 0);
+  assert.deepEqual(run("S.fuentes.evidencias"), []);
+  assert.deepEqual(run("reviewList().map(c => c.id)"), ["C2"]);
+
+  await runInContext('setFuentes(sources); S.reviewIdx = 1; decide("rechazado")', context);
+  runInContext("setFuentes({})", context);
+  assert.deepEqual(run("programPlan().items[0]"), run("S.plan_update.items[0]"));
 });

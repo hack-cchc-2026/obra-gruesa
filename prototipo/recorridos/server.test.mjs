@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -25,10 +25,10 @@ test("the server listens on IPv4 loopback by default, not a wildcard address", {
   assert.fail("The server exited before it started listening");
 });
 
-async function startServer(t) {
+async function startServer(t, server = fileURLToPath(new URL("./server.mjs", import.meta.url))) {
   const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: "0" };
   delete env.HOST;
-  const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], { env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [server], { env, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => child.kill());
   for await (const line of createInterface({ input: child.stdout })) {
     const m = line.match(/^Recorridos en (\S+)/);
@@ -97,6 +97,45 @@ test("the fuentes routes load, add, stream and clear the sources", { timeout: 15
 
   const vacio = await json("/api/fuentes", { method: "DELETE" });
   assert.deepEqual(vacio.body, { fuentes: [], evidencias: [], planificacion: null });
+});
+
+test("estado keeps the accepted plan separate until a reset or a new run", { timeout: 15000 }, async (t) => {
+  // Keep the server's write to data/estado.json outside the developer's demo.
+  const dir = await mkdtemp(path.join(tmpdir(), "recorridos-estado-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const server = path.join(dir, "server.mjs");
+  await copyFile(new URL("./server.mjs", import.meta.url), server);
+  await mkdir(path.join(dir, "data"));
+  for (const entry of ["lib", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
+    await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
+  }
+  const base = await startServer(t, server);
+  const state = () => fetch(base + "/api/estado").then((res) => res.json());
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  t.after(() => events.close());
+  assert.equal((await fetch(base + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  for (const next of ["recorridos/ejemplo", "reiniciar"]) {
+    await events.next("manana.listo");
+    const original = (await state()).plan_update;
+    const accepted = structuredClone(original);
+    Object.assign(accepted.items.find((item) => item.id === "P06"), {
+      mark: "cumplido", seen_state: "terminado", seen_progress: 100, report_id: "fuentes-P06",
+    });
+    const save = await fetch(base + "/api/plan/aceptar", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ decisiones: { "fuentes-P06": "aceptado" }, plan_aceptado: accepted }),
+    });
+    assert.equal(save.status, 200);
+    await fetch(base + "/api/fuentes", { method: "DELETE" });
+    const saved = await state();
+    assert.deepEqual(saved.plan_aceptado, accepted);
+    assert.deepEqual(saved.plan_update, original);
+    assert.ok((await fetch(base + "/api/" + next, { method: "POST" })).ok);
+    const fresh = await state();
+    assert.equal(fresh.aceptado, null);
+    assert.equal(fresh.plan_aceptado ?? null, null);
+  }
 });
 
 test("the server serves the shared recommendation rules as a browser module", { timeout: 10000 }, async (t) => {

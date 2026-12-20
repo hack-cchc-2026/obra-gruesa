@@ -204,7 +204,7 @@ const S = {
   run: null, frames: [], total: 0, extracted: false, loading: false,
   readIdx: 0, batches: 0, obs: [], frontHits: new Set(),
   front_states: null, changes: null, plan_update: null, manana: null,
-  seguimiento: [], aceptado: null, accepting: false,
+  seguimiento: [], aceptado: null, carriedReports: [], accepting: false,
   decisions: {}, reviewIdx: 0, deciding: false,
   synced: false, tab: "programa", phone: null, entered: {},
   upload: null, fuentes: { fuentes: [], evidencias: [], planificacion: null },
@@ -217,7 +217,21 @@ const item = (id) => byId.items[id];
 const actor = (id) => byId.actors[id];
 const constraint = (id) => byId.constraints[id];
 const change = (id) => S.changes?.find((c) => c.id === id);
-const programPlan = () => effectivePlan(S.plan_update, S.decisions, reviewList().filter((c) => c.source === "fuentes"));
+function programPlan() {
+  if (S.aceptado?.plan_aceptado) return S.aceptado.plan_aceptado;
+  const reports = reviewList().filter((c) => c.source === "fuentes");
+  const proposal = effectivePlan(S.plan_update, S.decisions, reports);
+  if (!proposal || !S.carriedReports.length) return proposal;
+
+  // Keep the accepted outcome of a removed report without restoring its source or review card.
+  const items = new Map(proposal.items.map((i) => [i.id, i]));
+  for (const saved of S.carriedReports) {
+    if (S.decisions[saved.report_id] === "aceptado" && !reports.some((c) => c.item_id === saved.id)) {
+      items.set(saved.id, saved);
+    }
+  }
+  return { ...proposal, items: [...items.values()] };
+}
 const planItem = (id) => programPlan()?.items.find((i) => i.id === id);
 const reviewReady = () => Boolean(S.changes && S.plan_update);
 const fuente = (id) => S.fuentes.fuentes.find((f) => f.id === id);
@@ -1010,6 +1024,8 @@ async function decide(decision) {
   const c = reviewList()[S.reviewIdx];
   if (S.decisions[c.id] !== decision) {
     S.decisions = { ...S.decisions, [c.id]: decision };
+    const previous = S.aceptado?.plan_aceptado?.items ?? S.carriedReports;
+    S.carriedReports = previous.filter((i) => i.report_id && i.id !== c.item_id);
     S.aceptado = null;
   }
   const card = $("#rv-card");
@@ -1409,21 +1425,26 @@ function frontDecisionLines(id) {
     }),
   ];
 }
+function restoreAcceptance({ aceptado, decisiones, plan_aceptado }) {
+  S.aceptado = aceptado ? { ...aceptado, plan_aceptado } : null;
+  S.decisions = { ...decisiones };
+}
 async function acceptPlan() {
   if (S.accepting || S.aceptado) return;
   const decisions = S.decisions;
+  const acceptedPlan = programPlan();
   S.accepting = true;
   $("#accept-btn").disabled = true;
   try {
     const r = await fetch("/api/plan/aceptar", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ decisiones: decisions, plan_aceptado: programPlan() }),
+      body: JSON.stringify({ decisiones: decisions, plan_aceptado: acceptedPlan }),
     });
     const body = await r.json();
     if (!r.ok) return failure(body.mensaje);
     if (S.decisions !== decisions) return;
-    S.aceptado = body;
+    S.aceptado = { ...body, plan_aceptado: acceptedPlan };
   } catch {
     return failure("No se pudo confirmar la actualización del programa. Vuelve a intentarlo.");
   } finally {
@@ -1438,7 +1459,7 @@ async function acceptPlan() {
 function resetRun() {
   clearInterval(scanTimer);
   for (const id of ["mode-cache", "mode-comparar", "mode-aplicar"]) $(`#${id}`).hidden = true;
-  Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, decisions: {}, reviewIdx: 0, deciding: false, entered: {} });
+  Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, carriedReports: [], decisions: {}, reviewIdx: 0, deciding: false, entered: {} });
   plan.showModel = true;
   plan.period = "r2";
   for (const button of $$("[data-plan-period]")) button.setAttribute("aria-pressed", String(button.dataset.planPeriod === plan.period));
@@ -1581,8 +1602,7 @@ async function init() {
   initPlan();
   resetRun();
   S.seguimiento = st.seguimiento || [];
-  S.aceptado = st.aceptado;
-  S.decisions = { ...(st.decisiones || {}) };
+  restoreAcceptance(st);
   initWipe();
 
   const drop = $("#drop");

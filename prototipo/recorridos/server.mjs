@@ -146,6 +146,7 @@ const routes = [
       manana: state.manana ?? undefined,
       seguimiento: state.seguimiento,
       aceptado: state.aceptado,
+      plan_aceptado: state.plan_aceptado,
       decisiones: state.decisiones ?? undefined,
       en_proceso: state.running,
       modulos: sources,
@@ -239,6 +240,7 @@ const routes = [
     const aceptado = acceptedRecord({ state, body: await readBody(req) });
     await fsp.writeFile(path.join(DATA, "estado.json"), JSON.stringify(aceptado, null, 2));
     state.aceptado = { accepted_at: aceptado.accepted_at, accepted_by: aceptado.accepted_by };
+    state.plan_aceptado = aceptado.plan_aceptado;
     state.decisiones = aceptado.decisiones;
     send(res, 200, state.aceptado);
   }],
