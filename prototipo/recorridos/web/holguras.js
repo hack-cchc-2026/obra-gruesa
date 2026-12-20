@@ -1,6 +1,7 @@
 const day = iso => Date.parse(iso) / 86400000;
 const isoDate = n => new Date(n * 86400000).toISOString().slice(0, 10);
 const shortDate = iso => iso.slice(5).split("-").reverse().join("-");
+const dateLabel = iso => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
 const days = n => `${n} ${n === 1 ? "día" : "días"}`;
 
 function groupOf(update, future) {
@@ -67,15 +68,17 @@ function milestoneHtml(m, esc) {
   if (!m) return "";
   const result = m.shift ? `Se atrasa ${days(m.shift)} · nueva fecha ${shortDate(m.projected)}`
     : Number.isFinite(m.margin) ? `En fecha · ${days(m.margin)} de holgura al hito` : "Sin dependencias";
-  return `<div class="schedule-goal ${m.shift ? "late" : ""}"><span>◆ Próximo hito · ${shortDate(m.item.start)}</span>
-    <strong>${esc(m.item.name)}</strong><b>${result}</b></div>`;
+  return `<div class="schedule-goal ${m.shift ? "late" : ""}">
+    <time datetime="${esc(m.item.start)}">${dateLabel(m.item.start)}</time>
+    <div><span>Próximo hito</span><strong>${esc(m.item.name)}</strong></div>
+    <b>${result}</b></div>`;
 }
 
 function impact(row, esc) {
   const effects = row.next.filter(n => n.shift && row.finish === n.start + n.shift - 1)
     .map(n => `${esc(n.item.name)} +${days(n.shift)}`);
-  const status = row.critical ? "Crítica · sin holgura para la siguiente partida" : row.delay ? "Atraso estimado" : "";
-  return row.delay ? `<div class="schedule-impact">${status} · +${days(row.delay)}${effects.length ? ` → ${effects.join(", ")}` : ""}</div>` : "";
+  const status = row.critical ? "Crítica · sin holgura para la siguiente partida" : "Atraso estimado";
+  return row.delay ? `<div class="schedule-impact"><b>+${days(row.delay)}</b> · ${status}${effects.length ? `<br>→ ${effects.join(", ")}` : ""}</div>` : "";
 }
 
 export function scheduleHtml(obra, plan, { esc, extraName }) {
@@ -89,15 +92,20 @@ export function scheduleHtml(obra, plan, { esc, extraName }) {
     `<div class="schedule-count ${key}"><b>${groups[key].length}</b>${labels[key]}</div>`).join("") : "";
   const task = row => {
     const { item, update, actual, planned, start, duration, previous } = row;
-    const deps = previous.map(p => esc(p.item.id)).join(" + ");
+    const dates = item.start === item.end ? dateLabel(item.start) : `${dateLabel(item.start)} al ${dateLabel(item.end)}`;
     const state = update?.rejected ? " · rechazado por la OT" : update?.report_id ? " · informado y aceptado" : "";
     const shifted = row.shift ? ` · inicio estimado ${shortDate(row.projected)}` : "";
-    const real = actual == null ? "s/d" : `${actual}%`;
+    const real = actual == null ? "Sin dato" : `${actual}%`;
+    const values = `<b>${real}</b><span>${planned}%</span>`;
+    const progress = update?.mark
+      ? `<button type="button" class="schedule-values" data-ref="item:${esc(item.id)}" data-mark="${esc(update.mark)}"
+          aria-label="${esc(item.name)}. Real ${real}, plan ${planned}%. Ver evidencia">${values}</button>`
+      : `<div class="schedule-values">${values}</div>`;
     return `<div class="schedule-row ${row.critical ? "critical" : ""}" data-task="${esc(item.id)}" data-after="${previous.map(p => esc(p.item.id)).join(" ")}">
       <div><strong>${esc(item.name)}</strong>
-        <small>${deps ? `${deps} → ` : ""}${esc(item.id)} · ${shortDate(item.start)} al ${shortDate(item.end)}${state}${shifted}</small>
+        <small>${dates}${state}${shifted}</small>
         ${impact(row, esc)}</div>
-      <div class="schedule-values"><b>${real}</b> / ${planned}%</div>
+      ${progress}
       <div class="schedule-track">
         <i style="left:${position(start)}%;width:${pct(duration)}%"><b style="width:${actual ?? 0}%"></b></i>
         ${row.delay ? `<em style="left:${position(start + row.shift)}%;width:${pct(duration + row.delay - row.shift)}%"></em>` : ""}
@@ -106,7 +114,7 @@ export function scheduleHtml(obra, plan, { esc, extraName }) {
   const sections = Object.entries(groups).map(([key, list]) => {
     if (!list.length) return "";
     const content = key === "fuera_de_programa"
-      ? list.map(u => `<div class="schedule-extra">${esc(extraName(u))}</div>`).join("")
+      ? list.map(u => `<button type="button" class="schedule-extra" data-mark="fuera_de_programa" data-ref="change:${esc(u.change_id)}">${esc(extraName(u))}</button>`).join("")
       : list.map(task).join("");
     return `<section><h3 class="${key}">${labels[key]}</h3>${content}</section>`;
   }).join("");
@@ -121,11 +129,12 @@ export function scheduleHtml(obra, plan, { esc, extraName }) {
   });
   const chart = `<div class="schedule" style="--today:${position(today + 0.5)}%">
     ${milestoneHtml(milestone, esc)}
-    <div class="schedule-key"><span>Avance real / plan al ${shortDate(obra.today)} · s/d = sin datos</span>
-    <span><i></i>Plan <i></i>Real <i></i>Proyección</span></div>
-    ${lines.length ? `<details class="schedule-links"><summary>Ver dependencias y holguras</summary><ul>${lines.join("")}</ul></details>` : ""}
-    <div class="schedule-axis"><span>Partida y dependencias</span><span>Real / plan</span>
-      <div>${[first, today, last].map(n => `<span>${n === today ? "Hoy " : ""}${shortDate(isoDate(n))}</span>`).join("")}</div></div>
+    <div class="schedule-tools"><div class="schedule-key"><span><i></i>Plan <i></i>Real <i></i>Proyección</span></div>
+    ${lines.length ? `<details class="schedule-links"><summary>Dependencias y holguras</summary><ul>${lines.join("")}</ul></details>` : ""}
+    </div>
+    <div class="schedule-axis"><span>Partida</span><span class="schedule-values"><b>Real</b><span>Plan</span></span>
+      <div>${[first, today, today + 7, today + 14, last].filter((n,i) => i === 1 || (n >= first && n <= last && Math.abs(n - today) > 2 && (i === 4 || last - n > 2)))
+        .map(n => `<span class="${n === today ? "current" : ""}" style="left:${position(n + 0.5)}%">${n === today ? "Hoy " : ""}${dateLabel(isoDate(n))}</span>`).join("")}</div></div>
     ${sections}${rows.filter(r => !r.group).sort((a,b) => a.start - b.start).map(task).join("")}
     <p>Estimación en días corridos, con avance uniforme. El hito se calcula con la última partida que debe terminar antes de la recepción. Las partidas sin datos conservan su plan salvo que otra las atrase.</p></div>`;
   return { chart, kpis };
@@ -147,8 +156,14 @@ export function drawLinks(chart) {
       const bend = Math.max(x + 5, (x + end) / 2);
       const route = end - x > 16 ? `H${bend} V${bottom}`
         : `h6 v12 H${end - 9} V${bottom}`;
-      paths.push(`<path class="${prev.classList.contains("critical") ? "urgent" : ""}" d="M${x} ${y} ${route} H${end - 2} m-4 -4 l4 4 -4 4"/>`);
+      paths.push(`<path data-from="${id}" data-to="${el.dataset.task}" class="${prev.classList.contains("critical") ? "urgent" : ""}" d="M${x} ${y} ${route} H${end - 2} m-4 -4 l4 4 -4 4"/>`);
     }
   }
+  chart.addEventListener("pointerover", event => {
+    const row = event.target.closest("[data-task]");
+    for (const path of chart.querySelectorAll(".schedule-arrows path")) {
+      path.classList.toggle("highlight", Boolean(row && [path.dataset.from, path.dataset.to].includes(row.dataset.task)));
+    }
+  });
   chart.insertAdjacentHTML("beforeend", `<svg class="schedule-arrows" aria-hidden="true">${paths.join("")}</svg>`);
 }

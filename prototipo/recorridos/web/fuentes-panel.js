@@ -35,7 +35,7 @@ export function sourceLines(list, { esc, icon }) {
 
 function content(f, { obra, esc }) {
   const author = obra.actors.find(a => a.id === f.autor_id);
-  const meta = [author?.name, f.chat, f.archivo, f.recibido_at && received.format(new Date(f.recibido_at))];
+  const meta = [f.simulado ? author?.role : author?.name, f.chat, f.archivo, f.recibido_at && received.format(new Date(f.recibido_at))];
   let body = `<small>${meta.filter(Boolean).map(esc).join(" · ")}</small>`;
   if (f.formato === "audio") {
     body += f.media ? `<audio controls preload="none" src="${esc(f.media)}"></audio>` : "<p>Audio sin archivo adjunto</p>";
