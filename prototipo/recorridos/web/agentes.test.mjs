@@ -36,6 +36,7 @@ test("each agent card shows its state, the last file it read and whether it uses
   assert.match(html, /<ul class="ag-files"><li>WhatsApp · Sofía \(capataz\)<\/li><\/ul>/);
   assert.match(html, /aria-label="Agente de video: Trabajando"[\s\S]*Todavía no lee nada[\s\S]*Usa modelo/);
   assert.match(html, /Agente &lt;planos&gt;: Esperando/, "an unknown state shows as waiting and names are escaped");
+  assert.doesNotMatch(html, /simulad|\bdemo\b|de prueba/i);
 });
 
 test("the live log shows agent steps and the orchestrator's steps with the observations they cite", () => {

@@ -378,6 +378,8 @@ test("both Gantt views show the affected rows' Mañana follow-ups without changi
   runInContext('S.ganttView = "detalle"; renderGantt();', context);
   assert.match(gantt(), /Pintura<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Falta foto del frente/);
   assert.match(gantt(), /Moldaje<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Depende de pintura/);
+  assert.match(gantt(), /Hoy · Con respuesta en esta vista/);
+  assert.doesNotMatch(gantt(), /simulad/i);
   for (const name of ["Focos", "Aseo"]) {
     assert.match(gantt(), new RegExp(`${name}</strong>(?:(?!class="schedule-row ).)*?g-followup answered.*?Con respuesta.*?Depende de pintura`, "s"));
   }
@@ -634,6 +636,60 @@ test("the follow-up draft measures its height after the phone is shown", () => {
 
   frame();
   assert.equal(input.style.height, "152px");
+  assert.doesNotMatch(elements["#phone"].innerHTML, /simulad|\bdemo\b|de prueba/i);
+});
+
+test("the shared header shows today's date without simulation badges", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /Hoy <b id="today-label">lun 21 dic<\/b>/);
+  assert.doesNotMatch(html, /simulad|\bdemo\b|de prueba/i);
+});
+
+test("Mañana offers a call for a missing WhatsApp photo", () => {
+  const { context } = pageContext();
+  const html = runInContext(`
+    attendance.photos = [{ capataz_id: "A06", id: "T16", nombre: "Daniel Toribio" }];
+    attendanceSection()
+  `, context);
+  assert.match(html, /Daniel Toribio no ha subido la foto del avance de hoy al grupo de WhatsApp/);
+  assert.match(html, /data-worker="T16" data-photo[^>]*>Llamar a Daniel/);
+  assert.doesNotMatch(html, /simulad|\bdemo\b|de prueba/i);
+});
+
+const attendanceStatus = (call) => {
+  const { context } = pageContext({ call });
+  return runInContext("attendance.call = call; attendanceSection()", context);
+};
+
+test("Mañana says a browser call is ready, not that it dialed a cell phone", () => {
+  for (const simulado of [true, false]) {
+    const html = attendanceStatus({ transporte: "webrtc", simulado, destinatario: "Pedro Vidal", pantalla: "/llamada/qr", telefono: "/llamada" });
+    assert.match(html, /Llamada lista en pantalla · Pedro Vidal/);
+    assert.match(html, />Abrir llamada</);
+    assert.match(html, />Abrir teléfono en el navegador</);
+    assert.doesNotMatch(html, /Llamada iniciada|Llamando al celular|simulad/i);
+  }
+});
+
+test("Mañana shows the cell phone message for an accepted phone response", () => {
+  const html = attendanceStatus({ transporte: "telefono", destinatario: "Daniel Toribio", pantalla: "/llamada/qr" });
+  assert.match(html, /Llamando al celular de Daniel Toribio/);
+  assert.doesNotMatch(html, /Llamada lista en pantalla|Abrir teléfono en el navegador/);
+});
+
+test("Mañana explains a worker fallback without implying an inline reminder dialed the capataz", () => {
+  const call = { transporte: "webrtc", destinatario: "Pedro Vidal", apertura: "Hola, Pedro", derivacion: { trabajador: "Daniel Toribio", motivo: "sin_numero" } };
+  const html = attendanceStatus(call);
+  assert.match(html, /Llamada lista en pantalla · Pedro Vidal/);
+  assert.match(html, /Daniel no tiene número autorizado; el recordatorio queda listo para Pedro/);
+  assert.match(html, /href="#recordatorio-marcaje"[^>]*>Abrir llamada/);
+  assert.match(html, /id="recordatorio-marcaje"[^>]*>Hola, Pedro/);
+  assert.doesNotMatch(html, /llamo a Pedro|Llamando al celular/);
+  const phone = attendanceStatus({ ...call, transporte: "telefono", apertura: undefined });
+  assert.match(phone, /Daniel no tiene número autorizado; llamo a Pedro/);
+  const disabled = attendanceStatus({ ...call, derivacion: { ...call.derivacion, motivo: "telefonia_no_disponible" } });
+  assert.match(disabled, /No puedo llamar al celular de Daniel; el recordatorio queda listo para Pedro/);
+  assert.doesNotMatch(disabled, /no tiene número autorizado/);
 });
 
 test("partidas reported only by other sources become cards, without frames for bedrooms", async () => {

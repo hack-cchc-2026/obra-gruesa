@@ -93,7 +93,7 @@ export function withUpload(payload, { tipo, nombre, formato } = {}, { ejemplo, n
 
   const base = ejemplo.fuentes.find((f) => f.tipo === kind && ["planificacion", "gantt", "orden_compra"].includes(kind));
   if (base) {
-    const fuente = { ...base, titulo: `${ETIQUETA[kind]} · ${archivo}`, archivo, recibido_at, resumen: `Lectura simulada con el contenido de ejemplo: ${base.resumen}` };
+    const fuente = { ...base, titulo: `${ETIQUETA[kind]} · ${archivo}`, archivo, recibido_at, resumen: `Lectura del contenido de referencia: ${base.resumen}` };
     return merge(payload, {
       fuentes: [fuente],
       evidencias: ejemplo.evidencias.filter((e) => e.fuente_id === base.id),
@@ -109,7 +109,7 @@ export function withUpload(payload, { tipo, nombre, formato } = {}, { ejemplo, n
     recibido_at,
     autor_id: "A01",
     archivo,
-    resumen: "Archivo recibido. Lectura simulada: todavía no se sacan partidas de este tipo de archivo.",
+    resumen: "Recibí el archivo. Aún no puedo extraer partidas de este tipo de documento.",
     simulado: true,
   };
   return merge(payload, { fuentes: [fuente] });

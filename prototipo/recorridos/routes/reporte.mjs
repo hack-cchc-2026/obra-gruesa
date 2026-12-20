@@ -209,7 +209,6 @@ export function reporteHtml(d, template) {
     <section><h2>Avisos para mañana</h2><ul>${rows(d.avisos, (a) => `<li><b>${esc(a.partida)}</b> · ${esc(a.estado)}<small>${esc(a.motivo)}${a.para ? ` Avisar a ${esc(a.para)}.` : ""}</small></li>`, "Sin avisos para mañana.")}</ul>
     </section>
     <section><h2>Fuentes citadas</h2><ul class="src">${rows(fuenteGrupos(d.fuentes), (g) => `<li><b>${esc(g.grupo)}</b> ${esc(g.detalle)}</li>`, "Sin fuentes.")}</ul>
-      ${d.fuentes.some((x) => x.simulado) ? `<p class="note">${d.fuentes.filter((x) => x.simulado).length} de ${d.fuentes.length} fuentes son simuladas para la demo.</p>` : ""}
     </section>
   </div>
   <footer>Armado sin modelo a partir del estado del día. Las recomendaciones salen del orquestador${d.razonamiento ? ` (${{ modelo: "modelo", cache: "modelo, desde la caché", reglas: "reglas" }[d.razonamiento]})` : ""}; las decisiones son de la oficina técnica.</footer>`;

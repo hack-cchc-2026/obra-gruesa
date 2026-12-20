@@ -72,6 +72,7 @@ export function buildSeed() {
   const workers = csv("tarja_simulado.csv").map((w) => ({
     id: w.trabajador_id, name: w.nombre, specialty: w.especialidad, foreman_id: w.capataz_id,
     shift: w.turno, days: dayCols(w),
+    ...(w.foto_pendiente_fecha && { photo_pending_date: w.foto_pendiente_fecha }),
   }));
   const constraints = csv("restricciones_simulado.csv").map((r) => ({
     id: r.restriccion_id, item_id: r.partida_id, category: r.categoria, description: r.descripcion,

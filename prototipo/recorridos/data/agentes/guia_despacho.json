@@ -49,7 +49,7 @@
         "evidencia": {
           "tipo": "documento",
           "ref": null,
-          "cita": "Recibido en obra: sábado 19-12-2026, 10:40, bodeguero de obra (firma simulada)."
+          "cita": "Recibido en obra: sábado 19-12-2026, 10:40, bodeguero de obra (firma de ejemplo)."
         },
         "confianza": 0.8,
         "recibido_at": "2026-12-20T08:01:19.950Z",

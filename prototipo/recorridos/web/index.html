@@ -17,8 +17,7 @@
     </div>
     <nav class="tabbar" id="tabbar" role="tablist" aria-label="Vistas del día"></nav>
     <div class="labels">
-      <span class="sim">Programa simulado para la demo</span>
-      <span class="sim">Fechas de la demo · hoy <b id="today-label">lun 21 dic</b></span>
+      <span class="sim">Hoy <b id="today-label">lun 21 dic</b></span>
     </div>
   </header>
 
@@ -26,7 +25,6 @@
     <section class="view" id="v-programa" role="tabpanel" aria-labelledby="tabb-programa">
       <header class="view-head">
         <div><h1>Programa de la obra</h1><p>Avance al cierre del día y efecto de los atrasos</p></div>
-        <span class="test-mode" id="mode-aplicar" hidden>Salida de prueba hecha a mano</span>
         <div class="plan-status" id="plan-status" hidden></div>
       </header>
       <div class="prog-bar">
@@ -77,9 +75,7 @@
     <section class="view" id="v-revisiones" role="tabpanel" aria-labelledby="tabb-revisiones" hidden>
       <header class="view-head">
         <div><h1>Revisiones pendientes</h1><p id="av-sub">Acepta, rechaza o deja por revisar lo que informan las fuentes de hoy</p></div>
-        <span class="test-mode" id="mode-leer" hidden>Lectura de prueba: salida esperada hecha a mano</span>
         <span class="test-mode" id="mode-cache" hidden>lectura desde caché</span>
-        <span class="test-mode" id="mode-comparar" hidden>Salida de prueba hecha a mano</span>
         <button type="button" class="btn primary auto-btn" id="rv-auto" hidden><span data-icon="spark" data-size="20"></span>Aplicar lo recomendado</button>
         <div class="pips" id="pips"></div>
       </header>
