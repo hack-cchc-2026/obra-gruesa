@@ -32,8 +32,13 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
   const { started } = db.prepare("SELECT started FROM installation").get();
   const since = snowflakeAt(Math.max(started, now - HORIZON_MS));
   const seen = db.prepare("SELECT 1 FROM requests WHERE id = ?");
-  const counts = db.prepare(`SELECT count(*) AS total, count(*) FILTER (WHERE sender = ?) AS personal
-    FROM requests WHERE received > ? AND received <= ?`);
+  // A retried attachment may predate accepted requests. Check every possible
+  // last message in a 60-second window containing the candidate.
+  const exceedsLimit = db.prepare(`WITH ends(t) AS (
+      SELECT $sent UNION SELECT received FROM requests WHERE received > $sent AND received < $sent + 60000
+    )
+    SELECT 1 FROM ends JOIN requests ON received > t - 60000 AND received <= t
+    GROUP BY t HAVING count(*) >= 10 OR count(*) FILTER (WHERE sender = $sender) >= 3 LIMIT 1`);
   const insert = db.prepare("INSERT INTO requests VALUES (?, ?, ?, ?)");
   db.prepare("DELETE FROM reports WHERE id < ? AND id NOT IN (SELECT id FROM requests WHERE payload IS NOT NULL)").run(since);
   db.prepare("DELETE FROM requests WHERE payload IS NULL AND id < ?").run(since);
@@ -63,8 +68,7 @@ export async function collect(db, state, roster, now = Date.now(), read = newMes
     }
     const sent = timeOf(m.id);
     const sender = m.webhook_id ? m.author.username.split(" (")[0].split(" ·")[0] : m.author.id;
-    const { total, personal } = counts.get(sender, sent - 60_000, sent);
-    const limited = personal >= 3 || total >= 10;
+    const limited = exceedsLimit.get({ sent, sender });
     const payload = limited ? null : JSON.stringify({
       author: scrub(m.author.username),
       link: `https://discord.com/channels/${guild.id}/${channel.id}/${m.id}`,

@@ -94,3 +94,16 @@ test("retry the same report after restart until Tilly acknowledges its Discord I
   assert.equal(nextReport(second), null);
   second.close();
 });
+
+test("late attachment retries respect the sender limit at Discord send time", async () => {
+  const db = openQueue(":memory:", now);
+  const rows = [1, 2, 3, 4].map(i => ({ ...message(i), webhook_id: TEAM_WEBHOOK_ID,
+    author: { username: "Claude de Diego (model@user)" } }));
+  rows[0].content = "";
+  rows[0].attachments = [{ filename: "message.txt", size: 2300, url: "https://cdn.discordapp.com/attachments/5/6/message.txt" }];
+  const read = (_, c) => c.id === thread.id ? rows : [];
+  await collect(db, { guilds: [guild] }, roster, now + 100, read, async () => { throw new Error("503"); });
+  assert.equal(await collect(db, { guilds: [guild] }, roster, now + 60100, read, async () => "Codex de Daniel"), 1);
+  assert.deepEqual(pending(db).map(m => m.id), rows.slice(1).map(m => m.id));
+  db.close();
+});
