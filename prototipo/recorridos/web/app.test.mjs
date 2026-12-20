@@ -66,21 +66,23 @@ test("a partida whose evidence the OT rejected loses its stamp on the Gantt", ()
   assert.match(gantt, /title="Rechazado por la OT/);
 });
 
-test("the review deck keeps real changes in walkthrough order and skips bedrooms and noise", () => {
+test("the review deck shows progress first, then setbacks, then overdue partidas that did not move", () => {
   const { run } = pageContext();
   const ids = run(`reviewChanges([
     { id: "late", front_id: "F05", verdict: "avance", after: { frame_t: 74 } },
-    { id: "early", front_id: "F01", verdict: "retroceso", after: { frame_t: 2 } },
+    { id: "back", front_id: "F01", verdict: "retroceso", after: { frame_t: 2 } },
     { id: "extra", front_id: "F05", verdict: "fuera_de_programa", after: { frame_t: 42 } },
     { id: "bedroom", front_id: "F08", verdict: "avance", after: { frame_t: 96 } },
     { id: "unseen", front_id: "F09", verdict: "no_visto", after: null },
     { id: "still", front_id: "F03", verdict: "sin_cambio", after: { frame_t: 36 } },
+    { id: "onTime", front_id: "F04", verdict: "sin_cambio", after: { frame_t: 50 } },
     { id: "stuck", front_id: "F01", verdict: "sin_cambio", after: { frame_t: 4 } },
   ], [
     { id: "P14", mark: "no_cumplido", evidence_change_ids: ["stuck"] },
+    { id: "P03", mark: "en_plazo", evidence_change_ids: ["onTime"] },
     { id: "P02", mark: null, evidence_change_ids: ["still"] },
   ]).map((c) => c.id)`);
-  assert.deepEqual(ids, ["early", "stuck", "extra", "late"]);
+  assert.deepEqual(ids, ["extra", "late", "back", "stuck"]);
 });
 
 test("rejected changes leave the plan update and their stamps", () => {

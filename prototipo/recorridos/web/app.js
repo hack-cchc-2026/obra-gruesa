@@ -44,7 +44,6 @@ const parseDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return
 const dayLabel = (iso, month = false) => { const d = parseDay(iso); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()}${month ? " " + MONTHS[d.getUTCMonth()] : ""}`; };
 const addDays = (iso, n) => new Date(parseDay(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
 const diffDays = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 864e5);
-const clockNow = () => new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 const clockOf = (iso) => new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 const mmss = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 const fileForT = (t) => `t${String(t / 2 + 1).padStart(3, "0")}.jpg`;
@@ -97,14 +96,16 @@ const REVIEW_VERDICTS = new Set(["avance", "retroceso", "fuera_de_programa"]);
 const ON_TRACK = new Set(["cumplido", "en_plazo", "adelantado"]);
 const isLate = (pi) => pi.mark === "no_cumplido" || (pi.mark === "sin_evidencia" && pi.window === "debia_terminar");
 
-// The changes the OT accepts or rejects one by one, in walkthrough order. "Sin cambio" only counts
-// when it backs a stamp, such as a partida that should have ended and still is not started.
+// The changes the OT accepts or rejects one by one: progress and unplanned work first, then setbacks,
+// then "sin cambio" only where the program says the partida should have progressed (no cumplido).
+// Within each group, walkthrough order.
+const REVIEW_RANK = { fuera_de_programa: 0, avance: 0, retroceso: 1, sin_cambio: 2 };
 function reviewChanges(changes, planItems = []) {
-  const stamped = new Set(planItems.filter((i) => i.mark).flatMap((i) => i.evidence_change_ids || []));
+  const overdue = new Set(planItems.filter((i) => i.mark === "no_cumplido").flatMap((i) => i.evidence_change_ids || []));
   return (changes || [])
     .filter((c) => !BEDROOM_FRONTS.has(c.front_id))
-    .filter((c) => REVIEW_VERDICTS.has(c.verdict) || (c.verdict === "sin_cambio" && stamped.has(c.id)))
-    .sort((a, b) => (a.after?.frame_t ?? Infinity) - (b.after?.frame_t ?? Infinity));
+    .filter((c) => REVIEW_VERDICTS.has(c.verdict) || (c.verdict === "sin_cambio" && overdue.has(c.id)))
+    .sort((a, b) => REVIEW_RANK[a.verdict] - REVIEW_RANK[b.verdict] || (a.after?.frame_t ?? Infinity) - (b.after?.frame_t ?? Infinity));
 }
 
 // The plan update with the OT's rejections taken out: a partida whose evidence was all rejected keeps
@@ -629,8 +630,10 @@ function ganttRows() {
 function renderGantt(animate) {
   const el = $("#gantt");
   const { n, items } = ganttRows();
+  renderKpis();
+  renderPlanStatus();
   const W = el.clientWidth, H = el.clientHeight;
-  const LW = Math.min(W < 1100 ? 290 : 400, Math.floor(W / 2));
+  const LW = Math.min(W < 1100 ? (innerWidth < 640 ? 190 : 290) : 400, Math.floor(W / 2));
   const pu = plan();
   const dw = (W - LW) / n;
   const rows = items.length + (pu?.unplanned.length || 0);
@@ -709,12 +712,12 @@ function renderGantt(animate) {
   });
   h += `</div>`;
   el.innerHTML = h;
+  const scroller = el.parentElement;
+  if (scroller && scroller.scrollWidth > scroller.clientWidth) scroller.scrollLeft = Math.max(0, todayX - LW - 40);
   if (animate) {
     $$(".stamp-tail.fall", el).forEach((t, i) => (t.style.animationDelay = `${500 + i * 140}ms`));
     requestAnimationFrame(() => requestAnimationFrame(() => $$(".g-seen[data-w]", el).forEach((s, i) => { s.style.transitionDelay = `${200 + i * 140}ms`; s.style.width = `${s.dataset.w}px`; })));
   }
-  renderKpis();
-  renderPlanStatus();
 }
 function renderKpis() {
   const pu = plan();
@@ -730,7 +733,7 @@ function renderKpis() {
     ["adelantado", count("adelantado")], ["fuera_de_programa", pu.unplanned.length],
   ];
   $("#kpis").innerHTML = k.map(([m, n]) => `<div class="kpi"><span class="kpi-st" style="--sc:${MARK[m].color}" data-m="${m}">${MARK[m].glyph}</span><b>${n}</b><span>${MARK[m].word}</span></div>`).join("")
-    + `<div class="kpi warn"><b>${disc}</b><span>informado no calza con lo visto</span></div>`
+    + `<div class="kpi warn"><b>${disc}</b><span>no calza con lo informado</span></div>`
     + (rej ? `<div class="kpi rej"><b>${rej}</b><span>rechazadas por la OT</span></div>` : "");
 }
 function renderPlanStatus() {
@@ -947,9 +950,14 @@ function showZoneTip(g) {
   const z = zoneOf(id);
   const cs = dayChanges().filter((c) => c.front_id === id);
   const late = plan().items.filter((pi) => item(pi.id).front_id === id && isLate(pi));
+  const lateOf = (c) => late.find((pi) => pi.evidence_change_ids.includes(c.id));
   const lines = [
-    ...late.map((pi) => `<li class="late"><i>${MARK[pi.mark].glyph}</i><span>${esc(item(pi.id).name)}</span><em>${MARK[pi.mark].word}</em></li>`),
-    ...cs.map((c) => { const d = decisionOf(c); return `<li class="${d}"><i>${DECISION[d].glyph}</i><span>${esc(changeTitle(c))}</span><em>${DECISION[d].word}</em></li>`; }),
+    ...late.filter((pi) => !cs.some((c) => pi.evidence_change_ids.includes(c.id)))
+      .map((pi) => `<li class="late"><i>${MARK[pi.mark].glyph}</i><span>${esc(item(pi.id).name)}</span><em>${MARK[pi.mark].word}</em></li>`),
+    ...cs.map((c) => {
+      const d = decisionOf(c), pi = lateOf(c);
+      return `<li class="${d}"><i>${DECISION[d].glyph}</i><span>${esc(changeTitle(c))}${pi ? `<small>${MARK[pi.mark].word}</small>` : ""}</span><em>${DECISION[d].word}</em></li>`;
+    }),
   ];
   tip.innerHTML = `<div class="zt-head"><b>${esc(front(id).name)}</b><span class="zt-st z-${z}">${ZONE[z].label}</span></div>
     ${lines.length ? `<ul>${lines.join("")}</ul>` : `<p>Sin cambios vistos hoy</p>`}
