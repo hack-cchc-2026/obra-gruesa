@@ -480,7 +480,7 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
     const workerId = contexto?.worker_id;
     attendance = attendanceContext(state, to, workerId);
     const worker = workerId != null ? attendance.workers[0] : null;
-    const canDial = !ensayo && transporte !== "webrtc" && phoneReady();
+    const canDial = !ensayo && (transporte ?? process.env.LLAMADA_TRANSPORTE) === "telefono" && phoneReady();
     if (worker && canDial && phoneDestination(worker)) {
       to = { ...worker, role: "trabajador" };
       attendance.direct = true;

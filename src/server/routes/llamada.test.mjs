@@ -146,6 +146,24 @@ test("Juanito's simulated call opens with a reminder and keeps the simulation la
   assert.equal(call.hechos.chip, "Tarja simulada");
 });
 
+test("the attendance QR follows the default transport when both real transports are available", async () => {
+  await authorizePhone();
+  process.env.ELEVENLABS_API_KEY = KEY;
+  process.env.ELEVENLABS_AGENT_ID = "agent_web";
+  process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
+  process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
+  process.env.LLAMADA_NUMBER_A06 = "+12025550106";
+  const info = await get("/api/llamadas/estado");
+  assert.equal(info.json.telefono_por_defecto, false);
+  const body = ringMode(info.json);
+  assert.equal(body.ensayo, false);
+  const result = await post("/api/llamadas/ejemplos/marcaje-pedro", { ensayo: body.ensayo });
+  assert.equal(result.status, 200);
+  assert.equal(result.json.transporte, "webrtc");
+  assert.equal(result.json.simulado, false);
+  assert.equal(dialedNumber, undefined);
+});
+
 test("a worker number routes only their reminder to the authorized phone; otherwise it goes to the capataz", async () => {
   process.env.LLAMADA_NUMBER_T12 = "+12025550112";
   let response = await post("/api/llamadas", attendance("A06", "T12"));
@@ -157,6 +175,7 @@ test("a worker number routes only their reminder to the authorized phone; otherw
   process.env.ELEVENLABS_PHONE_AGENT_ID = "agent_telefono";
   process.env.ELEVENLABS_PHONE_NUMBER_ID = "phone_fixture";
   process.env.LLAMADA_NUMBER_A06 = "+12025550106";
+  process.env.LLAMADA_TRANSPORTE = "telefono";
   response = await post("/api/llamadas", { ...attendance("A06", "T12"), to_number: "+12025550199" });
   assert.equal(response.status, 403);
   assert.equal(dialedNumber, undefined);
