@@ -105,8 +105,8 @@ function emit(event, data) {
 
 async function startRun({ walkthrough, video, framesDir, outDir, cachedWalkthrough }) {
   walkthrough.frames_dir = framesDir || outDir;
-  clearSavedDay();
-  state = { ...freshState(), run: walkthrough, running: true };
+  saveDay(freshState());
+  state = { ...state, run: walkthrough, running: true };
   state.recorridos.push(walkthrough);
   for (const res of clients) res.write(`event: reinicio\ndata: {}\n\n`);
   setFuentes(withVideo(fuentes, walkthrough));

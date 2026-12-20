@@ -32,8 +32,8 @@ test("the server listens on IPv4 loopback by default, not a wildcard address", {
   assert.fail("The server exited before it started listening");
 });
 
-async function startServer(t, { stateFile, onChild = () => {} } = {}) {
-  const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: "0", RECORRIDOS_STATE_FILE: stateFile ?? await isolatedState(t) };
+async function startServer(t, { stateFile, pace = "0", onChild = () => {} } = {}) {
+  const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: pace, RECORRIDOS_STATE_FILE: stateFile ?? await isolatedState(t) };
   delete env.HOST;
   const child = spawn(process.execPath, [fileURLToPath(new URL("./server.mjs", import.meta.url))], { env, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => child.kill());
@@ -214,6 +214,21 @@ test("the server serves the shared recommendation rules as a browser module", { 
   assert.equal(res.status, 200);
   assert.match(res.headers.get("content-type"), /^text\/javascript/);
   assert.match(await res.text(), /export function recommend\(/);
+});
+
+test("restarting an interrupted recorrido preserves loaded sources", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  let child;
+  const base = await startServer(t, { stateFile, pace: "1000", onChild: (process) => { child = process; } });
+  assert.equal((await fetch(base + "/api/fuentes/ejemplo", { method: "POST" })).status, 200);
+  const fuentes = await fetch(base + "/api/fuentes").then((res) => res.json());
+  assert.ok(fuentes.fuentes.some((f) => f.tipo === "whatsapp"));
+  assert.equal((await fetch(base + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  const exited = once(child, "exit");
+  child.kill();
+  await exited;
+  const restarted = await startServer(t, { stateFile });
+  assert.deepEqual(await fetch(restarted + "/api/fuentes").then((res) => res.json()), fuentes);
 });
 
 test("reconstructions are optional and belong to one walkthrough", { timeout: 5000 }, async (t) => {
