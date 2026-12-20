@@ -79,7 +79,20 @@ Rules index:
 - [writing](docs/rules/writing.md): writing a PR body, a doc, a lesson card, demo text, the pitch or
   a Discord report longer than a few lines.
 
-Lessons:
+### Context and learning for every agent
+
+- Before starting, search `docs/lessons/` by filename for the symptom or component. Read only
+  relevant cards as evidence. Check the current rules before acting.
+- Filter output before it enters the chat. If context starts high, usage spikes or work repeats,
+  stop the avoidable work immediately. Reuse results or narrow the query. Tell the user once per
+  problem what you measured, what you cut and one improvement with a before/after check.
+  Separate initial context from growth during the task. Report cost only when measured.
+- When you make a mistake, a human corrects you or a safeguard fails, fix what the task allows.
+  Verify in the real environment. Record the signal, confirmed cause or hypothesis, prevention
+  and check result (or what remains unverified). Omit private data. At handoff, use the process
+  below to update an existing card or add a new one if eligible.
+
+### Lessons
 
 - Run the skill `lessons-learned` on your task branch when you finish a task, before you post the
   head SHA for review. Not in review sessions, on `main`, on a draft PR still in progress, or after a
