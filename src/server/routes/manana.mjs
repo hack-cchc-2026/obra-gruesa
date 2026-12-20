@@ -77,6 +77,11 @@ function sendAction(store, card, text) {
 
 export const routes = [
   {
+    // Read-only feed of the cards for other screens (the recorrido's Gantt tab shows them as avisos).
+    method: "GET", path: "/api/findings",
+    handler: (req, res, ctx) => ctx.send(200, { findings: ctx.store.snapshot().findings || [] }),
+  },
+  {
     method: "POST", path: "/api/audit",
     handler: async (req, res, ctx) => ctx.send(200, await runAudit(ctx.store)),
   },

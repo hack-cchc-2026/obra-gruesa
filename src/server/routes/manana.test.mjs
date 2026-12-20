@@ -107,3 +107,12 @@ test("descartar needs a note and closes the card", async () => {
   assert.equal(json.finding.decision.note, "Jorge ya mandó la foto por el grupo");
   assert.equal((await post(`/api/findings/${card.id}/action`)).status, 409);
 });
+
+test("GET /api/findings returns the same cards the audit stored", async () => {
+  await post("/api/audit");
+  const res = await fetch(`${base}/api/findings`);
+  assert.equal(res.status, 200);
+  const { findings } = await res.json();
+  assert.deepEqual(findings.map((f) => f.id).sort(), (await state()).findings.map((f) => f.id).sort());
+  assert.ok(findings.length > 0);
+});
