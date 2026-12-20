@@ -28,6 +28,7 @@ const MODEL_NAMES = ["modelo.glb", "piso-0.glb", "piso-1.glb", "piso-2.glb", "mo
 const PORT = Number(process.env.PORT || 4320);
 const HOST = process.env.HOST || "127.0.0.1";
 const PACE_MS = Number(process.env.DEMO_PACE_MS || 350);
+const MAX_SOURCE_BYTES = 5 * 1024 * 1024;
 const COMMITTED = new Set(["r1", "r2"]);
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".glb": "model/gltf-binary" };
@@ -170,6 +171,18 @@ async function readBody(req) {
   return raw ? JSON.parse(raw) : {};
 }
 
+async function readSourceBody(req) {
+  if (Number(req.headers["content-length"]) > MAX_SOURCE_BYTES) return null;
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    length += chunk.length;
+    if (length > MAX_SOURCE_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, length);
+}
+
 async function serveFile(res, file, cache = "no-cache") {
   let handle;
   try {
@@ -269,14 +282,17 @@ const routes = [
   }],
 
   ["POST", /^\/api\/fuentes$/, async (req, res, url) => {
+    const body = await readSourceBody(req);
+    if (body === null) {
+      res.setHeader("connection", "close");
+      return send(res, 413, { mensaje: "La fuente supera el límite de 5 MB." });
+    }
     let input;
     if (String(req.headers["content-type"]).startsWith("application/json")) {
-      input = await readBody(req);
+      input = body.length ? JSON.parse(body.toString("utf8")) : {};
     } else {
-      const chunks = [];
-      for await (const chunk of req) chunks.push(chunk);
-      if (!chunks.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
-      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: Buffer.concat(chunks) };
+      if (!body.length) return send(res, 400, { mensaje: "El archivo llegó vacío." });
+      input = { tipo: url.searchParams.get("tipo") || undefined, nombre: url.searchParams.get("nombre") || undefined, formato: url.searchParams.get("formato") || undefined, contenido: body };
     }
     try {
       const nombre = path.basename(input.nombre || "archivo");
