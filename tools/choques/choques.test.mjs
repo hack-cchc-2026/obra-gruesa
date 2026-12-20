@@ -49,28 +49,22 @@ test('a chain of three stacked PRs does not clash, and a PR outside it still doe
 // rama-mergeada merged into main at its current tip.
 const MERGED = [{ headRefName: 'rama-mergeada', headRefOid: 'tip-rama-mergeada', baseRefName: 'main' }];
 
-test('an older PR whose stack ends on a merged branch: its file list only warns', () => {
+test('an older PR whose stack ends on a merged branch still clashes, and says which PR to set back', () => {
   const stale = pr(44, { files: ['docs/agents/discord-swarm.md'], base: 'rama-mergeada' });
   const found = clashes(pr(81, { files: ['docs/agents/discord-swarm.md'] }), [stale], MERGED);
-  assert.deepEqual(found.map((p) => [p.number, p.shared, p.stale]), [[44, [], ['docs/agents/discord-swarm.md']]]);
-});
-
-test('what an older PR on a merged branch reserves in Archivos: still clashes', () => {
-  const stale = pr(44, { body: 'Archivos: prototipo/', files: ['prototipo/app.js'], base: 'rama-mergeada' });
-  const found = clashes(pr(81, { files: ['prototipo/app.js'] }), [stale], MERGED);
-  assert.deepEqual(found.map((p) => [p.number, p.shared, p.stale]), [[44, ['prototipo/app.js ~ prototipo/'], ['prototipo/app.js']]]);
+  assert.deepEqual(found.map((p) => [p.number, p.shared, p.mergedInto]), [[44, ['docs/agents/discord-swarm.md'], { number: 44, branch: 'rama-mergeada', into: 'main' }]]);
 });
 
 test('an older PR into a branch that never had a PR (long-lived) clashes with a PR into main', () => {
   const older = pr(75, { files: ['prototipo/recorridos/README.md'], base: 'agente/diego/recorridos' });
   const found = clashes(pr(80, { files: ['prototipo/recorridos/README.md'] }), [older], MERGED);
-  assert.deepEqual(found.map((p) => [p.number, p.shared, p.stale]), [[75, ['prototipo/recorridos/README.md'], []]]);
+  assert.deepEqual(found.map((p) => [p.number, p.shared, p.mergedInto]), [[75, ['prototipo/recorridos/README.md'], undefined]]);
 });
 
 test('a PR on a base that no open PR heads still clashes with an older PR into main', () => {
   const intoMain = pr(31, { body: 'Archivos: prototipo/' });
   const stale = pr(67, { files: ['prototipo/recorridos/web/app.js'], base: 'rama-mergeada' });
-  assert.deepEqual(numbers(clashes(stale, [intoMain])), [31]);
+  assert.deepEqual(numbers(clashes(stale, [intoMain], MERGED)), [31]);
 });
 
 test('two PRs into the same branch that is not main still clash', () => {
@@ -137,9 +131,9 @@ test('the CLI fails on a missing template line and only warns on a base that is 
   const stale = pr(44, { body: filled, base: 'rama-mergeada' });
   const warned = runCli(stale, []);
   assert.equal(warned.status, 0);
-  assert.match(warned.stdout, /::warning .*rama-mergeada.*gh api -X PATCH repos\/o\/r\/pulls\/44 -f base=main/);
+  assert.match(warned.stdout, /::warning .*rama-mergeada.*gh api -X PATCH repos\/o\/r\/pulls\/44 -f base=<esa rama>/);
   const stack = runCli(pr(90, { body: filled, base: 'p' }), [pr(89, { body: filled, base: 'q', head: 'p' })]);
-  assert.match(stack.stdout, /::warning .*termina en q \(PR #89\).*pulls\/89 -f base=main/);
+  assert.match(stack.stdout, /::warning .*termina en q \(PR #89\).*pulls\/89 -f base=/);
   assert.doesNotMatch(stack.stdout, /pulls\/90/);
   const failed = runCli(pr(45, { body: filled.replace(/Hilo: .*/, 'Hilo: sin hilo') }), []);
   assert.equal(failed.status, 1);
@@ -156,40 +150,36 @@ test('the CLI still checks when called through a symlink', () => {
   assert.match(stdout, /Choque de archivos/);
 });
 
-test('the CLI warns, without failing, about an overlap with an older PR on a merged branch', () => {
+test('the CLI fails an overlap with an older PR on a merged branch, naming the PR to set back', () => {
   const stale = pr(44, { files: ['docs/agents/discord-swarm.md'], base: 'rama-mergeada' });
   const { status, stdout } = runCli(pr(81, { body: filled, files: ['docs/agents/discord-swarm.md'] }), [stale], { merged: MERGED });
-  assert.equal(status, 0);
-  assert.match(stdout, /::warning title=Posible choque con base mergeada::El PR #44 .*docs\/agents\/discord-swarm\.md.*rama-mergeada.*pulls\/44 -f base=main/);
-  assert.doesNotMatch(stdout, /::error/);
+  assert.equal(status, 1);
+  assert.match(stdout, /::error title=Choque de archivos::.*PR #44 .*docs\/agents\/discord-swarm\.md \(su pila termina en rama-mergeada.*pulls\/44 -f base=main/);
 });
 
-test('the CLI fails a PR whose stack ends on a merged branch with the fix, not with a clash list', () => {
+test('a PR whose stack ends on a merged branch is told where to set its base, and clashes still fail', () => {
   const intoMain = pr(31, { body: 'Archivos: docs/agents/' });
   const self = pr(90, { body: filled, files: ['docs/agents/discord-swarm.md'], base: 'p' });
   const { status, stdout } = runCli(self, [intoMain, pr(89, { body: filled, base: 'rama-mergeada', head: 'p' })], { merged: MERGED });
   assert.equal(status, 1);
-  assert.match(stdout, /::error title=Base ya mergeada::La pila de este PR termina en rama-mergeada \(PR #89\).*pulls\/89 -f base=main/);
-  assert.doesNotMatch(stdout, /Choque de archivos/);
+  assert.match(stdout, /::warning title=Base ya mergeada::La pila de este PR termina en rama-mergeada \(PR #89\).*ya mergeado en main.*pulls\/89 -f base=main/);
+  assert.match(stdout, /::error title=Choque de archivos::.*PR #31/);
 });
 
-test('a rolling branch that kept moving after its PR merged is not stale', () => {
-  const older = pr(70, { files: ['docs/RUMBO.md'], base: 'agente/daniel/rumbo', baseOid: 'tip-nuevo' });
+test('a rolling branch that kept moving after its PR merged is not called merged', () => {
   const rumbo = [{ headRefName: 'agente/daniel/rumbo', headRefOid: 'tip-viejo', baseRefName: 'main' }];
-  const found = clashes(pr(81, { files: ['docs/RUMBO.md'] }), [older], rumbo);
-  assert.deepEqual(found.map((p) => [p.number, p.shared, p.stale]), [[70, ['docs/RUMBO.md'], []]]);
-  const self = runCli(pr(81, { body: filled, base: 'agente/daniel/rumbo', baseOid: 'tip-nuevo' }), [], { merged: rumbo });
-  assert.equal(self.status, 0);
-  assert.doesNotMatch(self.stdout, /Base ya mergeada/);
+  const { status, stdout } = runCli(pr(81, { body: filled, base: 'agente/daniel/rumbo', baseOid: 'tip-nuevo' }), [], { merged: rumbo });
+  assert.equal(status, 0);
+  assert.doesNotMatch(stdout, /Base ya mergeada/);
+  assert.match(stdout, /Base sin PR abierto/);
 });
 
-test('a branch merged into another open branch: the fix names that branch, not main', () => {
+test('a branch merged into another open branch: the advice names that branch, not main', () => {
   const a = pr(60, { body: filled, head: 'a' });
   const c = pr(62, { body: filled, base: 'b' });
   const merged = [{ headRefName: 'b', headRefOid: 'tip-b', baseRefName: 'a' }];
-  const { status, stdout } = runCli(c, [a], { merged });
-  assert.equal(status, 1);
-  assert.match(stdout, /::error title=Base ya mergeada::La base b es la rama de un PR ya mergeado en a\..*pulls\/62 -f base=a /);
+  const { stdout } = runCli(c, [a], { merged });
+  assert.match(stdout, /::warning title=Base ya mergeada::La base b es la rama de un PR ya mergeado en a\..*pulls\/62 -f base=a /);
 });
 
 test('importing the module with an argv[1] that is not a file does not throw', () => {

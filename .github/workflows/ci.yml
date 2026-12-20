@@ -26,9 +26,9 @@ jobs:
           node-version: 24
       - run: node --test 'tools/**/*.test.{mjs,js,cjs}' '.agents/skills/**/*.test.{mjs,js,cjs}'
 
-  # Fails when the PR body lacks Responsable:, Hilo: (a Discord link) or Done when:, when an older
-  # open PR (drafts included) changes or reserves a path of this PR, or when this PR's stack ends on
-  # the branch of a merged PR.
+  # Fails when the PR body lacks Responsable:, Hilo: (a Discord link) or Done when:, or when an older
+  # open PR (drafts included) outside this PR's stack changes or reserves one of its paths. The merged
+  # PRs only shape the messages: which PR to set back to the branch it merged into.
   # Rules and tests: tools/choques/choques.mjs.
   choques:
     if: github.event_name == 'pull_request'

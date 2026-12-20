@@ -1,6 +1,6 @@
 // Checks of the CI workflow. A PR fails when its body lacks a template line, or when an older open PR
-// that ends on the same branch, or on main, changes or reserves one of its paths. A PR whose stack
-// ends on a merged branch fails until its bottom PR is set back to main.
+// outside its stack changes or reserves one of its paths. When a stack ends on the branch of a merged
+// PR, the messages name the PR to set back to the branch it merged into.
 // Usage: node tools/choques/choques.mjs <self.json> <open.json> [merged.json]
 //   self.json: `gh pr view --json number,baseRefName,baseRefOid,headRefName,body,files`
 //   open.json: `gh pr list --state open --json number,title,baseRefName,baseRefOid,headRefName,isDraft,body,files`
@@ -81,7 +81,8 @@ const headsOf = (self, openPrs) => new Map([...openPrs, self].map((pr) => [pr.he
 // The merged PR whose branch a stack ends on, when that branch has had no commit since the merge.
 // GitHub diffs such a stack against the old branch, so main's later changes can show up as the PR's
 // files once it merges main in. A branch with no merged PR (a long-lived integration branch), or one
-// that kept moving after its PR merged (a rolling branch), is not stale.
+// that kept moving after its PR merged (a rolling branch), is not stale. Only the messages use it:
+// baseRefOid can lag behind the branch, so it never decides whether a PR passes.
 function mergedBase(pr, byHead, merged) {
   const bottom = stackBottom(pr, byHead);
   if (bottom.baseRefName === 'main') return undefined;
@@ -97,9 +98,8 @@ function shared(mine, theirs) {
   return [...hits].sort();
 }
 
-// Older open PRs that share a path with `self`. `shared` is a clash. `stale` lists overlaps that come
-// only from the file list of a PR whose stack ends on a merged branch: a warning, since those files
-// may be main's. Paths a PR reserves in `Archivos:` were written by its author and always clash.
+// Older open PRs outside the stack of `self` that change or reserve one of its paths. `mergedInto`
+// is set when that PR's stack ends on a merged branch: { number, branch, into }.
 export function clashes(self, openPrs, merged = []) {
   const byHead = headsOf(self, openPrs);
   const mine = pathsOf(self);
@@ -108,10 +108,11 @@ export function clashes(self, openPrs, merged = []) {
   for (const other of openPrs) {
     if (other.number >= self.number || below.has(other.number)) continue;
     if (stackBelow(other, byHead).has(self.number)) continue;
-    const stale = Boolean(mergedBase(other, byHead, merged));
-    const strict = shared(mine, stale ? declaredPaths(other.body).filter((p) => !isLessonCard(p)) : pathsOf(other));
-    const loose = stale ? shared(mine, pathsOf(other)).filter((hit) => !strict.includes(hit)) : [];
-    if (strict.length || loose.length) found.push({ ...other, shared: strict, stale: loose });
+    const hits = shared(mine, pathsOf(other));
+    if (!hits.length) continue;
+    const base = mergedBase(other, byHead, merged);
+    const bottom = stackBottom(other, byHead);
+    found.push({ ...other, shared: hits, ...(base && { mergedInto: { number: bottom.number, branch: bottom.baseRefName, into: base.baseRefName } }) });
   }
   return found;
 }
@@ -132,26 +133,21 @@ function main([selfFile, openFile, mergedFile]) {
   const where = bottom === self ? `La base ${bottom.baseRefName}` : `La pila de este PR termina en ${bottom.baseRefName} (PR #${bottom.number}), que`;
   const mine = mergedBase(self, byHead, merged);
   if (mine) {
-    // Its file list may hold main's later changes, so a clash list would name files it never touched.
-    console.log(`::error title=Base ya mergeada::${where} es la rama de un PR ya mergeado en ${mine.baseRefName}. Cambia la base del PR #${bottom.number} a ${mine.baseRefName}: ${retarget(bottom.number, mine.baseRefName)}. Los choques se revisan después de ese cambio.`);
-    return 1;
+    console.log(`::warning title=Base ya mergeada::${where} es la rama de un PR ya mergeado en ${mine.baseRefName}. Cambia la base del PR #${bottom.number} a ${mine.baseRefName}: ${retarget(bottom.number, mine.baseRefName)}. Hasta entonces GitHub puede contar cambios de main como de este PR, y un choque de abajo puede nombrar archivos que no tocaste.`);
+  } else if (bottom.baseRefName !== 'main') {
+    console.log(`::warning title=Base sin PR abierto::${where} no es la rama de un PR abierto. Si ya se mergeó, cambia la base del PR #${bottom.number} a la rama donde se mergeó: ${retarget(bottom.number, '<esa rama>')}.`);
   }
-  if (bottom.baseRefName !== 'main') {
-    console.log(`::warning title=Base sin PR abierto::${where} no es la rama de un PR abierto. Si ya se mergeó, cambia la base del PR #${bottom.number} a main: ${retarget(bottom.number)}.`);
-  }
-  const all = clashes(self, openPrs, merged);
-  for (const pr of all.filter((p) => p.stale.length)) {
-    const under = stackBottom(pr, byHead);
-    const into = mergedBase(pr, byHead, merged).baseRefName;
-    console.log(`::warning title=Posible choque con base mergeada::El PR #${pr.number} «${pr.title}» comparte archivos con este PR (${pr.stale.join(', ')}), pero su pila termina en ${under.baseRefName}, la rama de un PR ya mergeado en ${into}: GitHub puede contar cambios de main como suyos. Cambia la base del PR #${under.number} a ${into} (${retarget(under.number, into)}) y vuelve a correr este check.`);
-  }
-  const found = all.filter((p) => p.shared.length);
+  const found = clashes(self, openPrs, merged);
   if (!found.length) {
     console.log('Sin choques con PRs abiertos anteriores.');
     return missing.length ? 1 : 0;
   }
-  const lines = found.map((pr) =>
-    `PR #${pr.number}${pr.isDraft ? ' (borrador)' : ''} «${pr.title}» [${pr.headRefName}]: ${pr.shared.join(', ')}`);
+  const lines = found.map((pr) => {
+    const stale = pr.mergedInto
+      ? ` (su pila termina en ${pr.mergedInto.branch}, rama de un PR ya mergeado: si el choque viene de cambios de main, cambia la base del PR #${pr.mergedInto.number} a ${pr.mergedInto.into} con ${retarget(pr.mergedInto.number, pr.mergedInto.into)} y vuelve a correr este check)`
+      : '';
+    return `PR #${pr.number}${pr.isDraft ? ' (borrador)' : ''} «${pr.title}» [${pr.headRefName}]: ${pr.shared.join(', ')}${stale}`;
+  });
   for (const line of lines) {
     console.log(`::error title=Choque de archivos::Este PR #${self.number} toca archivos que reservó un PR abierto anterior. ${line}`);
   }
