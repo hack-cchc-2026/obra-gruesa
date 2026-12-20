@@ -88,6 +88,7 @@ const ZONE = {
 const TABS = [
   { id: "programa", label: "Programa", icon: "gantt" },
   { id: "fuentes", label: "Fuentes", icon: "doc" },
+  { id: "agentes", label: "Agentes", icon: "spark" },
   { id: "revisiones", label: "Revisiones pendientes", icon: "camera" },
   { id: "manana", label: "Mañana", icon: "clock" },
   { id: "resumen", label: "Resumen", icon: "plan" },
@@ -207,6 +208,7 @@ const S = {
   front_states: null, changes: null, plan_update: null, manana: null,
   seguimiento: [], aceptado: null, carriedReports: [], accepting: false,
   decisions: {}, reviewIdx: 0, deciding: false, auto: null, ganttView: "principal",
+  agentes: [], registro: [], orq: null, orqBusy: false, agLive: false,
   synced: false, tab: "programa", phone: null,
   upload: null, fuentes: { fuentes: [], evidencias: [], planificacion: null },
 };
@@ -241,14 +243,32 @@ const evidencias = () => S.fuentes.evidencias.map((e) => {
   const f = fuente(e.fuente_id);
   return { ...e, tipo: f?.tipo, formato: f?.formato, titulo: f?.titulo, recibido_at: f?.recibido_at, simulado: f?.simulado };
 });
-const reviewList = () => reviewCards(S.changes, S.plan_update?.items, evidencias(), R?.evidenceSignal);
+const orqRevision = (id) => S.orq?.revisiones?.find((r) => r.id === id);
+// A card the orchestrator made only from the other sources, with no change of the walkthrough behind it.
+const cardFromRevision = (r) => ({
+  id: r.id, kind: r.constraint_id ? "restriccion" : "partida", source: "fuentes", item_id: r.item_id ?? null,
+  constraint_id: r.constraint_id ?? null, front_id: r.front_id ?? item(r.item_id)?.front_id ?? null,
+  verdict: r.cambio?.a ? "avance" : "sin_cambio", to: r.cambio?.a ?? null, before: null, after: null,
+});
+function reviewList() {
+  const local = reviewCards(S.changes, S.plan_update?.items, evidencias(), R?.evidenceSignal);
+  if (!S.orq?.revisiones?.length) return local;
+  const byCard = new Map(local.map((c) => [c.id, c]));
+  return S.orq.revisiones.map((r) => byCard.get(r.id) ?? (r.change_id ? change(r.change_id) : cardFromRevision(r))).filter(Boolean);
+}
 const cardEvidence = (c) => (c.kind === "partida" ? evidencias().filter((e) => e.item_id === c.item_id) : []);
 // The strongest report on a partida, with who sent it: "WhatsApp de Jorge (capataz)".
 const reportOf = (itemId) => {
   const e = evidencias().filter((x) => x.item_id === itemId).sort((a, b) => (b.confianza ?? 0) - (a.confianza ?? 0))[0];
   return e && { ...e, from: e.tipo === "foto" ? "la foto de obra" : (e.titulo || "otra fuente").replace(" · ", " de ") };
 };
-const recommendationOf = (c) => R?.recommend(c.source === "fuentes" ? null : c, cardEvidence(c));
+function recommendationOf(c) {
+  const r = orqRevision(c.id);
+  if (r?.recomendacion) return { ...r.recomendacion, razonamiento: r.razonamiento ?? "reglas" };
+  const rec = R?.recommend(c.source === "fuentes" ? null : c, cardEvidence(c));
+  return rec && { ...rec, razonamiento: "reglas" };
+}
+const orqWorking = () => S.orqBusy;
 const planningList = () => R?.planningComments(S.fuentes.planificacion, S.changes, S.fuentes.evidencias) || [];
 const dayChanges = () => {
   const list = reviewList();
@@ -700,10 +720,16 @@ function tabStatus(id) {
   if (id === "revisiones") {
     const mode = revisionesMode();
     if (mode === "empty") return { s: "", t: "sin fuentes" };
-    if (mode === "reading") return { s: "live", t: S.extracted ? `leyendo ${S.readIdx} de ${S.frames.length}` : `cortando · ${S.frames.length} cuadros` };
+    if (mode === "reading") return { s: "live", t: !S.run && orqWorking() ? "el orquestador razona" : S.extracted ? `leyendo ${S.readIdx} de ${S.frames.length}` : `cortando · ${S.frames.length} cuadros` };
     const list = reviewList();
     const done = list.filter((c) => S.decisions[c.id]).length;
     return { s: done >= list.length ? "done" : "live", t: `${done} de ${list.length} revisados` };
+  }
+  if (id === "agentes") {
+    if (S.agentes.some((a) => a.estado === "error")) return { s: "warn", t: "un agente falló" };
+    if (orqWorking() || S.agentes.some((a) => a.estado === "trabajando")) return { s: "live", t: "trabajando" };
+    const n = S.orq?.revisiones?.length ?? 0;
+    return { s: "", t: n ? plural(n, "revisión lista", "revisiones listas") : "esperando fuentes" };
   }
   if (id === "manana") return { s: "", t: S.obra?.tomorrow ? dayLabel(S.obra.tomorrow, true) : "plan del día" };
   if (!reviewReady()) return { s: "", t: "después de revisar" };
@@ -735,7 +761,8 @@ function renderView() {
     renderGantt(animate);
   } else if (S.tab === "revisiones") {
     renderRevisiones(true);
-  } else if (S.tab === "manana") renderTomorrow();
+  } else if (S.tab === "agentes") renderAgentes();
+  else if (S.tab === "manana") renderTomorrow();
   else if (S.tab === "resumen") renderSummary();
 }
 
@@ -749,7 +776,10 @@ function setLoad(stateCls, { file, bar, msg, small } = {}) {
 function startLoading(file) {
   S.loading = true;
   setLoad("busy", { file, bar: 0, msg: "Preparando", small: "" });
-  if (S.tab !== "revisiones") showTab("revisiones"); else renderRevisiones(false);
+  // Whoever is watching the agents stays there; Revisiones shows the reading when they open it.
+  if (S.tab === "agentes") renderTabbar();
+  else if (S.tab !== "revisiones") showTab("revisiones");
+  else renderRevisiones(false);
 }
 function uploadFile(file) {
   if (!file) return;
@@ -900,6 +930,7 @@ const CASO_TEXT = {
 function revisionesMode() {
   const list = reviewList();
   if (!reviewReady() && (S.run || S.loading)) return "reading";
+  if (!S.run && orqWorking() && !S.orq?.revisiones?.length) return "reading";
   if (!reviewReady() && !list.length) return "empty";
   return S.reviewIdx >= list.length ? "done" : "review";
 }
@@ -913,7 +944,7 @@ function renderRevisiones(animate) {
   const list = reviewList();
   $("#av-sub").textContent = {
     empty: () => "Agrega el video del recorrido o los mensajes de la obra en Fuentes",
-    reading: () => "El modelo lee cada cuadro con los frentes, partidas y restricciones de la obra",
+    reading: () => (!S.run && orqWorking() ? "El orquestador cruza lo que entregaron los agentes y razona cada revisión" : "El modelo lee cada cuadro con los frentes, partidas y restricciones de la obra"),
     review: () => `${reviewReady() ? `${dayLabel(S.prev.date, true)} contra hoy, ${dayLabel(S.obra.today, true)}. ` : ""}Acepta, rechaza o deja por revisar cada cambio que informan las fuentes`,
     done: () => "Revisaste los cambios de hoy",
   }[mode]();
@@ -937,9 +968,18 @@ function sourcesOf(c) {
 const programItemOf = (c) => S.plan_update?.items.find((i) => i.evidence_change_ids.includes(c.id)) || (c.source === "fuentes" ? S.plan_update?.items.find((i) => i.id === c.item_id) : null);
 function recommendationHtml(rec) {
   if (!rec) return "";
-  return `<div class="rv-rec ${rec.opcion}"><small>Recomendación del agente: <b>${OPTION[rec.opcion].label}</b></small><p>${esc(rec.motivo)}</p></div>`;
+  const key = RAZON[rec.razonamiento] ? rec.razonamiento : "reglas";
+  return `<div class="rv-rec ${rec.opcion}"><small>Recomendación del agente: <b>${OPTION[rec.opcion].label}</b><span class="rv-src ${key}" title="${RAZON[key].long}">${RAZON[key].label}</span></small><p>${esc(rec.motivo)}</p></div>`;
 }
+// Where a recommendation's reasoning came from (AGENTES.md, section 3).
+const RAZON = {
+  modelo: { label: "Razonó el modelo", long: "El orquestador razonó esta revisión con el modelo" },
+  cache: { label: "Modelo · caché", long: "Respuesta del modelo guardada en la caché" },
+  reglas: { label: "Reglas", long: "Sin modelo: la recomendación sale de las reglas" },
+};
 function planningNote(c) {
+  const comentarios = orqRevision(c.id)?.comentarios?.filter((x) => x?.texto);
+  if (comentarios?.length) return `<div class="rv-notes"><small>Comentarios</small>${comentarios.map((x) => `<p>${esc(x.texto)}</p>`).join("")}</div>`;
   const note = c.kind === "partida" && planningList().find((p) => p.item_id === c.item_id);
   if (!note) return "";
   return `<div class="rv-notes"><small>Comentarios</small><p>${CASO_TEXT[note.caso]}</p>${note.meta ? `<p class="rv-meta">Meta del día: ${esc(note.meta)}</p>` : ""}</div>`;
@@ -1128,7 +1168,7 @@ function initWipe() {
 /* ---------- Programa: two views of the Gantt ---------- */
 // Principal: the lookahead with the day's stamps on today's line. Más detalle: real against plan,
 // dependencies, slack and the next milestone (holguras.js).
-let schedule, panel;
+let schedule, panel, ag;
 function renderGantt(animate = false) {
   const detail = S.ganttView === "detalle";
   const mode = $("#gantt-mode");
@@ -1514,6 +1554,7 @@ function renderSummary() {
       <div class="cc rev"><b>${n("por_revisar")}</b><span>${icon("clock", 16)}por revisar</span></div>
       <div class="cc"><b>${n("pendiente")}</b><span>sin revisar</span></div>
     </div>
+    <button class="btn ghost report-btn" id="report-btn">${icon("doc", 20)}Generar reporte diario<small>Hoja A4 para imprimir, armada sin modelo</small></button>
     <div class="panel-h"><b>Cambios del día</b><span>${plural(list.length, "cambio", "cambios")}</span></div>
     <div class="dc-list">${rows}</div>
     ${planningLeftoversHtml()}
@@ -1614,8 +1655,102 @@ async function mountSources() {
   else failure("No se pudieron leer las fuentes de hoy. Revisa que el servidor siga corriendo.");
 }
 
+/* ---------- Agentes: the information agents, the orchestrator and the live log (encargo 5) ---------- */
+const agentName = (tipo) => S.agentes.find((a) => a.tipo === tipo)?.nombre ?? `Agente ${String(tipo).replaceAll("_", " ")}`;
+// An observation id as a short quote with its source: the frame of the walkthrough or the evidencia.
+function citeOf(id) {
+  if (id.startsWith("obs-video-")) {
+    const c = (S.changes || []).find((x) => id.endsWith(`-${x.id}`));
+    return c && { texto: observationText(c.observed_after || c.observed_before), de: `Video del recorrido${c.after ? ` · ${mmss(c.after.frame_t)}` : ""}` };
+  }
+  const e = S.fuentes.evidencias.find((x) => x.id === id);
+  return e && { texto: e.texto || "Foto sin texto", de: fuente(e.fuente_id)?.titulo || agentName(e.tipo) };
+}
+const cite = (ids = []) => ids.map(citeOf);
+async function loadAgentes() {
+  try {
+    const res = await fetch("/api/agentes");
+    if (!res.ok) return;
+    S.agentes = (await res.json()).agentes ?? [];
+  } catch {
+    return;
+  }
+  renderTabbar();
+  if (S.tab === "agentes") renderAgentes();
+}
+// The log, the agents and the revisions as the server has them now. A new walkthrough resets the run's
+// event log but not the agents' log, so the routes are the source and live events only add to them.
+const logKey = ({ event, data }) => `${event}|${data.at}|${data.tipo ?? ""}|${data.estado ?? ""}|${data.texto ?? ""}`;
+async function syncAgentes() {
+  let a, reg, rev;
+  try {
+    [a, reg, rev] = await Promise.all(["/api/agentes", "/api/agentes/registro", "/api/revisiones"].map((u) => fetch(u).then((r) => (r.ok ? r.json() : null))));
+  } catch {
+    return;
+  }
+  if (a) S.agentes = a.agentes ?? [];
+  if (reg) {
+    const seen = new Set(reg.registro.map(logKey));
+    S.registro = [...reg.registro, ...S.registro.filter((e) => !seen.has(logKey(e)))];
+    logShown = 0;
+  }
+  if (rev) { S.orq = rev; S.orqBusy = rev.pendientes > 0; }
+  afterOrq();
+}
+// After a revisiones.actualizadas event: the route says whether more deliveries are still queued.
+async function refreshOrq() {
+  try {
+    const res = await fetch("/api/revisiones");
+    if (!res.ok) return;
+    const fresh = await res.json();
+    S.orq = fresh;
+    S.orqBusy = fresh.pendientes > 0;
+  } catch {
+    return;
+  }
+  afterOrq();
+}
+function afterOrq() {
+  renderTabbar();
+  if (S.tab === "agentes") renderAgentes();
+  if (S.tab === "revisiones" && !S.deciding) renderRevisiones(false);
+}
+function pushLog(event, data) {
+  // An event can reach both the snapshot of /api/agentes/registro and the live stream.
+  const key = logKey({ event, data });
+  if (S.registro.slice(-80).some((e) => logKey(e) === key)) return;
+  S.registro.push({ event, data });
+  if (S.registro.length > 400) { S.registro.splice(0, S.registro.length - 400); logShown = 0; }
+  renderTabbar();
+  if (S.tab === "agentes") renderAgentes();
+}
+let logShown = 0;
+function renderAgentes() {
+  if (!ag) return;
+  const vigentes = S.orq ? { ...S.orq, pendientes: orqWorking() ? Math.max(1, S.orq.pendientes || 0) : 0 } : (orqWorking() ? { pendientes: 1 } : null);
+  $("#ag-grid").innerHTML = ag.agentesHtml(S.agentes, vigentes, { esc, icon });
+  const log = $("#ag-log");
+  const grew = logShown > 0 && S.registro.length > logShown && log.children.length > 0;
+  if (grew) {
+    log.insertAdjacentHTML("beforeend", ag.registroHtml(S.registro.slice(logShown), { esc, nombre: agentName, citar: cite }));
+    [...log.children].slice(-(S.registro.length - logShown)).forEach((li, i) => li.style.setProperty("--i", i));
+  } else if (S.registro.length !== logShown || !log.children.length) log.innerHTML = ag.registroHtml(S.registro, { esc, nombre: agentName, citar: cite });
+  if (S.registro.length !== logShown) log.scrollTop = log.scrollHeight;
+  logShown = S.registro.length;
+  $("#ag-log-count").textContent = S.registro.length ? plural(S.registro.length, "paso", "pasos") : "";
+  $("#ag-live").hidden = !(orqWorking() || S.agentes.some((a) => a.estado === "trabajando"));
+  $("#ag-orq").innerHTML = ag.razonamientoHtml(S.orq, { esc, citar: cite });
+  const src = ag.RAZONAMIENTO[S.orq?.razonamiento];
+  $("#ag-orq-src").textContent = src ? src.long : "";
+}
+// The daily report, built on the server without the model: GET /api/reporte/diario?formato=html.
+function reportUrl() {
+  const d = Object.entries(S.decisions).map(([id, v]) => `${id}:${v}`).join(",");
+  return `/api/reporte/diario?formato=html${d ? `&decisiones=${encodeURIComponent(d)}` : ""}`;
+}
+
 const HANDLERS = {
-  reinicio: () => { resetRun(); renderTabbar(); renderView(); },
+  reinicio: () => { resetRun(); S.registro = []; logShown = 0; syncAgentes(); renderTabbar(); renderView(); },
   "recorrido.creado": (d) => {
     S.run = d;
     refreshPlanModel();
@@ -1671,11 +1806,24 @@ const HANDLERS = {
     renderTabbar();
   },
   fuentes: (d) => setFuentes(d),
+  "agente.estado": (d) => {
+    if (!S.agLive) return;
+    const a = S.agentes.find((x) => x.tipo === d.tipo);
+    if (a) a.estado = d.estado;
+    pushLog("agente.estado", d);
+    if (d.estado !== "trabajando") loadAgentes();
+  },
+  "agente.paso": (d) => { if (S.agLive) pushLog("agente.paso", d); },
+  "orquestador.paso": (d) => { if (!S.agLive) return; S.orqBusy = true; pushLog("orquestador.paso", d); },
+  "revisiones.actualizadas": (d) => { if (!S.agLive) return; S.orq = d; S.orqBusy = false; afterOrq(); refreshOrq(); },
   error: (d) => { failure(d.mensaje); S.loading = false; setLoad(""); if (S.tab === "revisiones") renderRevisiones(false); },
 };
 
 function connect() {
   const es = new EventSource("/api/eventos");
+  // The replay of a (re)connection is not the agents' log: that comes from the routes once synced.
+  es.addEventListener("open", () => { S.agLive = false; });
+  es.addEventListener("sync", () => { S.agLive = true; S.registro = []; logShown = 0; syncAgentes(); });
   // The native "error" event of a dropped connection has no data; only the server's events do.
   for (const [name, fn] of Object.entries(HANDLERS)) es.addEventListener(name, (e) => { if (e.data) fn(JSON.parse(e.data), S.synced); });
   es.addEventListener("sync", () => {
@@ -1690,7 +1838,7 @@ function connect() {
 async function init() {
   $$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18)));
   const st = await (await fetch("/api/estado")).json();
-  [{ tomorrowView }, schedule, panel] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js")]);
+  [{ tomorrowView }, schedule, panel, ag] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js")]);
   S.obra = st.obra;
   S.prev = st.recorridos.find((r) => r.id === "r1");
   S.modulos = st.modulos;
@@ -1724,7 +1872,7 @@ async function init() {
   $("#ejemplo").addEventListener("click", useExample);
 
   document.addEventListener("click", (e) => {
-    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],[data-decision],#rv-again,#rv-auto,#rv-auto-stop,#gantt-mode,#ph-send,#ph-reply,#ph-next,#accept-btn");
+    const t = e.target.closest("[data-tab],[data-pip],[data-wa],[data-close],[data-decision],#rv-again,#rv-auto,#rv-auto-stop,#gantt-mode,#report-btn,#ph-send,#ph-reply,#ph-next,#accept-btn");
     if (!t) return;
     if (t.dataset.tab) showTab(t.dataset.tab);
     else if (t.dataset.pip) { if (S.auto) return; S.reviewIdx = Number(t.dataset.pip); renderRevisiones(true); $("#pips .on").focus({ preventScroll: true }); }
@@ -1734,6 +1882,7 @@ async function init() {
     else if (t.id === "rv-again") { S.reviewIdx = 0; renderRevisiones(true); }
     else if (t.id === "rv-auto") applyRecommended();
     else if (t.id === "rv-auto-stop") { if (S.auto) S.auto.stop = true; }
+    else if (t.id === "report-btn") window.open(reportUrl(), "_blank", "noopener");
     else if (t.id === "gantt-mode") { S.ganttView = S.ganttView === "detalle" ? "principal" : "detalle"; renderGantt(true); }
     else if (t.id === "ph-send") sendPhone();
     else if (t.id === "ph-reply") simulateReply();

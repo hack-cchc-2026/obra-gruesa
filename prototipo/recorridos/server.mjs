@@ -356,7 +356,7 @@ for (const file of routeFiles.filter((f) => f.endsWith(".mjs") && !f.endsWith(".
   if (!Array.isArray(mod.routes)) throw new Error(`routes/${file} no exporta routes`);
   routes.push(...mod.routes);
 }
-const routeCtx = { send, emit, estado, registro, orquestador };
+const routeCtx = { send, emit, estado, registro, orquestador, obra, dia: () => ({ state, fuentes }) };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
