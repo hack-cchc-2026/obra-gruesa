@@ -1368,6 +1368,19 @@ const attendance = { crews: [], photos: [], busy: false, call: null, error: "" }
 
 function attendanceSection() {
   const call = attendance.call;
+  const phone = call?.transporte === "telefono";
+  const callStatus = call?.resultado || (phone
+    ? `Llamando al celular de ${call.destinatario}`
+    : `Llamada lista en pantalla${call?.destinatario ? ` · ${call.destinatario}` : ""}`);
+  let fallback;
+  if (call?.derivacion) {
+    const worker = call.derivacion.trabajador.split(" ")[0];
+    const foreman = call.destinatario.split(" ")[0];
+    const reason = call.derivacion.motivo === "sin_numero"
+      ? `${worker} no tiene número autorizado`
+      : `No puedo llamar al celular de ${worker}`;
+    fallback = `${reason}; ${phone ? `llamo a ${foreman}` : `el recordatorio queda listo para ${foreman}`}`;
+  }
   return `<section class="sl avisos">
     <h3>${icon("users", 18)}Marcajes pendientes de hoy</h3>
     <p class="sl-note">Revisé la tarja de hoy. Puedo avisarle a cada trabajador o llamar a su capataz si no tengo un número autorizado.</p>
@@ -1388,13 +1401,14 @@ function attendanceSection() {
           ${attendance.busy ? "disabled" : ""}>Llamar a ${esc(worker.nombre.split(" ")[0])}</button>
       </div>`).join("")}` : ""}
     <div role="status">
-      ${attendance.busy ? '<p class="sl-note">Iniciando llamada…</p>' : ""}
+      ${attendance.busy ? '<p class="sl-note">Preparando recordatorio…</p>' : ""}
       ${attendance.error ? `<p class="sl-note">${esc(attendance.error)}</p>` : ""}
-      ${call ? `<p class="sl-note"><b>${esc(call.resultado || (call.apertura ? "Recordatorio" : "Llamada iniciada"))}</b>
-        ${call.destinatario ? ` · ${esc(call.destinatario)}` : ""}</p>
-        ${call.apertura ? `<p class="sl-note">${esc(call.apertura)}</p>` : ""}
-        ${call.pantalla ? `<p><a class="tr-btn" href="${esc(call.pantalla)}" target="_blank" rel="noopener">Ver llamada</a>
+      ${call ? `<p class="sl-note"><b>${esc(callStatus)}</b></p>
+        ${fallback ? `<p class="sl-note">${esc(fallback)}</p>` : ""}
+        ${call.apertura ? `<p id="recordatorio-marcaje" class="sl-note" tabindex="-1">${esc(call.apertura)}</p>` : ""}
+        ${call.pantalla ? `<p><a class="tr-btn" href="${esc(call.pantalla)}" target="_blank" rel="noopener">Abrir llamada</a>
           ${call.transporte === "webrtc" ? `<a class="tr-btn" href="${esc(call.telefono)}" target="_blank" rel="noopener">Abrir teléfono en el navegador</a>` : ""}</p>` : ""}
+        ${call.apertura && !call.pantalla && !call.resultado ? '<a class="tr-btn" href="#recordatorio-marcaje">Abrir llamada</a>' : ""}
         ${call.apertura && !call.resultado ? `<button class="tr-btn" id="confirmar-marcaje" ${attendance.busy ? "disabled" : ""}>Recibido</button>` : ""}
       ` : ""}
     </div>

@@ -47,11 +47,9 @@ function requestTorre(base, path, body) {
 async function localCall(invocation, send, res) {
   const { calls, store } = await localDemo();
   try {
-    const { llamada_id } = await calls.llamar({ ...invocation, ensayo: true }, store);
-    const call = store.update("llamadas", llamada_id, { status: "en_curso", started_at: store.now() });
-    return send(res, 200, {
-      llamada_id, simulado: true, apertura: call.opening, destinatario: call.to_nombre,
-    });
+    const result = await calls.llamar({ ...invocation, ensayo: true }, store);
+    const call = store.update("llamadas", result.llamada_id, { status: "en_curso", started_at: store.now() });
+    return send(res, 200, { ...result, apertura: call.opening });
   } catch (err) {
     if (err instanceof calls.CallError) return send(res, err.status, { mensaje: err.message });
     throw err;

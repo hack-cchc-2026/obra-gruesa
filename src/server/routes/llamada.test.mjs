@@ -207,6 +207,9 @@ test("a pending WhatsApp photo offers a reminder, falls back to the capataz, and
   assert.equal((await post("/api/llamadas", { ...photo, contexto: { worker_id: "T12" } })).status, 409);
   let response = await post("/api/llamadas", photo);
   assert.equal(response.status, 200);
+  assert.equal(response.json.transporte, "webrtc");
+  assert.equal(response.json.destinatario, "Pedro Vidal");
+  assert.deepEqual(response.json.derivacion, { trabajador: "Daniel Toribio", motivo: "sin_numero" });
   let call = (await state()).llamadas.at(-1);
   assert.equal(call.to_id, "A06");
   assert.match(call.opening, /Daniel Toribio.*grupo de WhatsApp/);
@@ -229,6 +232,12 @@ test("a pending WhatsApp photo offers a reminder, falls back to the capataz, and
   assert.equal(call.to_id, "T16");
   assert.match(call.opening, /Hola, Daniel.*tu foto del avance de hoy en el grupo de WhatsApp.*¿Me la puedes mandar\?/);
   assert.doesNotMatch(JSON.stringify({ apertura: call.opening, variables: call.variables, hechos: call.hechos }), /simulad|simulación/i);
+  assert.equal(response.json.destinatario, "Daniel Toribio");
+  assert.equal(response.json.derivacion, undefined);
+  const rehearsal = await post("/api/llamadas", { ...photo, ensayo: true });
+  assert.equal(rehearsal.json.transporte, "webrtc");
+  assert.equal(rehearsal.json.destinatario, "Pedro Vidal");
+  assert.deepEqual(rehearsal.json.derivacion, { trabajador: "Daniel Toribio", motivo: "telefonia_no_disponible" });
 });
 
 test("without the key the token route reports the browser fallback", async () => {
@@ -411,6 +420,15 @@ test("a failed SIP dial reports ElevenLabs' message without secrets and closes t
   } finally {
     delete process.env.SIP_TRUNK_PASSWORD;
   }
+});
+
+test("an unconfirmed SIP dial is not returned as a successful phone call", async () => {
+  await phoneSetup();
+  dialReply = {};
+  const res = await post("/api/llamadas", ADICIONAL_CALL);
+  assert.equal(res.status, 502);
+  assert.match(res.json.error, /no confirmó el inicio/);
+  assert.equal((await state()).llamadas[0].status, "terminada");
 });
 
 test("the action webhook needs the torre token and runs only allowed tools of a phone call", async () => {

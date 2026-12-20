@@ -455,6 +455,42 @@ test("Mañana offers a call for a missing WhatsApp photo", () => {
   assert.doesNotMatch(html, /simulad|\bdemo\b|de prueba/i);
 });
 
+const attendanceStatus = (call) => {
+  const { context } = pageContext({ call });
+  return runInContext("attendance.call = call; attendanceSection()", context);
+};
+
+test("Mañana says a browser call is ready, not that it dialed a cell phone", () => {
+  for (const simulado of [true, false]) {
+    const html = attendanceStatus({ transporte: "webrtc", simulado, destinatario: "Pedro Vidal", pantalla: "/llamada/qr", telefono: "/llamada" });
+    assert.match(html, /Llamada lista en pantalla · Pedro Vidal/);
+    assert.match(html, />Abrir llamada</);
+    assert.match(html, />Abrir teléfono en el navegador</);
+    assert.doesNotMatch(html, /Llamada iniciada|Llamando al celular|simulad/i);
+  }
+});
+
+test("Mañana shows the cell phone message for an accepted phone response", () => {
+  const html = attendanceStatus({ transporte: "telefono", destinatario: "Daniel Toribio", pantalla: "/llamada/qr" });
+  assert.match(html, /Llamando al celular de Daniel Toribio/);
+  assert.doesNotMatch(html, /Llamada lista en pantalla|Abrir teléfono en el navegador/);
+});
+
+test("Mañana explains a worker fallback without implying an inline reminder dialed the capataz", () => {
+  const call = { transporte: "webrtc", destinatario: "Pedro Vidal", apertura: "Hola, Pedro", derivacion: { trabajador: "Daniel Toribio", motivo: "sin_numero" } };
+  const html = attendanceStatus(call);
+  assert.match(html, /Llamada lista en pantalla · Pedro Vidal/);
+  assert.match(html, /Daniel no tiene número autorizado; el recordatorio queda listo para Pedro/);
+  assert.match(html, /href="#recordatorio-marcaje"[^>]*>Abrir llamada/);
+  assert.match(html, /id="recordatorio-marcaje"[^>]*>Hola, Pedro/);
+  assert.doesNotMatch(html, /llamo a Pedro|Llamando al celular/);
+  const phone = attendanceStatus({ ...call, transporte: "telefono", apertura: undefined });
+  assert.match(phone, /Daniel no tiene número autorizado; llamo a Pedro/);
+  const disabled = attendanceStatus({ ...call, derivacion: { ...call.derivacion, motivo: "telefonia_no_disponible" } });
+  assert.match(disabled, /No puedo llamar al celular de Daniel; el recordatorio queda listo para Pedro/);
+  assert.doesNotMatch(disabled, /no tiene número autorizado/);
+});
+
 test("partidas reported only by other sources become cards, without frames for bedrooms", async () => {
   const lib = await import("../lib/recomendar.mjs");
   const { context, run } = pageContext({ LIB: lib });

@@ -507,15 +507,19 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   if (!to) throw new CallError(400, "Falta a quién llamar (to_actor_id)");
   if (!motivo) throw new CallError(400, "Falta el motivo de la llamada");
   let attendance;
+  let derivacion;
   const photo = motivo === "foto_pendiente";
   if (motivo === "marcaje_pendiente" || photo) {
     const workerId = contexto?.worker_id;
     attendance = attendanceContext(state, to, workerId, photo);
     const worker = workerId != null ? attendance.workers[0] : null;
     const canDial = !ensayo && (transporte ?? process.env.LLAMADA_TRANSPORTE) === "telefono" && phoneReady();
-    if (worker && canDial && phoneDestination(worker)) {
+    const workerNumber = worker && phoneDestination(worker);
+    if (workerNumber && canDial) {
       to = { ...worker, role: "trabajador" };
       attendance.direct = true;
+    } else if (worker) {
+      derivacion = { trabajador: worker.name, motivo: workerNumber ? "telefonia_no_disponible" : "sin_numero" };
     }
     transporte = canDial && phoneDestination(to) ? "telefono" : "webrtc";
     acciones_permitidas = ["confirmar_recordatorio"];
@@ -566,7 +570,11 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
     }
     follow(store, call.id);
   }
-  return { llamada_id: call.id, transporte, simulado };
+  return {
+    llamada_id: call.id, transporte, simulado,
+    ...(attendance && { destinatario: call.to_nombre }),
+    ...(derivacion && { derivacion }),
+  };
 }
 
 // --- calls to the torre ----------------------------------------------------------------------

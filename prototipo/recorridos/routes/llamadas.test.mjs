@@ -8,7 +8,8 @@ test("a photo reminder carries the worker and preserves the phone access gate", 
     assert.deepEqual(JSON.parse(body), {
       to_actor_id: "A06", motivo: "foto_pendiente", contexto: { worker_id: "T16" }, ensayo: true,
     });
-    return Response.json({ llamada_id: "one", transporte: "webrtc" });
+    return Response.json({ llamada_id: "one", transporte: "webrtc", destinatario: "Pedro Vidal",
+      derivacion: { trabajador: "Daniel Toribio", motivo: "sin_numero" } });
   });
   const path = "/api/llamadas/marcajes";
   const [, , handler] = routes.find(([verb, pattern]) => verb === "POST" && pattern.test(path));
@@ -20,6 +21,21 @@ test("a photo reminder carries the worker and preserves the phone access gate", 
   });
   assert.equal(response.status, 200);
   assert.equal(response.body.llamada_id, "one");
+  assert.equal(response.body.transporte, "webrtc");
+  assert.equal(response.body.destinatario, "Pedro Vidal");
+  assert.deepEqual(response.body.derivacion, { trabajador: "Daniel Toribio", motivo: "sin_numero" });
+  globalThis.fetch.mock.mockImplementation(async () => new Response(null, { status: 404 }));
+  const fallback = Readable.from(['{"capataz_id":"A06","worker_id":"T16","motivo":"foto_pendiente"}']);
+  fallback.headers = req.headers;
+  fallback.socket = req.socket;
+  const local = await handler(fallback, {}, new URL(path, "http://localhost"), [], {
+    send: (_res, status, body) => ({ status, body }),
+  });
+  assert.equal(local.status, 200);
+  assert.equal(local.body.transporte, "webrtc");
+  assert.equal(local.body.destinatario, "Pedro Vidal");
+  assert.equal(local.body.derivacion.trabajador, "Daniel Toribio");
+  assert.match(local.body.apertura, /Daniel Toribio/);
 });
 
 test("attendance proxy rejects remote HTTP before making any upstream request", async (t) => {
