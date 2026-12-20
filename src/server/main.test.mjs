@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { get } from "node:http";
 import { start } from "./main.mjs";
 import { createStore } from "../store/store.mjs";
+import { buildSeed } from "../store/seed.mjs";
+import { attendanceCrews } from "../llamada/servicio.mjs";
 
 test("the local server accepts only single image names for photos", async (t) => {
   delete process.env.HOST;
@@ -37,6 +39,26 @@ test("startup replaces the retired attachment without resetting a saved scene", 
   assert.ok(message.text);
   assert.deepEqual(store.get("site_updates", "U-M13").raw, { text: message.text });
   assert.equal(store.meta().scene_step, 4);
+});
+
+test("startup adds missing demo attendance rows without resetting saved marks", async (t) => {
+  const store = createStore({ persist: false });
+  const scene = buildSeed();
+  const marked = scene.workers.find((worker) => worker.id === "T12");
+  marked.days[scene.meta.date] = "P";
+  scene.workers = scene.workers.filter((worker) => !["T13", "T14", "T15"].includes(worker.id));
+  scene.actors = scene.actors.filter((actor) => actor.id !== "A11");
+  scene.meta.scene_step = 4;
+  store.replace(scene);
+  assert.deepEqual(attendanceCrews(store.snapshot()), []);
+
+  const { server } = await start({ port: 0, store });
+  t.after(() => server.close());
+  assert.deepEqual(attendanceCrews(store.snapshot()).map(({ id, trabajadores }) => [
+    id, trabajadores.map((worker) => worker.id),
+  ]), [["A06", ["T13"]], ["A11", ["T14", "T15"]]]);
+  assert.deepEqual(store.get("workers", "T12"), marked);
+  assert.deepEqual(store.meta(), scene.meta);
 });
 
 test("demo reset restores the 18:15 scene on loopback even with a network HOST", async (t) => {

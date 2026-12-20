@@ -86,6 +86,18 @@ export async function start({ port = PORT, host: hostOption, store = createStore
 
 function prepareScene(store, reset) {
   if (reset || !store.meta().now) store.replace(buildSeed());
+  else if (store.meta().simulated) {
+    const { meta, actors, workers } = buildSeed();
+    if (store.meta().date === meta.date) {
+      for (const worker of workers) {
+        if (worker.days[meta.date] !== "SM" || store.get("workers", worker.id)) continue;
+        if (!store.get("actors", worker.foreman_id)) {
+          store.insert("actors", actors.find((actor) => actor.id === worker.foreman_id));
+        }
+        store.insert("workers", worker);
+      }
+    }
+  }
   // Keep saved scenes intact when upgrading from the original photo seed.
   if (store.get("messages", "M13")?.photo === "foto-05.jpg") {
     const { text } = buildSeed().messages.find((m) => m.id === "M13");
