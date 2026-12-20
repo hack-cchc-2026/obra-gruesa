@@ -1,0 +1,57 @@
+{
+  "key": "desperfectos-c1906f8aa5ba",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 7680,
+    "cost_usd": 0.025560100000000002,
+    "created_at": "2026-12-19T23:58:08.480Z"
+  },
+  "answer": {
+    "visto": "Dormitorio con muros pintados verde claro, piso flotante y ventana con marco oscuro. Hay una caja o artefacto eléctrico en el muro izquierdo con un cable que baja y cruza el piso. En el piso hay restos de cinta o plástico, una herramienta amarilla, un rollo de cinta y material cerca de la ventana. En el muro del fondo hay una marca clara y un pequeño enchufe o caja.",
+    "hallazgos": [
+      {
+        "tipo": "electrico_expuesto",
+        "descripcion": "Caja o artefacto eléctrico en el muro izquierdo, con un cable colgando que cruza el piso.",
+        "box": [
+          0.12,
+          0.64,
+          0.45,
+          0.34
+        ],
+        "confianza": "media",
+        "descartado": false,
+        "razon": "Se ve un cable suelto que sale del muro y se tiende por el piso. No se alcanza a ver si la caja tiene tapa.",
+        "norma": null
+      },
+      {
+        "tipo": "orden_aseo",
+        "descripcion": "Restos de cinta o plástico, herramientas y material tirados en el piso de trabajo.",
+        "box": [
+          0.62,
+          0.74,
+          0.38,
+          0.26
+        ],
+        "confianza": "media",
+        "descartado": false,
+        "razon": "Hay restos, una herramienta amarilla, un rollo de cinta y material sueltos en el piso. El cuadro no muestra si es una pausa de trabajo o desorden permanente.",
+        "norma": null
+      },
+      {
+        "tipo": "fisura",
+        "descripcion": "Marca clara con forma de ramas en el muro del fondo, junto a la ventana.",
+        "box": [
+          0.58,
+          0.23,
+          0.1,
+          0.12
+        ],
+        "confianza": "baja",
+        "descartado": true,
+        "razon": "Parece un resto de cinta, una mancha o un reflejo, no una grieta. No tiene la forma de una fisura en el muro.",
+        "norma": null
+      }
+    ]
+  }
+}
