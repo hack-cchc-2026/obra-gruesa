@@ -17,7 +17,7 @@ try {
   console.log(`Herramientas webhook: ${Object.entries(ids.webhook_tool_ids).map(([k, v]) => `${k}=${v}`).join(", ")}`);
   console.log(`Guardado en ${IDS_FILE}`);
   const missing = [
-    ...(Object.keys(process.env).some((k) => k.startsWith("LLAMADA_NUMBER_")) ? [] : ["LLAMADA_NUMBER_<actor> con el celular, por ejemplo LLAMADA_NUMBER_A02=+569..."]),
+    ...(Object.entries(process.env).some(([k, v]) => k.startsWith("LLAMADA_NUMBER_") && /^\+[1-9]\d{7,14}$/.test(v)) ? [] : ["LLAMADA_NUMBER_<actor> con el celular, por ejemplo LLAMADA_NUMBER_A02=+569..."]),
     ...(process.env.LLAMADA_TRANSPORTE === "telefono" ? [] : ["LLAMADA_TRANSPORTE=telefono, para que las incidencias llamen al celular"]),
   ];
   for (const m of missing) console.log(`Falta en src/.env: ${m}`);

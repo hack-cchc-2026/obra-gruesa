@@ -41,7 +41,7 @@ export function phoneSettings(env = process.env) {
   const problems = required.filter((name) => !env[name]).map((name) => `falta ${name}`);
   if (env.LLAMADA_PUBLIC_URL && !/^https:\/\/[^/\s]+/.test(env.LLAMADA_PUBLIC_URL)) problems.push("LLAMADA_PUBLIC_URL debe partir con https://");
   if (env.LLAMADA_WEBHOOK_TOKEN && env.LLAMADA_WEBHOOK_TOKEN.length < 24) problems.push("LLAMADA_WEBHOOK_TOKEN debe tener al menos 24 caracteres");
-  if (provider === "sip_trunk" && env.SIP_TRUNK_NUMBER && !E164.test(env.SIP_TRUNK_NUMBER)) problems.push("SIP_TRUNK_NUMBER debe ir en formato +56...");
+  if (provider === "sip_trunk" && env.SIP_TRUNK_NUMBER && !E164.test(env.SIP_TRUNK_NUMBER)) problems.push("SIP_TRUNK_NUMBER debe ir en formato E.164, como +56229999999");
   const transport = env.SIP_TRUNK_TRANSPORT || "tcp";
   const encryption = env.SIP_TRUNK_MEDIA_ENCRYPTION || "allowed";
   if (!TRANSPORTS.includes(transport)) problems.push(`SIP_TRUNK_TRANSPORT debe ser ${TRANSPORTS.join(", ")}`);
