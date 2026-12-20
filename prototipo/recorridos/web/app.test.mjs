@@ -193,12 +193,13 @@ function pageContext(extra = {}) {
       querySelectorAll: () => [],
       querySelector(selector) {
         if (!elements.has(selector)) {
-          elements.set(selector, { clientWidth: 1200, clientHeight: 600, getBoundingClientRect: () => ({ width: 390 }), style: { setProperty() {} } });
+          elements.set(selector, { clientWidth: 1200, clientHeight: 600, getBoundingClientRect: () => ({ width: 390 }), style: { setProperty() {} }, querySelectorAll: () => [] });
         }
         return elements.get(selector);
       },
     },
     fetch: () => new Promise(() => {}),
+    requestAnimationFrame: () => 0,
     ...extra,
   });
   context.scheduleModule = scheduleModule;
@@ -223,11 +224,19 @@ const GANTT_SETUP = `
   };
 `;
 
-test("future readings without a mark render without a stamp", () => {
+test("future readings without a mark render without a stamp, in both views", () => {
   const { context, elements } = pageContext();
   runInContext(`${GANTT_SETUP} renderGantt();`, context);
 
+  const main = elements.get("#gantt").innerHTML;
+  assert.match(main, /class="g-head"/);
+  assert.doesNotMatch(main, /data-ref="item:I1"/);
+  assert.match(main, /class="stamp adelantado[^"]*" data-ref="item:I2"/);
+  assert.match(main, /g-group cumplido.*Moldaje.*g-group proximas.*Pintura/s);
+
+  runInContext(`S.ganttView = "detalle"; renderGantt();`, context);
   const gantt = elements.get("#gantt").innerHTML;
+  assert.match(gantt, /class="schedule"/);
   assert.match(gantt, /Pintura/);
   assert.doesNotMatch(gantt, /data-ref="item:I1"/);
   assert.match(gantt, /data-ref="item:I2"/);
@@ -241,11 +250,57 @@ test("future readings without a mark render without a stamp", () => {
 test("a partida whose evidence the OT rejected loses its stamp on the Gantt", () => {
   const { context, elements } = pageContext();
   runInContext(`${GANTT_SETUP} S.decisions = { C2: "rechazado" }; renderGantt();`, context);
+  const main = elements.get("#gantt").innerHTML;
+  assert.doesNotMatch(main, /data-ref="item:I2"/);
+  assert.match(main, /Moldaje.*g-unstamped rej">rechazado por la OT/s);
+  assert.doesNotMatch(main.slice(main.indexOf("Moldaje")), /g-seen/);
 
+  runInContext(`S.ganttView = "detalle"; renderGantt();`, context);
   const gantt = elements.get("#gantt").innerHTML;
   assert.doesNotMatch(gantt, /data-ref="item:I2"/);
   assert.match(gantt, /Moldaje.*rechazado por la OT/s);
   assert.doesNotMatch(gantt, /50%/);
+});
+
+test("the main view lists the four groups of the day in order and Más detalle switches views", () => {
+  const { context, elements } = pageContext();
+  runInContext(`${GANTT_SETUP}
+    const late = { id: "I3", name: "Tabique", front_id: "F1", responsible_id: "A1", start: "2026-12-18", end: "2026-12-19" };
+    const unseen = { ...late, id: "I4", name: "Canal" };
+    S.obra.items.push(late, unseen);
+    Object.assign(byId.items, { I3: late, I4: unseen });
+    S.plan_update.items.push(
+      { id: "I3", mark: "no_cumplido", window: "debia_terminar", seen_state: "sin_empezar", seen_progress: 0, evidence_change_ids: [] },
+      { id: "I4", mark: "sin_evidencia", window: "debia_terminar", seen_state: "no_visto", seen_progress: null, evidence_change_ids: [] });
+    S.plan_update.unplanned = [{ change_id: "C9", front_id: "F1", observed: "Piso nuevo" }];
+    renderGantt();
+  `, context);
+  const main = elements.get("#gantt").innerHTML;
+  const order = ["g-group por_revisar", "Canal", "g-group no_cumplido", "Tabique", "g-group fuera_de_programa", "g-row star", "g-group cumplido", "Moldaje"];
+  const at = order.map((text) => main.indexOf(text));
+  assert.ok(at.every((i, k) => i >= 0 && (k === 0 || i > at[k - 1])), `order ${at}`);
+  const kpis = elements.get("#kpis").innerHTML;
+  assert.equal(kpis.match(/class="kpi count /g).length, 3);
+  for (const word of ["Por revisar", "No cumplido", "Fuera de programa"]) assert.match(kpis, new RegExp(`<b>1</b><span>${word}</span>`));
+  assert.match(elements.get("#gantt-mode").innerHTML, /Más detalle/);
+
+  runInContext("S.ganttView = 'detalle'; renderGantt();", context);
+  assert.match(elements.get("#gantt").innerHTML, /class="schedule"/);
+  assert.match(elements.get("#gantt-mode").innerHTML, /Vista principal/);
+  assert.equal(elements.get("#gantt-mode").ariaPressed, "true");
+});
+
+test("Aplicar lo recomendado queues each undecided card with the agent's option, in deck order", async () => {
+  const { context, run } = pageContext({ LIB: await import("../lib/recomendar.mjs") });
+  runInContext(`
+    R = { ...LIB, recommend: (c) => ({ opcion: { A: "aceptar", B: "rechazar", C: "por_revisar" }[c.id], motivo: "" }) };
+    S.changes = ["A", "B", "C", "D"].map((id) => ({ id, front_id: "F01", verdict: "avance" }));
+    S.decisions = { C: "aceptado" };
+  `, context);
+  assert.deepEqual(run("recommendedQueue()"), [{ id: "A", decision: "aceptado" }, { id: "B", decision: "rechazado" }]);
+  runInContext("S.auto = { stop: false, done: 0, total: 2 }; S.reviewIdx = 0;", context);
+  await runInContext('decide("rechazado")', context);
+  assert.equal(run("S.decisions.A ?? null"), null, "a manual press waits while the agent is applying");
 });
 
 test("the review deck shows progress first, then setbacks, then overdue partidas that did not move", () => {
@@ -581,6 +636,9 @@ test("Programa counts only unmet work as late and leaves missing evidence for re
     renderView();
   `, context);
   assert.equal(run('tabStatus("programa").t'), "1 atrasada");
+  assert.match(elements.get("#kpis").innerHTML, /por_revisar"><span class="kpi-st"[^>]*>\?<\/span><b>1<\/b><span>Por revisar/);
+  assert.match(elements.get("#kpis").innerHTML, /no_cumplido"><span class="kpi-st"[^>]*>✗<\/span><b>1<\/b><span>No cumplido/);
+  runInContext("S.ganttView = 'detalle'; renderGantt();", context);
   assert.match(elements.get("#kpis").innerHTML, /por_revisar"><b>1<\/b>Por revisar/);
   assert.match(elements.get("#kpis").innerHTML, /no_cumplido"><b>1<\/b>No cumplido/);
   assert.equal(elements.get("#side").hidden, true);

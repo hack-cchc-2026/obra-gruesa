@@ -1,8 +1,7 @@
-import { scheduleHtml } from "./holguras.js";
-
 const received = new Intl.DateTimeFormat("es-CL", {
   timeZone: "America/Santiago", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
 });
+const dateLabel = iso => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
 
 export function cardSources({ change, evidence, sources, obra, itemId, frame, time, observed }) {
   const list = [];
@@ -11,15 +10,16 @@ export function cardSources({ change, evidence, sources, obra, itemId, frame, ti
   const front = obra.fronts.find(f => f.id === change.front_id);
   for (const f of sources.fuentes) {
     const matches = evidence.filter(e => e.fuente_id === f.id);
-    const planning = sources.planificacion?.fuente_id === f.id ? sources.planificacion.items : [];
+    // Only the part of a long source that concerns this card: its task in the plan, its row in the Gantt.
+    const planning = sources.planificacion?.fuente_id === f.id ? sources.planificacion.items.filter(p => p.item_id === itemId) : [];
     const context = (f.tipo === "gantt" && item) || planning.some(p => p.item_id === itemId)
       || (f.id === "plano-a02" && front?.floor?.includes("2"))
       || (f.id === "oc-0412" && (change.constraint_id === "R01" || ["P01", "P02"].includes(itemId)));
     if (!matches.length && !context) continue;
-    list.push({ ...f, planning, matches, context: !matches.length });
+    list.push({ ...f, planning, matches, context: !matches.length, ...(f.tipo === "gantt" && { item }) });
   }
   if (item && !list.some(f => f.tipo === "gantt")) {
-    list.push({ tipo: "gantt", titulo: "Programa de la obra", simulado: true, context: true });
+    list.push({ tipo: "gantt", titulo: "Programa de la obra", simulado: true, context: true, item });
   }
   return list;
 }
@@ -33,7 +33,20 @@ export function sourceLines(list, { esc, icon }) {
   });
 }
 
-function content(f, { obra, esc }) {
+// The partida's row of the Gantt, never the whole programme.
+function ganttRow(item, { obra, esc }) {
+  const name = id => obra.items.find(i => i.id === id)?.name ?? "Partida sin nombre";
+  const dates = item.start === item.end ? dateLabel(item.start) : `${dateLabel(item.start)} al ${dateLabel(item.end)}`;
+  const before = item.depends_on ?? [];
+  return `<dl class="source-facts">
+    <dt>Partida</dt><dd>${esc(item.name)}</dd>
+    <dt>Fechas</dt><dd>${dates}</dd>
+    <dt>Avance informado</dt><dd>${item.reported_progress == null ? "Sin informar" : `${esc(item.reported_progress)} %`}</dd>
+    <dt>Predecesoras</dt><dd>${before.length ? before.map(id => esc(name(id))).join("<br>") : "Ninguna"}</dd>
+  </dl>`;
+}
+
+export function sourceContent(f, { obra, esc }) {
   const author = obra.actors.find(a => a.id === f.autor_id);
   const meta = [f.simulado ? author?.role : author?.name, f.chat, f.archivo, f.recibido_at && received.format(new Date(f.recibido_at))];
   let body = `<small>${meta.filter(Boolean).map(esc).join(" · ")}</small>`;
@@ -44,20 +57,15 @@ function content(f, { obra, esc }) {
     body += `<img src="${esc(f.media)}" alt="${esc(f.titulo)}">`;
   }
   if (f.texto) body += `<p>${esc(f.texto)}</p>`;
-  if (f.resumen) body += `<p>${esc(f.resumen)}</p>`;
-  if (["orden_compra", "plano"].includes(f.tipo) && !f.media) body += "<small>Solo se dispone del resumen del documento.</small>";
+  if (f.resumen && !["gantt", "planificacion"].includes(f.tipo)) body += `<p>${esc(f.resumen)}</p>`;
   for (const e of f.matches ?? []) {
     if (e.texto && e.texto !== f.texto && e.texto !== f.transcripcion) body += `<p>Lectura del agente · ${esc(e.texto)}</p>`;
   }
   for (const p of f.planning ?? []) {
     const item = obra.items.find(i => i.id === p.item_id);
-    body += `<p><b>${esc(item?.name)}</b><br>${esc(p.meta)}</p>`;
+    body += `<dl class="source-facts"><dt>Tarea de hoy</dt><dd>${esc(item?.name)}</dd><dt>Meta</dt><dd>${esc(p.meta)}</dd></dl>`;
   }
-  if (f.tipo === "gantt") {
-    body += scheduleHtml(obra, null, { esc }).chart;
-    body += "<h4>Avance informado</h4>" + obra.items.filter(i => i.reported_progress != null)
-      .map(i => `<p>${esc(i.name)} · ${esc(i.reported_progress)} %</p>`).join("");
-  }
+  if (f.tipo === "gantt" && f.item) body += ganttRow(f.item, { obra, esc });
   return body;
 }
 
@@ -69,7 +77,7 @@ export function openSources(list, index, options) {
     <form method="dialog"><button aria-label="Cerrar fuentes">Cerrar ×</button></form></header>
     <div class="source-feed" tabindex="0">${list.map((f, i) => `<article>
       <small>${i+1} de ${list.length}${f.context ? " · Contexto" : ""}${f.simulado ? " · Simulado" : ""}</small>
-      <h3>${options.esc(f.titulo)}</h3>${content(f, options)}</article>`).join("")}</div>`;
+      <h3>${options.esc(f.titulo)}</h3>${sourceContent(f, options)}</article>`).join("")}</div>`;
   document.body.append(dialog);
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   dialog.addEventListener("keydown", e => e.stopPropagation());
