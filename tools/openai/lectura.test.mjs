@@ -20,6 +20,7 @@ async function reader(t, path) {
   process.env.LLM_MODE = "openai";
   process.env.OPENAI_API_KEY = "solo-prueba";
   delete process.env.OPENAI_MODEL;
+  delete process.env.OPENAI_VIDEO_MODEL;
   return import(join(dir, path));
 }
 
@@ -39,7 +40,8 @@ for (const file of ["src/lectura/llm.mjs", "prototipo/recorridos/lib/llm.mjs"]) 
     assert.equal(options.headers.Authorization, "Bearer solo-prueba");
     const body = JSON.parse(options.body);
     assert.equal(body.store, false);
-    assert.equal(body.model, "gpt-5.4-mini");
+    assert.equal(body.model, "gpt-6.1-sol");
+    assert.equal(body.reasoning, undefined);
     assert.equal(body.instructions, input.system);
     assert.deepEqual(body.text.format, { type: "json_schema", name: "lectura", strict: true, schema });
     assert.deepEqual(body.input[0].content, [
@@ -55,6 +57,21 @@ for (const file of ["src/lectura/llm.mjs", "prototipo/recorridos/lib/llm.mjs"]) 
     assert.equal(calls[1].path, "cache");
   });
 }
+
+test("video batches use Astra with medium effort independently of the general model", async (t) => {
+  const { ask } = await reader(t, "prototipo/recorridos/lib/llm.mjs");
+  process.env.OPENAI_MODEL = "otro-modelo";
+  const transport = t.mock.method(globalThis, "fetch", async () => Response.json({
+    status: "completed",
+    output: [{ type: "message", content: [{ type: "output_text", text: '{"avance":35}' }] }],
+  }));
+  await ask({ ...input, agent: "video" });
+  process.env.OPENAI_VIDEO_MODEL = "otro-video";
+  await ask({ ...input, cacheKey: "otro-lote", agent: "video" });
+  const bodies = transport.mock.calls.map(call => JSON.parse(call.arguments[1].body));
+  assert.deepEqual(bodies.map(body => body.model), ["gpt-6.3-astra", "otro-video"]);
+  for (const body of bodies) assert.equal(body.reasoning.effort, "medium");
+});
 
 test("cache mode, missing credentials and provider failures never fall back or cache an error", async (t) => {
   const { ask, LlmUnavailable, calls } = await reader(t, "src/lectura/llm.mjs");

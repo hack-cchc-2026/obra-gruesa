@@ -35,7 +35,8 @@ const obs = (o) => ({ item_id: null, constraint_id: null, box: [0.1, 0.1, 0.5, 0
 /** A fake model: answers each batch with the observations whose frame_t is in it. */
 function fakeAsk(observations, privateTs = []) {
   const prompts = [];
-  const ask = async ({ prompt, images }) => {
+  const ask = async ({ agent, prompt, images }) => {
+    assert.equal(agent, "video");
     prompts.push(prompt);
     const ts = [...prompt.matchAll(/- t = (\d+) s:/g)].map((m) => Number(m[1]));
     assert.equal(ts.length, images.length);

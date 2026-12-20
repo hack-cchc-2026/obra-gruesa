@@ -135,7 +135,7 @@ export async function readWalkthrough({ walkthrough, obra, previous_states = [],
     const frameHashes = images.map((p) => createHash("sha256").update(readFileSync(p)).digest("hex").slice(0, 16));
     const callsBefore = calls.length;
     const answer = await ask({
-      system: SYSTEM, prompt, images, schema: SCHEMA,
+      agent: "video", system: SYSTEM, prompt, images, schema: SCHEMA,
       cacheKey: `lectura-${hashKey(SYSTEM, SCHEMA, prompt, frameHashes)}`,
     });
     const newCalls = calls.slice(callsBefore);

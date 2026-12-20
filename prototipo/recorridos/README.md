@@ -28,8 +28,12 @@ variables y puede usar la misma clave. Guarda la clave como secreto de Railway.
 ```dotenv
 LLM_MODE=openai
 OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5.4-mini
+OPENAI_MODEL=gpt-6.1-sol
+OPENAI_VIDEO_MODEL=gpt-6.3-astra
 ```
+
+El agente de video envía los cuadros del recorrido a Astra con esfuerzo de razonamiento `medium`.
+El resto usa Sol, incluso para fotos y PDF. Ambos modelos usan la misma clave.
 
 El servidor consulta primero la caché. Para lecturas nuevas, envía el texto y los adjuntos
 compatibles (imágenes y PDF) a OpenAI. La API cobra por esas consultas. Limita el acceso a la

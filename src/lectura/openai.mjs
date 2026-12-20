@@ -14,10 +14,13 @@ function attachment(file) {
   return { type: "input_image", image_url: `data:${mime};base64,${bytes}` };
 }
 
-export async function askOpenAI({ system, prompt, images, schema }, LlmUnavailable) {
+export async function askOpenAI({ system, prompt, images, schema, agent }, LlmUnavailable) {
   const key = process.env.OPENAI_API_KEY?.trim();
   if (!key) throw new LlmUnavailable("Falta OPENAI_API_KEY para LLM_MODE=openai");
-  const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.4-mini";
+  const video = agent === "video";
+  const model = video
+    ? process.env.OPENAI_VIDEO_MODEL?.trim() || "gpt-6.3-astra"
+    : process.env.OPENAI_MODEL?.trim() || "gpt-6.1-sol";
   const content = [...images.map(attachment), { type: "input_text", text: prompt }];
   let response;
   try {
@@ -28,6 +31,7 @@ export async function askOpenAI({ system, prompt, images, schema }, LlmUnavailab
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model, store: false, instructions: system,
+        ...(video && { reasoning: { effort: "medium" } }),
         input: [{ role: "user", content }],
         text: { format: { type: "json_schema", name: "lectura", strict: true, schema } },
       }),
