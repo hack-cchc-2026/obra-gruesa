@@ -11,7 +11,7 @@
   "tools": [
     {
       "name": "confirmar_recordatorio",
-      "description": "Registra que la persona recibió el recordatorio de marcaje. No actualiza la tarja. Solo después de un sí claro.",
+      "description": "Registra que la persona recibió el recordatorio o aceptó el pedido de ir a una zona o avisarle al trabajador. No actualiza la tarja. Solo después de un sí claro.",
       "parameters": { "type": "object", "properties": {}, "required": [] }
     },
     {

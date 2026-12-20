@@ -30,8 +30,28 @@ const MOTIVOS = {
   posible_adicional: "un trabajo fuera de programa de hoy",
   marcaje_pendiente: "el marcaje de hoy",
   foto_pendiente: "la foto del avance de hoy",
+  dirigirse_a_zona: "ir a una zona de inmediato por video pendiente",
 };
 const spokenMotivo = (m) => MOTIVOS[m] || String(m).replace(/_/g, " ");
+
+const DEFAULT_ZONE_VARIANT = "inmediato_sin_video";
+export const ZONA_VARIANTES = {
+  inmediato_sin_video: {
+    etiqueta: "Ir de inmediato por el video pendiente",
+    request: (zona) => `vayas ahora mismo a ${zona} y mandes el video de avance`,
+    relay: (zona) => `vaya ahora mismo a ${zona} y mande el video de avance`,
+  },
+  grabar_recorrido: {
+    etiqueta: "Grabar el recorrido pendiente",
+    request: (zona) => `pases ahora por ${zona} para grabar y mandar el video del recorrido`,
+    relay: (zona) => `pase ahora por ${zona} para grabar y mandar el video del recorrido`,
+  },
+  revision_con_video: {
+    etiqueta: "Revisar la zona y enviar respaldo",
+    request: (zona) => `vayas ahora mismo a ${zona} a revisar cómo está y mandes un video de respaldo`,
+    relay: (zona) => `vaya ahora mismo a ${zona} a revisar cómo está y mande un video de respaldo`,
+  },
+};
 
 const ROLE_LABEL = {
   oficina_tecnica: "oficina técnica", jefe_de_obra: "jefe de obra", capataz: "capataz", calidad: "calidad", bodega: "bodega", trabajador: "trabajador",
@@ -57,8 +77,34 @@ export function pendingPhotos(state) {
   }));
 }
 
-function attendanceContext(state, foreman, workerId, photo) {
+export function attendanceOptions(state) {
+  return {
+    cuadrillas: attendanceCrews(state),
+    fotos: pendingPhotos(state),
+    trabajadores: state.workers.map(w => ({ id: w.id, nombre: w.name, capataz_id: w.foreman_id })),
+    zonas: state.fronts.map(f => f.name),
+    variantes: Object.entries(ZONA_VARIANTES).map(([id, { etiqueta }]) => ({ id, etiqueta })),
+  };
+}
+
+function zoneContext(contexto) {
+  const { zona, variante = DEFAULT_ZONE_VARIANT } = contexto ?? {};
+  if (typeof zona !== "string" || !zona.trim() || zona.trim().length > 80) {
+    fail(400, "Indica una zona de entre 1 y 80 caracteres");
+  }
+  if (typeof variante !== "string" || !Object.hasOwn(ZONA_VARIANTES, variante)) {
+    fail(400, "Elige una variante de llamada válida");
+  }
+  return { zona: zona.trim(), variante };
+}
+
+function attendanceContext(state, foreman, workerId, photo, zone) {
   if (foreman.role !== "capataz") fail(400, "El destinatario debe ser el capataz de la cuadrilla");
+  if (zone) {
+    const worker = state.workers.find(w => w.id === workerId && w.foreman_id === foreman.id);
+    if (!worker) fail(400, "Elige un trabajador de la cuadrilla");
+    return { workers: [worker], zone };
+  }
   if (photo) {
     const workers = state.workers.filter(w =>
       w.id === workerId && w.foreman_id === foreman.id && photoPending(w, state.meta.date));
@@ -104,8 +150,18 @@ async function readContext(state, contexto = {}) {
 /** The facts the torre says and the big screen shows. */
 function facts(ctx) {
   if (ctx.attendance) {
-    const { workers, direct, photo } = ctx.attendance;
+    const { workers, direct, photo, zone } = ctx.attendance;
     const names = new Intl.ListFormat("es-CL").format(workers.map(w => w.name));
+    if (zone) {
+      const { zona, variante } = zone;
+      const variant = ZONA_VARIANTES[variante];
+      const principal = direct ? "No llegó tu video de avance de hoy" : `No llegó el video de avance de hoy de ${names}`;
+      const propuesta = direct ? `Necesito que ${variant.request(zona)}.` : `Necesito que le pidas a ${names} que ${variant.relay(zona)}.`;
+      return {
+        chip: "Video", title: "Video de avance pendiente", big: null, small: zona,
+        principal, propuesta, lines: [`${principal}.`, propuesta], evidence: [],
+      };
+    }
     if (photo) {
       const principal = direct ? "No he recibido tu foto del avance de hoy en el grupo de WhatsApp"
         : `No he recibido la foto del avance de hoy de ${names} en el grupo de WhatsApp`;
@@ -203,14 +259,27 @@ function sendWhatsApp(store, to_id, text, finding_id) {
 export const ACTIONS = {
   confirmar_recordatorio: {
     decision: true,
-    offer: (ctx) => ctx.attendance && {
-      args: {}, boton: "Recibido", dice: "Recibido.",
-      pregunta: ctx.attendance.photo
-        ? (ctx.attendance.direct ? "¿Me la puedes mandar?" : "¿Le puedes pedir que la mande?")
-        : "¿Me confirmas que recibiste el recordatorio?",
-      describe: "confirmar_recordatorio(): registrar que recibiste el recordatorio, sin cambiar la tarja",
+    offer: (ctx) => {
+      if (ctx.attendance?.zone) {
+        const { direct } = ctx.attendance;
+        return {
+          args: {}, boton: direct ? "Voy en camino" : "Le aviso", dice: direct ? "Sí, voy en camino." : "Sí, le aviso.",
+          pregunta: direct ? "¿Puedes ir ahora y mandar el video?" : "¿Le puedes avisar que vaya ahora y mande el video?",
+          describe: "confirmar_recordatorio(): registrar que aceptaste el pedido",
+        };
+      }
+      return ctx.attendance && {
+        args: {}, boton: "Recibido", dice: "Recibido.",
+        pregunta: ctx.attendance.photo
+          ? (ctx.attendance.direct ? "¿Me la puedes mandar?" : "¿Le puedes pedir que la mande?")
+          : "¿Me confirmas que recibiste el recordatorio?",
+        describe: "confirmar_recordatorio(): registrar que recibiste el recordatorio, sin cambiar la tarja",
+      };
     },
-    run: () => ({
+    run: (_store, call) => call.motivo === MOTIVOS.dirigirse_a_zona ? {
+      result: call.to_rol === ROLE_LABEL.trabajador ? "Quedó registrado que vas a la zona" : "Quedó registrado que vas a avisarle al trabajador",
+      outcome: { estado: "confirmado", titulo: "Pedido confirmado", detalle: call.contexto.zona },
+    } : ({
       result: "Quedó registrado que recibiste el recordatorio. La tarja sigue igual",
       outcome: { estado: "confirmado", titulo: "Recordatorio recibido", detalle: "La tarja sigue igual." },
     }),
@@ -376,6 +445,12 @@ export const ACTIONS = {
     run: async (store, call, args) => {
       const nota = typeof args.nota === "string" ? args.nota.trim() : "";
       if (!nota) fail(400, "Para descartar, falta la nota");
+      if (call.motivo === MOTIVOS.dirigirse_a_zona) {
+        return {
+          result: "Dejé anotada tu razón",
+          outcome: { estado: "descartado", titulo: "Pedido no confirmado", destacado: nota, detalle: call.contexto.zona },
+        };
+      }
       if (call.acciones.includes("confirmar_recordatorio")) {
         return {
           result: "Dejé anotada tu razón sin confirmar el recordatorio. La tarja sigue igual",
@@ -498,11 +573,11 @@ const outboundOpening = ({ obra, nombre, motivo, f, pregunta }) => [
   `Te llamo por ${motivo}${f.principal ? `: ${f.principal}` : ""}.`, f.propuesta, pregunta,
 ].filter(Boolean).join(" ");
 
-const photoOpening = ({ obra, nombre, f, pregunta }) =>
-  `Hola, ${nombre}, te habla la torre de control de ${obra}. ${f.principal}. ${pregunta}`;
+const attendanceOpening = ({ obra, nombre, f, pregunta }) =>
+  [`Hola, ${nombre}, te habla la torre de control de ${obra}. ${f.principal}.`, f.propuesta, pregunta].filter(Boolean).join(" ");
 
 /**
- * Starts a call. contexto: { finding_id?, adicional_message_id?, aviso_id?, foto?, notas? } points to
+ * Starts a call. contexto: { finding_id?, adicional_message_id?, aviso_id?, foto?, notas?, worker_id?, zona?, variante? } points to
  * rows of the state. acciones_permitidas: names in ACTIONS; the torre offers only those. Without
  * transporte, LLAMADA_TRANSPORTE=telefono sends it to the person's cell phone when it can.
  */
@@ -515,9 +590,10 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   let attendance;
   let derivacion;
   const photo = motivo === "foto_pendiente";
-  if (motivo === "marcaje_pendiente" || photo) {
+  const zone = motivo === "dirigirse_a_zona" ? zoneContext(contexto) : null;
+  if (motivo === "marcaje_pendiente" || photo || zone) {
     const workerId = contexto?.worker_id;
-    attendance = attendanceContext(state, to, workerId, photo);
+    attendance = attendanceContext(state, to, workerId, photo, zone);
     const worker = workerId != null ? attendance.workers[0] : null;
     const canDial = !ensayo && (transporte ?? process.env.LLAMADA_TRANSPORTE) === "telefono" && phoneReady();
     const workerNumber = worker && phoneDestination(worker);
@@ -529,7 +605,7 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
     }
     transporte = canDial && phoneDestination(to) ? "telefono" : "webrtc";
     acciones_permitidas = ["confirmar_recordatorio", "descartar"];
-    contexto = workerId == null ? {} : { worker_id: workerId };
+    contexto = workerId == null ? {} : { worker_id: workerId, ...zone };
   }
   const unknown = acciones_permitidas.filter((a) => !ACTIONS[a]);
   if (unknown.length) throw new CallError(400, `Acciones desconocidas: ${unknown.join(", ")}`);
@@ -551,7 +627,7 @@ export async function llamar({ to_actor_id, motivo, contexto = {}, acciones_perm
   const ctx = attendance ? { attendance } : await readContext(state, contexto);
   // Facts the calling piece guarantees, e.g. D6: "si a las 13:00 el protocolo sigue pendiente, la torre vuelve a llamar".
   const notes = Array.isArray(contexto.notas) ? contexto.notas.filter((n) => typeof n === "string" && n.trim()) : [];
-  const script = callScript(state, to, { motivo, ctx, notes, acciones_permitidas, opening: photo ? photoOpening : outboundOpening });
+  const script = callScript(state, to, { motivo, ctx, notes, acciones_permitidas, opening: photo || zone ? attendanceOpening : outboundOpening });
   if (!script.decisions.length) throw new CallError(400, "Ninguna acción permitida aplica a este contexto");
 
   const queued = transporte === "webrtc" && store.all("llamadas").some(c =>

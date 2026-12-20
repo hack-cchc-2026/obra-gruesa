@@ -4,7 +4,7 @@
 // password of the screens.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { CONFIG, ElevenLabsError, conversationToken, phoneDestination, phoneReady, realCallReady } from "../../llamada/agente.mjs";
-import { ACTIVE, CallError, answerIncoming, attendanceCrews, cardActions, dispatch, endWebCall, llamar, pendingPhotos, resumePhoneCalls } from "../../llamada/servicio.mjs";
+import { ACTIVE, CallError, answerIncoming, attendanceOptions, cardActions, dispatch, endWebCall, llamar, resumePhoneCalls } from "../../llamada/servicio.mjs";
 import { EJEMPLOS } from "../../llamada/ejemplos.mjs";
 
 const WHO = ["agente", "persona"];
@@ -142,7 +142,8 @@ export const routes = [
   {
     method: "GET", path: "/api/llamadas/estado",
     handler: guarded((req, res, ctx) => {
-      const telefono = phoneReady() && ctx.store.all("actors").some(phoneDestination);
+      const telefono = phoneReady() &&
+        (ctx.store.all("actors").some(phoneDestination) || ctx.store.all("workers").some(phoneDestination));
       ctx.send(200, {
         real: realCallReady(), webrtc_real: realCallReady(), telefono,
         telefono_por_defecto: telefono && process.env.LLAMADA_TRANSPORTE === "telefono",
@@ -153,8 +154,7 @@ export const routes = [
   {
     method: "GET", path: "/api/llamadas/marcajes",
     handler: guarded((req, res, ctx) => {
-      const state = ctx.store.snapshot();
-      ctx.send(200, { cuadrillas: attendanceCrews(state), fotos: pendingPhotos(state) });
+      ctx.send(200, attendanceOptions(ctx.store.snapshot()));
     }),
   },
   {

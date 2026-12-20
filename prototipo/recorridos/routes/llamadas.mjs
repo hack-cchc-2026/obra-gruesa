@@ -73,8 +73,7 @@ export const routes = [
       if (!(err instanceof TypeError) && err.name !== "TimeoutError") throw err;
     }
     const { calls, store } = await localDemo();
-    const state = store.snapshot();
-    return send(res, 200, { cuadrillas: calls.attendanceCrews(state), fotos: calls.pendingPhotos(state) });
+    return send(res, 200, calls.attendanceOptions(store.snapshot()));
   }],
   ["POST", path, async (req, res, _url, _params, { send }) => {
     if (!authorizedOrigin(req)) {
@@ -91,12 +90,18 @@ export const routes = [
     let body;
     try { body = JSON.parse(raw); } catch { return send(res, 400, { mensaje: "Solicitud inválida" }); }
     const photo = body?.motivo === "foto_pendiente";
-    if (!/^A\d+$/.test(body?.capataz_id) || ((photo || body.worker_id != null) && !/^T\d+$/.test(body.worker_id))) {
+    const dispatchZone = body?.motivo === "dirigirse_a_zona";
+    if (!/^A\d+$/.test(body?.capataz_id) ||
+        ((photo || dispatchZone || body.worker_id != null) && !/^T\d+$/.test(body.worker_id))) {
       return send(res, 400, { mensaje: "Elige un capataz y, si corresponde, un trabajador de su cuadrilla" });
     }
+    const zona = typeof body.zona === "string" ? body.zona.trim() : "";
+    if (dispatchZone && (!zona || zona.length > 80)) {
+      return send(res, 400, { mensaje: "Indica una zona de entre 1 y 80 caracteres" });
+    }
     const invocation = {
-      to_actor_id: body.capataz_id, motivo: photo ? "foto_pendiente" : "marcaje_pendiente",
-      contexto: { worker_id: body.worker_id },
+      to_actor_id: body.capataz_id, motivo: photo || dispatchZone ? body.motivo : "marcaje_pendiente",
+      contexto: { worker_id: body.worker_id, ...(dispatchZone && { zona, variante: body.variante }) },
       ensayo: body.ensayo === true || !canDial(req),
     };
     const base = torreUrl();
