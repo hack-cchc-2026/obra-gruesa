@@ -229,3 +229,52 @@ test("the follow-up draft measures its height after the phone is shown", () => {
   frame();
   assert.equal(input.style.height, "152px");
 });
+
+test("partidas reported only by other sources become cards, without frames for bedrooms", async () => {
+  const lib = await import("../lib/recomendar.mjs");
+  const { context, run } = pageContext({ LIB: lib });
+  runInContext(`
+    R = LIB;
+    byId = { items: { P05: { front_id: "F07" }, P06: { front_id: "F09" }, P04: { front_id: "F05" }, P14: { front_id: "F01" } } };
+  `, context);
+  const cards = run(`reviewCards([
+    { id: "C04", kind: "partida", item_id: "P04", front_id: "F05", verdict: "avance", to: "terminado", after: { frame_t: 72 } },
+    { id: "C08", kind: "partida", item_id: "P14", front_id: "F01", verdict: "sin_cambio", to: "en_curso", after: { frame_t: 0 } },
+    { id: "C10", kind: "partida", item_id: "P06", front_id: "F09", verdict: "no_visto", to: "no_visto" },
+  ], [], [
+    { item_id: "P04", dice: "terminado", confianza: 0.75 },
+    { item_id: "P14", dice: "avance", confianza: 0.6 },
+    { item_id: "P06", dice: "terminado", confianza: 0.75, media: "x.svg" },
+    { item_id: "P05", dice: "avance", confianza: 0.35 },
+  ], R.evidenceSignal).map((c) => [c.id, c.verdict, c.after ? "frames" : "none"])`);
+  assert.deepEqual(cards, [
+    ["C04", "avance", "frames"],
+    ["C08", "sin_cambio", "frames"],
+    ["fuentes-P06", "avance", "none"],
+    ["fuentes-P05", "avance", "none"],
+  ]);
+});
+
+test("a change left por revisar keeps the partida's previous state and colors its frente", () => {
+  const { context, run } = pageContext();
+  const pu = run(`effectivePlan({
+    items: [{ id: "P01", mark: "cumplido", seen_progress: 100, evidence_change_ids: ["C1"] }, { id: "P03", mark: "en_plazo", seen_progress: 50, evidence_change_ids: ["C2", "C3"] }],
+    constraints: [{ id: "R01", evidence_change_id: "C4" }], unplanned: [{ change_id: "C5" }],
+  }, { C1: "por_revisar", C2: "rechazado", C3: "por_revisar", C4: "por_revisar", C5: "por_revisar" })`);
+  assert.equal(pu.items[0].mark, null);
+  assert.equal(pu.items[0].por_revisar, true);
+  assert.equal(pu.items[0].rejected, undefined);
+  assert.equal(pu.items[1].por_revisar, true);
+  assert.deepEqual(pu.constraints, []);
+  assert.deepEqual(pu.unplanned, []);
+  runInContext(`var zoneData = { changes: [{ id: "C1", front_id: "F03", kind: "partida", to: "terminado" }], planItems: [], decisions: { C1: "por_revisar" }, frontOfItem: () => null };`, context);
+  assert.equal(run(`zoneStatus("F03", zoneData)`), "por_revisar");
+});
+
+test("a dropped event stream without data does not break the page", () => {
+  const listeners = {};
+  function EventSource() { return { addEventListener: (name, fn) => { listeners[name] = fn; } }; }
+  const { context } = pageContext({ EventSource });
+  runInContext("connect()", context);
+  assert.doesNotThrow(() => listeners.error({}));
+});

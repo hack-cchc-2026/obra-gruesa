@@ -21,7 +21,7 @@
   </header>
 
   <main class="views">
-    <section class="view" id="v-programa" role="tabpanel" aria-labelledby="tab-programa">
+    <section class="view" id="v-programa" role="tabpanel" aria-labelledby="tabb-programa">
       <header class="view-head">
         <div><h1>Programa de la obra</h1><p>Lookahead del vie 18 al mié 30 · barra planificada y, encima, lo que vio el recorrido</p></div>
         <span class="test-mode" id="mode-aplicar" hidden>Salida de prueba hecha a mano</span>
@@ -35,16 +35,10 @@
       <div class="stamp-pop" id="stamp-pop" hidden></div>
     </section>
 
-    <section class="view" id="v-avances" role="tabpanel" aria-labelledby="tab-avances" hidden>
-      <header class="view-head">
-        <div><h1>Avances del día</h1><p id="av-sub">Sube el recorrido de hoy: el agente lo lee y lo compara con el anterior</p></div>
-        <span class="test-mode" id="mode-leer" hidden>Lectura de prueba: salida esperada hecha a mano</span>
-        <span class="test-mode" id="mode-cache" hidden>lectura desde caché</span>
-        <span class="test-mode" id="mode-comparar" hidden>Salida de prueba hecha a mano</span>
-        <div class="pips" id="pips"></div>
-      </header>
-
-      <div class="av-empty" id="av-empty">
+    <section class="view" id="v-fuentes" role="tabpanel" aria-labelledby="tabb-fuentes" hidden>
+      <section id="tab-fuentes" class="fuentes-root"></section>
+      <div class="fuentes-video" id="fuentes-video" hidden>
+        <header class="view-head"><div><h1>Fuentes de información</h1><p>Por ahora solo el video del recorrido de hoy</p></div></header>
         <div class="drop" id="drop">
           <span class="drop-ico" data-icon="video" data-size="40"></span>
           <b>Arrastra aquí el video de hoy</b>
@@ -53,6 +47,25 @@
           <div class="or"><span>o, sin red</span></div>
           <button class="btn ghost" id="ejemplo">Usar recorrido de ejemplo</button>
           <small class="prev-meta" id="prev-meta"></small>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-revisiones" role="tabpanel" aria-labelledby="tabb-revisiones" hidden>
+      <header class="view-head">
+        <div><h1>Revisiones pendientes</h1><p id="av-sub">Acepta, rechaza o deja por revisar lo que informan las fuentes de hoy</p></div>
+        <span class="test-mode" id="mode-leer" hidden>Lectura de prueba: salida esperada hecha a mano</span>
+        <span class="test-mode" id="mode-cache" hidden>lectura desde caché</span>
+        <span class="test-mode" id="mode-comparar" hidden>Salida de prueba hecha a mano</span>
+        <div class="pips" id="pips"></div>
+      </header>
+
+      <div class="av-empty" id="av-empty">
+        <div class="cta">
+          <span class="cta-ico" data-icon="doc" data-size="34"></span>
+          <h3>Todavía no hay fuentes de hoy</h3>
+          <p>Agrega el video del recorrido o los mensajes de la obra en Fuentes. Cada avance que informen aparece aquí para revisarlo.</p>
+          <button class="btn primary" data-tab="fuentes">Ir a Fuentes<span data-icon="arrowRight" data-size="20"></span></button>
         </div>
       </div>
 
@@ -91,17 +104,18 @@
           <div class="rv-head" id="rv-head"></div>
           <div class="rv-body" id="rv-body"></div>
           <div class="rv-actions">
-            <button class="rv-btn no" id="rv-no"><span data-icon="x" data-size="30"></span><span>Rechazar</span></button>
-            <button class="rv-btn yes" id="rv-yes"><span data-icon="check" data-size="30"></span><span>Aceptar</span></button>
+            <button class="rv-btn no" id="rv-no" data-decision="rechazado"><span data-icon="x" data-size="30"></span><span>Rechazar</span></button>
+            <button class="rv-btn rev" id="rv-rev" data-decision="por_revisar"><span data-icon="clock" data-size="30"></span><span>Por revisar</span></button>
+            <button class="rv-btn yes" id="rv-yes" data-decision="aceptado"><span data-icon="check" data-size="30"></span><span>Aceptar</span></button>
           </div>
         </article>
-        <div class="rv-hint">Teclado: → acepta · ← rechaza · arrastra la cortina para ver antes y después</div>
+        <div class="rv-hint">Teclado: → acepta · ← rechaza · ↓ por revisar · arrastra la cortina para ver antes y después</div>
       </div>
 
       <div class="av-done" id="av-done" hidden></div>
     </section>
 
-    <section class="view" id="v-resumen" role="tabpanel" aria-labelledby="tab-resumen" hidden>
+    <section class="view" id="v-resumen" role="tabpanel" aria-labelledby="tabb-resumen" hidden>
       <header class="view-head">
         <div><h1>Resumen del día</h1><p>Cada frente pintado por su avance, con lo que aceptaste hoy. Toca un frente para ver sus cambios</p></div>
       </header>
