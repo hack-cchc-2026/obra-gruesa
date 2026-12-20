@@ -9,6 +9,42 @@ import * as planDiaModule from "./plan-dia.js";
 
 const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 
+test("the mosaic and scanner show only frames classified as public", () => {
+  const tiles = [];
+  const scanner = {};
+  const context = createContext({
+    URLSearchParams, location: { search: "" }, clearInterval() {}, setInterval() {},
+    document: {
+      querySelectorAll: () => [],
+      querySelector: (selector) => ({
+        "#mosaic": { insertAdjacentHTML: (_, html) => tiles.push(html) },
+        "#scan-img": scanner,
+      })[selector] ?? (selector.startsWith(".m-tile") ? null : {}),
+    },
+    fetch: () => new Promise(() => {}),
+  });
+  runInContext(app, context);
+  runInContext(`
+    S.run = { id: "r2" };
+    renderTabbar = setLoad = updatePlanReadings = updateReadCounts = () => {};
+    for (const [t, file] of [[0, "t001.jpg"], [2, "t002.jpg"], [4, "t003.jpg"]]) {
+      HANDLERS["frames.extraido"]({ t, file, total: 3 }, true);
+    }
+  `, context);
+  assert.deepEqual(tiles, []);
+  assert.equal(scanner.src, undefined);
+  runInContext(`
+    HANDLERS["lectura.lote"]({
+      frames: [0, 2, 4], observaciones: [],
+      cuadros: [{ t: 0, private: true }, { t: 2, private: false }],
+    }, true);
+    S.front_states = [];
+    onListo();
+  `, context);
+  assert.equal(tiles.length, 1);
+  assert.match(tiles[0], /t002\.jpg/);
+});
+
 test("an unreadable splat falls back to the walkthrough mesh", async () => {
   const elements = new Map();
   const requests = [];

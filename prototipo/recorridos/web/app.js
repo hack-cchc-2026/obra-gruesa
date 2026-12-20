@@ -759,9 +759,8 @@ function failure(msg, kind = "") {
 
 const toast = (msg) => failure(msg, "info");
 
-function addTodayFrame(f, animate) {
-  const i = S.frames.length - 1;
-  $("#mosaic").insertAdjacentHTML("beforeend", `<div class="m-tile ${animate ? "drop-in" : ""}" data-i="${i}"><img src="${frameUrl(S.run.id, f.file)}" alt=""></div>`);
+function addTodayFrame(f, i, animate) {
+  $("#mosaic").insertAdjacentHTML("beforeend", `<div class="m-tile read ${animate ? "drop-in" : ""}" data-i="${i}"><img src="${frameUrl(S.run.id, f.file)}" alt=""></div>`);
 }
 function scanShow(frameT, obs) {
   const img = $("#scan-img");
@@ -780,43 +779,34 @@ function obsLabel(o) {
   if (o.kind === "fuera_de_programa") return `Fuera de programa · ${observationText(o.observed)}`;
   return `${front(o.front_id).name} · ${observationText(o.observed)}`;
 }
-let scanTimer = null;
 function startBatchScan() {
-  clearInterval(scanTimer);
   if (S.front_states || S.readIdx >= S.frames.length) return;
   const batch = S.frames.slice(S.readIdx, S.readIdx + 8);
   const totalBatches = Math.ceil(S.frames.length / 8);
   $("#scanner").className = "scanner reading";
   $("#scan-state").textContent = `Leyendo ${mmss(batch[0].t)} a ${mmss(batch.at(-1).t)}`;
   $("#scan-batch").textContent = `Lote ${S.batches + 1} de ${totalBatches}`;
-  $$(".m-tile.reading").forEach((t) => t.classList.remove("reading"));
-  batch.forEach((_, k) => $(`.m-tile[data-i="${S.readIdx + k}"]`)?.classList.add("reading"));
-  let k = 0;
-  const tick = () => { scanShow(batch[k % batch.length].t); k++; };
-  tick();
-  scanTimer = setInterval(tick, 190);
 }
-function onLote({ frames, observaciones }, live) {
-  clearInterval(scanTimer);
+function onLote({ frames, observaciones, cuadros = [] }, live) {
   S.batches++;
+  const publicTimes = new Set(cuadros.filter((f) => f.private === false).map((f) => f.t));
   for (const t of frames) {
+    if (!publicTimes.has(t)) continue;
     const i = S.frames.findIndex((f) => f.t === t);
-    const tile = $(`.m-tile[data-i="${i}"]`);
-    tile?.classList.remove("reading");
-    tile?.classList.add("read");
+    if (i !== -1) addTodayFrame(S.frames[i], i, live);
   }
   S.readIdx = Math.max(S.readIdx, S.frames.findIndex((f) => f.t === frames.at(-1)) + 1);
   for (const o of observaciones) {
     S.obs.push(o);
     const i = S.frames.findIndex((f) => f.t === o.frame_t);
     $(`.m-tile[data-i="${i}"]`)?.classList.add("hit");
-    addObs(o, live);
+    addObs(o, live, publicTimes.has(o.frame_t));
     S.frontHits.add(o.front_id);
   }
   updatePlanReadings();
   updateReadCounts();
   setLoad("busy reading", { bar: S.frames.length ? (100 * S.readIdx) / S.frames.length : 0, msg: "Leyendo cada cuadro", small: `${S.readIdx} de ${S.frames.length}` });
-  const best = observaciones.filter((o) => o.box && !BEDROOM_FRONTS.has(o.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
+  const best = observaciones.filter((o) => publicTimes.has(o.frame_t) && o.box && !BEDROOM_FRONTS.has(o.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
   if (best && live) {
     $("#scanner").className = "scanner";
     $("#scan-state").textContent = `${front(best.front_id).name}: ${STATE_LABEL[best.state].toLowerCase()}`;
@@ -825,9 +815,9 @@ function onLote({ frames, observaciones }, live) {
   } else if (live) startBatchScan();
   renderTabbar();
 }
-function addObs(o, live) {
+function addObs(o, live, publicFrame) {
   const feed = $("#feed");
-  const shot = BEDROOM_FRONTS.has(o.front_id) || !o.box
+  const shot = !publicFrame || BEDROOM_FRONTS.has(o.front_id) || !o.box
     ? `<div class="shot nofoto" style="width:40px;height:72px;border-radius:6px">${icon(BEDROOM_FRONTS.has(o.front_id) ? "bed" : "eyeoff", 18)}</div>`
     : shotHtml({ walkthrough_id: S.run.id, frame: fileForT(o.frame_t), box: o.box }, 40, 72, { anim: false, frontId: o.front_id, color: o.state === "en_curso" ? VERDICT.sin_cambio.color : VERDICT.avance.color });
   const what = o.kind === "restriccion" ? constraint(o.constraint_id)?.description : o.kind === "partida" ? item(o.item_id).name : o.kind === "fuera_de_programa" ? "Fuera de programa" : front(o.front_id).name;
@@ -842,8 +832,6 @@ function updateReadCounts() {
   $("#obs-count").textContent = S.obs.length ? `${S.obs.length} observaciones` : "";
 }
 function onListo() {
-  clearInterval(scanTimer);
-  $$(".m-tile").forEach((t) => { t.classList.remove("reading"); t.classList.add("read"); });
   S.readIdx = S.frames.length;
   S.frontHits = new Set(S.front_states.filter((s) => s.state !== "no_visto").map((s) => s.front_id));
   const best = S.front_states.filter((s) => s.box && s.frame && !BEDROOM_FRONTS.has(s.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
@@ -1555,7 +1543,6 @@ async function acceptPlan() {
 
 /* ---------- Events ---------- */
 function resetRun() {
-  clearInterval(scanTimer);
   for (const id of ["mode-cache", "mode-comparar", "mode-aplicar"]) $(`#${id}`).hidden = true;
   Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, carriedReports: [], decisions: {}, reviewIdx: 0, deciding: false });
   plan.showModel = true;
@@ -1711,13 +1698,11 @@ const HANDLERS = {
   "frames.extraido": (d, live) => {
     S.frames.push({ t: d.t, file: d.file });
     S.total = d.total || S.total;
-    addTodayFrame(d, live);
     const n = S.frames.length;
     const done = S.total && n >= S.total;
     if (live) {
       $("#scanner").className = "scanner cutting";
       $("#scan-state").textContent = done ? `${n} cuadros listos` : "Cortando en cuadros";
-      scanShow(d.t);
     }
     setLoad(done ? "busy done" : "busy cutting", { bar: S.total ? (100 * n) / S.total : 50, msg: done ? `${icon("check", 22)}${n} cuadros listos` : `Cuadro ${n} de ${S.total || "…"}`, small: done ? `${mmss(d.t + 2)} de video` : mmss(d.t) });
     if (done) {
