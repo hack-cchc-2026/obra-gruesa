@@ -514,19 +514,25 @@ test("replaying sources after the video keeps a fully decided review closed on r
   assert.equal(run("revisionesMode()"), "done");
 });
 
-test("clearing sources and reloading preserve the accepted report on the Gantt", async () => {
+test("editing another item after clearing sources keeps the accepted report through a second save", async () => {
+  const posts = [];
   const { context, elements, run } = pageContext({
     LIB: await import("../lib/recomendar.mjs"),
-    fetch: async (url) => url === "/api/plan/aceptar"
-      ? { ok: true, json: async () => ({ accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" }) }
-      : new Promise(() => {}),
+    setTimeout: (fn) => fn(),
+    fetch: async (url, options) => {
+      if (url !== "/api/plan/aceptar") return new Promise(() => {});
+      posts.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" }) };
+    },
   });
   runInContext(`${GANTT_SETUP}
     R = LIB;
     S.tab = "fuentes";
-    S.changes = [];
-    S.decisions = { "fuentes-I1": "aceptado" };
-    setFuentes({ evidencias: [{ item_id: "I1", dice: "terminado", confianza: 0.95 }] });
+    S.changes = [{ id: "C2", kind: "partida", item_id: "I2", front_id: "F1", verdict: "avance" }];
+    S.decisions = { "fuentes-I1": "aceptado", C2: "por_revisar" };
+    const sources = { evidencias: [{ item_id: "I1", dice: "terminado", confianza: 0.95 }] };
+    setFuentes(sources);
+    Object.assign($("#rv-card"), { insertAdjacentHTML() {}, classList: { add() {} } });
     showTab = () => {};
     const accepted = programPlan();
   `, context);
@@ -534,12 +540,29 @@ test("clearing sources and reloading preserve the accepted report on the Gantt",
   await runInContext("acceptPlan()", context);
   runInContext("setFuentes({})", context);
   assert.deepEqual(run("programPlan()"), run("accepted"));
-  runInContext(`
-    S.aceptado = null;
-    restoreAcceptance({ aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" },
-      decisiones: S.decisions, plan_aceptado: accepted });
-    renderGantt(false);
-  `, context);
-  assert.match(elements.get("#gantt").innerHTML, /data-ref="item:I1"/);
+  const reload = () => {
+    context.saved = posts.at(-1);
+    runInContext(`
+      restoreAcceptance({ ...saved, aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" } });
+      renderGantt(false);
+    `, context);
+    assert.match(elements.get("#gantt").innerHTML, /data-ref="item:I1"/);
+  };
+  reload();
+  assert.deepEqual(run("reviewList().map(c => c.id)"), ["C2"]);
+  await runInContext('S.reviewIdx = 0; decide("aceptado")', context);
+  assert.equal(run("S.aceptado"), null);
+  assert.equal(run("programPlan().items[1].mark"), "adelantado");
+  await runInContext("acceptPlan()", context);
+  assert.equal(posts.length, 2);
+  assert.deepEqual(posts[1].plan_aceptado.items[0], posts[0].plan_aceptado.items[0]);
+  assert.equal(posts[1].decisiones["fuentes-I1"], "aceptado");
+  reload();
   assert.equal(run("S.plan_update.items[0].seen_progress"), 0);
+  assert.deepEqual(run("S.fuentes.evidencias"), []);
+  assert.deepEqual(run("reviewList().map(c => c.id)"), ["C2"]);
+
+  await runInContext('setFuentes(sources); S.reviewIdx = 1; decide("rechazado")', context);
+  runInContext("setFuentes({})", context);
+  assert.deepEqual(run("programPlan().items[0]"), run("S.plan_update.items[0]"));
 });
