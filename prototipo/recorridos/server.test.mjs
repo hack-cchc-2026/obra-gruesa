@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmod, copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
@@ -106,8 +106,8 @@ test("estado keeps the accepted plan separate until a reset or a new run", { tim
   const server = path.join(dir, "server.mjs");
   await copyFile(new URL("./server.mjs", import.meta.url), server);
   await mkdir(path.join(dir, "data"));
-  for (const entry of ["lib", "data/obra.json", "data/fixtures", "data/recorridos"]) {
-    await symlink(fileURLToPath(new URL(entry, import.meta.url)), path.join(dir, entry));
+  for (const entry of ["lib", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
+    await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
   }
   const base = await startServer(t, server);
   const state = () => fetch(base + "/api/estado").then((res) => res.json());
