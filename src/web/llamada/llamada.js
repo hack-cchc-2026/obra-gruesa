@@ -295,6 +295,7 @@
         ${o.detalle ? `<p class="facts">${esc(o.detalle)}</p>` : ""}
         ${ok && o.evidencia?.length ? `<ul class="ev">${o.evidencia.map((e) => `<li>${Icon(evIcon(e.kind), 20)}<span>${esc(e.text)}</span></li>`).join("")}</ul>` : ""}
         ${o.aviso ? `<p class="warn">${esc(o.aviso)}</p>` : ""}
+        ${ok && o.adicional_id ? `<a class="big ghost" href="/api/adicionales/${encodeURIComponent(o.adicional_id)}/respaldo" target="_blank" rel="noopener">Ver hoja de respaldo</a>` : ""}
         ${ok ? "" : '<p class="hint">La evidencia queda guardada en la torre de control.</p>'}
       </section>`;
   }

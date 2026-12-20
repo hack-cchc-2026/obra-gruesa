@@ -84,3 +84,4 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; }
 .ev li { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 15px; color: var(--ink); }
 .ev li svg { color: var(--green); margin-top: 1px; }
 .warn { margin: 0; font-size: 16px; font-weight: 600; color: var(--amber); background: var(--amber-bg); border: 1px solid #fedf89; border-radius: 12px; padding: 10px 12px; align-self: stretch; text-align: center; }
+.done a.big { color: var(--ink); border-color: var(--ink); text-decoration: none; }

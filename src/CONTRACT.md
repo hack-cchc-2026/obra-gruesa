@@ -122,6 +122,8 @@ over SSE at `GET /api/events` (`event: change`). Clients keep a local copy of th
 | `POST /api/llamadas/ejemplos/:id` | `{ ensayo? }` | The two scene examples: `incidencia`, `adicional` |
 | `POST /api/llamadas/:id/herramientas/:tool` | tool args | Dispatcher: runs one allowed action of the llamada |
 | `POST /api/llamadas/:id/contestar`, `/linea`, `/ensayo`, `/colgar`; `GET /api/llamadas/:id/token` | | WebRTC only. Answer returns a private `session`. Send it as `X-Call-Session` for the answered call, including tools. Remote and real calls require HTTP Basic access (see `src/llamada/README.md`) |
+| `GET /api/adicionales/:id/respaldo` | | Printable hoja de respaldo (HTML); `:id` is the adicional id or its respaldo number (`07`). 404 in Spanish if not registered |
+| `GET /api/adicionales/:id/hh` | | `estimarHH` of the adicional: `{ hh, rango, metodo, fuentes, supuestos, tope, programa_hh }` (`src/adicionales/hh.mjs`) |
 | `POST /api/voice/webhook` | ElevenLabs post-call payload | Real call result |
 | `POST /api/scene/reset` | | Reloads the seed (the scene at 18:15 before the audit) |
 | `POST /api/scene/step` | `{ step }` | Plays the scene up to a step (see `src/escena/`) |
