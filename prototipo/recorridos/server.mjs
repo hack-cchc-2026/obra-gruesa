@@ -199,7 +199,7 @@ function planificacionDe(tipo, result) {
   return { fuente_id: fuente?.id ?? null, fecha: obra.today, items: result.observaciones.filter((o) => o.item_id).map((o) => ({ item_id: o.item_id, meta: o.texto || null })) };
 }
 
-/** Runs one agent on an input and hands what it read to the orchestrator; returns it for /api/fuentes. */
+/** Runs one agent and hands what it read to the orchestrator. Example inputs are added as a batch. */
 async function runAgent(agent, entrada) {
   const { tipo } = agent.agente;
   estado.estado(tipo, "trabajando");
@@ -215,13 +215,26 @@ async function runAgent(agent, entrada) {
   const planificacion = planificacionDe(tipo, result);
   estado.archivos(tipo, leidas);
   estado.estado(tipo, "listo", leidas[0]?.id);
-  const review = orquestador.onEntrega({ agente: tipo, fuentes: leidas, observaciones, planificacion });
+  const source = { fuentes: leidas, evidencias: evidenciasDe(observaciones, leidas), planificacion };
+  const entrega = { agente: tipo, fuentes: leidas, observaciones, planificacion };
   if (tipo === "whatsapp" && !entrada.ejemplo) {
-    await review;
-    const manana = updateLiveTomorrow();
-    if (manana) emit("manana.listo", { manana });
-  } else review.catch((e) => console.error("[orquestador]", e));
-  return { fuentes: leidas, evidencias: evidenciasDe(observaciones, leidas), planificacion };
+    await orquestador.onEntrega(entrega, (reviews) => {
+      const next = withEjemplo(fuentes, source);
+      const manana = updateLiveTomorrow();
+      const events = [{ event: "revisiones.actualizadas", data: reviews }];
+      if (manana) events.push({ event: "manana.listo", data: { manana } });
+      saveDay({ ...state, log: [...state.log, ...events] }, next);
+      setFuentes(next);
+      for (const { event, data } of events) publish(event, data);
+    });
+  } else {
+    orquestador.onEntrega(entrega).catch((e) => console.error("[orquestador]", e));
+    if (!entrada.ejemplo) {
+      setFuentes(withEjemplo(fuentes, source));
+      saveDay();
+    }
+  }
+  return source;
 }
 
 function framesDirFor(id) {
@@ -402,19 +415,17 @@ const routes = [
     const body = await readSourceBody(req);
     if (body === null) return sourceTooLarge(res);
     const entrada = await readBody(req, body);
-    const result = await runAgent(registro.porTipo("whatsapp"), {
+    await runAgent(registro.porTipo("whatsapp"), {
       texto: entrada?.texto ?? entrada?.text, actor_id: entrada?.actor_id, item_id: entrada?.item_id,
     });
-    setFuentes(withEjemplo(fuentes, result));
-    saveDay();
     send(res, 200, fuentes);
   }],
 
   ["POST", /^\/api\/fuentes\/ejemplo$/, async (req, res) => {
     const tipos = TIPOS.filter((tipo) => ejemploFuentes.fuentes.some((f) => f.tipo === tipo));
-    let next = fuentes;
-    for (const tipo of tipos) next = withEjemplo(next, await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true }));
-    setFuentes(next);
+    const inputs = [];
+    for (const tipo of tipos) inputs.push(await runAgent(registro.porTipo(tipo), { nombre: "ejemplo", ejemplo: true }));
+    setFuentes(inputs.reduce(withEjemplo, fuentes));
     saveDay();
     send(res, 200, fuentes);
   }],
@@ -434,8 +445,11 @@ const routes = [
       const agent = input.tipo ? registro.porTipo(input.tipo) : registro.porTipo(detectTipo(nombre)) ?? registro.porArchivo(nombre);
       if (!agent) throw new FuenteInvalida(`No reconozco el tipo de "${nombre}". Elige el tipo de fuente.`);
       if (agent.agente.tipo === "video") throw new FuenteInvalida("El video se sube como recorrido, no como fuente.");
-      setFuentes(withEjemplo(fuentes, await runAgent(agent, { ...input, nombre })));
-      saveDay();
+      const source = await runAgent(agent, { ...input, nombre });
+      if (input.ejemplo) {
+        setFuentes(withEjemplo(fuentes, source));
+        saveDay();
+      }
     } catch (e) {
       if (e instanceof FuenteInvalida) return send(res, 400, { mensaje: e.message });
       throw e;

@@ -32,10 +32,10 @@ test("the server listens on IPv4 loopback by default, not a wildcard address", {
   assert.fail("The server exited before it started listening");
 });
 
-async function startServer(t, { server = fileURLToPath(new URL("./server.mjs", import.meta.url)), stateFile, pace = "0", onChild = () => {} } = {}) {
+async function startServer(t, { server = fileURLToPath(new URL("./server.mjs", import.meta.url)), stateFile, pace = "0", onChild = () => {}, nodeArgs = [] } = {}) {
   const env = { ...process.env, PORT: "0", LLM_MODE: "cache", DEMO_PACE_MS: pace, RECORRIDOS_STATE_FILE: stateFile ?? await isolatedState(t) };
   delete env.HOST;
-  const child = spawn(process.execPath, [server], { env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, [...nodeArgs, server], { env, stdio: ["ignore", "pipe", "inherit"] });
   t.after(() => child.kill());
   onChild(child);
   for await (const line of createInterface({ input: child.stdout })) {
@@ -138,6 +138,36 @@ test("a fresh WhatsApp report and a real video reach the review, accepted summar
   assert.ok(persisted.state.manana.some((r) => r.id === risk.id));
   assert.equal((await post("/api/seguir", { manana_id: risk.id, to_id: risk.follow[0].to_id })).status, 200);
   assert.ok((await get("/api/estado")).seguimiento.some((msg) => msg.manana_id === risk.id));
+});
+
+test("the first WhatsApp review snapshot restores its source after a restart", { timeout: 10000 }, async (t) => {
+  const stateFile = await isolatedState(t);
+  const stopAfterReview = `
+    import fs from "node:fs";
+    const rename = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      rename(from, to);
+      if (to === process.env.RECORRIDOS_STATE_FILE && JSON.parse(fs.readFileSync(to)).reviews.revisiones.length) process.exit(0);
+    };
+  `;
+  const nodeArgs = ["--import", "data:text/javascript," + encodeURIComponent(stopAfterReview)];
+  let exit;
+  const base = await startServer(t, { stateFile, nodeArgs, onChild: (child) => { exit = once(child, "exit"); } });
+  const texto = "Faltan 7 placas para el cierre; el trabajo quedó al 37%.";
+  await assert.rejects(fetch(base + "/api/fuentes/whatsapp", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ texto, actor_id: "A06", item_id: "P07" }),
+  }));
+  assert.deepEqual(await exit, [0, null]);
+
+  const restarted = await startServer(t, { stateFile });
+  const get = (route) => fetch(restarted + route).then((res) => res.json());
+  const { revisiones } = await get("/api/revisiones");
+  const review = revisiones.find((r) => r.item_id === "P07");
+  assert.ok(review, "the WhatsApp review was restored");
+  const { fuentes } = await get("/api/fuentes");
+  assert.ok(fuentes.some((f) => f.texto === texto && review.recomendacion.fuente_ids.includes(f.id)),
+    "the source referenced by the restored review was also restored");
 });
 
 test("the fuentes routes load, add, stream and clear the sources", { timeout: 15000 }, async (t) => {
