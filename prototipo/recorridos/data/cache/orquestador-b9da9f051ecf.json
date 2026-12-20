@@ -1,0 +1,147 @@
+{
+  "key": "orquestador-b9da9f051ecf",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 18023,
+    "cost_usd": 0.06655929999999999,
+    "created_at": "2026-12-20T07:51:02.329Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "C03",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El WhatsApp de Luis con foto, la foto de obra y el video muestran los peldaños sin el revestimiento viejo. La Gantt también lo da por 100 %.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01",
+            "obs-video-r2-C03",
+            "obs-gantt-gantt-clorinda-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Era la meta de hoy (terminar el retiro) y queda cumplida."
+          }
+        ]
+      },
+      {
+        "id": "C10",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El video muestra tres focos empotrados con lámpara en el cielo del hall y Jorge avisa que están instalados y probados. Quedan por sobre el 30 % de la Gantt, pero nada se contradice.",
+          "observacion_ids": [
+            "obs-video-r2-C10",
+            "obs-whatsapp-ev-wsp-p04",
+            "obs-gantt-gantt-clorinda-p04"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Era la meta de hoy (instalar y probar los focos) y va adelantada frente a la Gantt, que marca 30 %."
+          }
+        ]
+      },
+      {
+        "id": "C11",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "rechazar",
+          "motivo": "Marcela dice en su audio que las puertas llevan solo la primera mano y que la segunda se da mañana. Eso contradice el video que las ve terminadas, que es más débil.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p03",
+            "obs-video-r2-C11"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_avance",
+            "texto": "La meta de hoy era la segunda mano y no se hizo; queda para mañana temprano."
+          }
+        ]
+      },
+      {
+        "id": "C01",
+        "item_id": "P14",
+        "titulo": "Retiro de protección y limpieza acceso 1er piso",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "rechazar",
+          "motivo": "El video muestra el piso del acceso aún cubierto con cartón y un bulto envuelto en plástico, así que no está hecho aunque la Gantt diga 100 %.",
+          "observacion_ids": [
+            "obs-video-r2-C01",
+            "obs-gantt-gantt-clorinda-p14"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_avance",
+            "texto": "La meta de hoy era retirar la protección y limpiar, y el video no muestra avance. La partida vence hoy."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P06",
+        "item_id": "P06",
+        "titulo": "Canalización eléctrica oficina 7",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Solo Jorge informa por WhatsApp que está terminada y no hay video que lo confirme. Además deja las cajas a la vista para el protocolo, y la Gantt dice 90 %.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p06",
+            "obs-gantt-gantt-clorinda-p06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_informacion",
+            "texto": "Hoy era el cierre de la canalización, pero el video no la vio. Falta confirmarla en terreno y ver el protocolo."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "En las puertas del hall, el video ve la puerta pintada, pero Marcela dice en su audio que solo tiene la primera mano. Hay que confirmarlo en terreno.",
+        "observacion_ids": [
+          "obs-video-r2-C11",
+          "obs-whatsapp-ev-wsp-p03"
+        ]
+      },
+      {
+        "texto": "En el acceso del 1er piso, la Gantt marca 100 % pero el video sigue viendo el cartón y el plástico.",
+        "observacion_ids": [
+          "obs-gantt-gantt-clorinda-p14",
+          "obs-video-r2-C01"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "La escalera y los focos del hall quedaron terminados.",
+      "Las puertas del hall solo tienen la primera mano y la limpieza del acceso no avanzó.",
+      "La canalización de la oficina 7 espera confirmación en terreno."
+    ]
+  }
+}
