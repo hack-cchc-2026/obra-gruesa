@@ -17,6 +17,9 @@ export async function procesar(entrada, ctx) {
   const { paso, pasos } = bitacora(ctx);
   const base = (await ejemplo()).fuentes.find((f) => f.tipo === "orden_compra");
   const fuente = fuenteSubida(base, entrada, ctx, "Orden de compra");
+  if (!entrada.ejemplo) {
+    fuente.resumen = `Datos de ejemplo (${LECTURA.numero}), no extraídos de tu archivo: ${base.resumen}`;
+  }
   paso(`Recibí la orden de compra ${fuente.archivo}.`);
   const observaciones = [
     informa(agente.tipo, fuente, {
