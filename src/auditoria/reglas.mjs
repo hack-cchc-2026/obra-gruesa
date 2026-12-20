@@ -1,5 +1,7 @@
 const SITE_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" });
-const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar)|(?<!\bno )falt(?:a|an|aba|aban|o|aron))\b/;
+const NOT_READY = /\b(?:no (?:alcanz\w* a (?:terminar|completar|dejar)|(?:qued\w*|est\w*) (?:list[oa]s?|terminad[oa]s?|liberad[oa]s?)|quedo(?=[.,;!]|$)|se (?:termin\w*|complet\w*))|sin (?:terminar|completar|liberar))\b/;
+const MISSING_SUPPLY = /\b(?<!\bno )falt(?:a|an|aba|aban|o|aron)\s+(?:(?:el|la|los|las|un|una|unos|unas|\d+)\s+)?(?:material(?:es)?|insumos?|piezas?|cajas?|herramientas?|equipos?|permisos?|planos?)\b/;
+const CREW_NAMES = { "Carpintería": ["carpintero", "carpinteros"] };
 
 const OPTIONS = {
   frente_no_listo: ["Reprogramar después de liberar el frente", "Evita intervenir un frente sin terminar", "Hay que cambiar el orden del trabajo"],
@@ -54,7 +56,9 @@ function normalizeUpdate(update, items, today) {
 
 function reportsNotReady(update) {
   if (update.role && update.role !== "problema") return false;
-  return NOT_READY.test(normalizedText(updateText(update))) || (update.role === "problema" && !!update.raw?.photo);
+  const text = normalizedText(updateText(update)).trim();
+  return text ? NOT_READY.test(text) || MISSING_SUPPLY.test(text)
+    : update.role === "problema" && !!update.raw?.photo;
 }
 
 function matchesItem(update, item) {
@@ -65,7 +69,7 @@ function matchesItem(update, item) {
 
 function frontIssues(item, items, updates) {
   return updates.filter((update) => {
-    if (!reportsNotReady(update)) return false;
+    if (update.useful_for_decisions === false || !reportsNotReady(update)) return false;
     if (update.item_id == null) return update.front_id === item.front_id;
     if (update.item_id === item.id) return true;
     return items.some((previous) => previous.id === update.item_id &&
@@ -76,7 +80,8 @@ function frontIssues(item, items, updates) {
       update.message_id || update.id);
     if (photo) proof.photo = photo;
     const refs = update.item_id && update.item_id !== item.id ? [proof.ref, update.item_id] : [proof.ref];
-    return issue("frente_no_listo", proof, refs, update.author_id);
+    const source = items.find((row) => row.id === update.item_id);
+    return { ...issue("frente_no_listo", proof, refs, update.author_id), subject: source?.name };
   });
 }
 
@@ -87,16 +92,27 @@ function constraintIssues(item, constraints, tomorrow) {
       [row.id], row.owner_id));
 }
 
-function crewIssues(item, commitment, workers, tomorrow) {
+function crewIssues(item, commitment, workers, tomorrow, assignments) {
   if (!commitment) return [];
   const crew = workers.filter((worker) => worker.foreman_id === item.foreman_id);
+  const time = commitment.start_time;
+  const assigned = assignments.get(time) ?? new Set();
+  if (time) assignments.set(time, assigned);
+  const workerKey = (worker) => worker.id ?? worker;
   const absent = crew.filter((worker) => worker.days?.[tomorrow] !== "P");
-  const present = crew.length - absent.length;
-  if (present >= commitment.people) return [];
-  const details = absent.map((worker) => `${worker.name} (${worker.days?.[tomorrow] || "sin registro"})`);
-  const text = `Tarja de mañana: ${present} de ${commitment.people} personas presentes` +
+  const present = crew.filter((worker) => worker.days?.[tomorrow] === "P");
+  const busy = present.filter((worker) => assigned.has(workerKey(worker)));
+  const available = [...new Set(present.filter((worker) => !assigned.has(workerKey(worker))).map(workerKey))];
+  for (const worker of available.slice(0, commitment.people)) assigned.add(worker);
+  if (available.length >= commitment.people) return [];
+  const details = [
+    ...absent.map((worker) => `${worker.name} (${worker.days?.[tomorrow] || "sin registro"})`),
+    ...busy.map((worker) => `${worker.name} (P, en otra partida a las ${time})`),
+  ];
+  const text = `Tarja de mañana: ${available.length} de ${commitment.people} personas disponibles` +
     (details.length ? `; faltan ${details.join(", ")}` : "");
-  return [issue("cuadrilla_incompleta", evidence("tarja", text, "tarja"), absent.map((worker) => worker.id))];
+  return [{ ...issue("cuadrilla_incompleta", evidence("tarja", text, "tarja"), [...absent, ...busy].map((worker) => worker.id)),
+    available: available.length, required: commitment.people }];
 }
 
 function findAccessBlocks(eligible, fronts, tomorrow, byTime) {
@@ -148,6 +164,23 @@ function whatsapp(item, commitment, primary, actors) {
   };
 }
 
+function cardTitle(item, primary) {
+  const subject = item.name.trim().split(/\s+/)[0];
+  const source = primary?.subject?.trim().split(/\s+/)[0];
+  const [singular, plural] = Object.hasOwn(CREW_NAMES, item.specialty)
+    ? CREW_NAMES[item.specialty] : ["persona", "personas"];
+  const required = primary?.required;
+  const [title, fallback] = {
+    frente_no_listo: [`${source || "Frente"} pendiente`, "Frente pendiente"],
+    restriccion_pendiente: ["Restricción pendiente", "Restricción pendiente"],
+    cuadrilla_incompleta: [`Llega ${primary?.available} de ${required} ${required === 1 ? singular : plural}`, "Cuadrilla incompleta"],
+    sin_reporte: [`${subject} sin reporte`, "Sin reporte"],
+    acceso_bloqueado: ["Acceso por coordinar", "Acceso por coordinar"],
+  }[primary?.type] || [subject, "Partida lista"];
+  const short = publicText(title).replace(/…|\.{3,}/g, "").trim();
+  return short && short.length <= 28 ? short : fallback;
+}
+
 function makeCard(item, commitment, issues, id, actors) {
   const primary = issues[0];
   const blockedBy = issues.length === 1 ? primary.blockedBy ?? null : null;
@@ -160,14 +193,12 @@ function makeCard(item, commitment, issues, id, actors) {
   const options = primary ? [OPTIONS[primary.type], [
     "Revisar el orden de las partidas", "Permite avanzar en otro frente", "Hay que coordinar el cambio con las cuadrillas",
   ]].map(([text, pro, contra], index) => ({ text, pro, contra, recommended: index === 0 })) : [];
-  const title = status === "en_riesgo" ? `Compromiso en riesgo: ${item.name}`
-    : status === "depende" ? `Acceso por coordinar: ${item.name}` : item.name;
   return {
     id,
     item_id: item.id, commitment_id: commitment?.id ?? null, front_id: item.front_id,
     status, blocked_by: blockedBy, severity,
     reasons: issues.map(({ type, proof, refs }) => ({ type, text: proof.text, refs })),
-    title: publicText(title), face_evidence: primary?.proof || schedule,
+    title: cardTitle(item, primary), face_evidence: primary?.proof || schedule,
     evidence: [...issues.map(({ proof }) => proof), schedule],
     action: whatsapp(item, commitment, primary, actors), options, state: "pendiente", history: [],
   };
@@ -180,13 +211,17 @@ export function reviewTomorrow({ items, constraints, workers, updates, commitmen
     .map((update) => normalizeUpdate(update, items, today)).filter(Boolean);
   const byTime = (a, b) => timeOf(planned.get(a)).localeCompare(timeOf(planned.get(b)));
   const links = findAccessBlocks(eligible, fronts, tomorrow, byTime);
+  const assignments = new Map();
+  const crewByItem = new Map([...eligible].sort((a, b) => a.id.localeCompare(b.id)).map((item) => [
+    item.id, crewIssues(item, planned.get(item.id), workers, tomorrow, assignments),
+  ]));
 
   return eligible.map((item) => {
     const commitment = planned.get(item.id);
     const issues = [
       ...frontIssues(item, items, todaysUpdates),
       ...constraintIssues(item, constraints, tomorrow),
-      ...crewIssues(item, commitment, workers, tomorrow),
+      ...crewByItem.get(item.id),
     ];
     if (activeOn(item, today) && !todaysUpdates.some((update) => matchesItem(update, item))) {
       issues.push(issue("sin_reporte", evidence("programa", `${item.name} debía avanzar hoy y no tiene reporte`, item.id)));

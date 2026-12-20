@@ -36,6 +36,10 @@ test("the seeded review matches the contract cards and recommends the expected c
   assert.deepEqual(standalone.map((card) => [card.item_id, card.action.to_id]), [
     ["P07", "A05"], ["P02", "A03"], ["P04", "A05"],
   ]);
+  assert.deepEqual(standalone.map((card) => card.title), [
+    "Canalización pendiente", "Llega 1 de 3 carpinteros", "Focos sin reporte",
+  ]);
+  assert.ok(cards.every(({ title }) => title && title.length <= 28 && !/…|\.{3,}/u.test(title)));
   assert.ok(standalone.every((card) => card.evidence.includes(card.face_evidence)));
   assert.deepEqual(standalone[1].reasons[0].refs, ["T02", "T03"]);
   assert.match(standalone[1].face_evidence.text, /Hugo Castro \(L\).*Iván Torres \(TR\)/);
@@ -51,6 +55,39 @@ test("raw M11 and M12 match the contract before the scene has normalized updates
   assert.equal(cards.find((card) => card.item_id === "P07").action.to_id, "A05");
 });
 
+test("a report of a worker absence does not make the front unready", () => {
+  const input = scene();
+  const update = input.updates.find((row) => row.message_id === "M11");
+  update.raw.text = "Hoy faltó Pedro";
+  const card = reviewTomorrow(input).find((row) => row.item_id === "P07");
+  assert.deepEqual(card.reasons.map(({ type }) => type), ["restriccion_pendiente"]);
+});
+
+test("a report marked not useful cannot make the front unready", () => {
+  const input = scene();
+  const update = input.updates.find((row) => row.message_id === "M11");
+  update.useful_for_decisions = false;
+  const card = reviewTomorrow(input).find((row) => row.item_id === "P07");
+  assert.deepEqual(card.reasons.map(({ type }) => type), ["restriccion_pendiente"]);
+});
+
+test("simultaneous commitments cannot both count the same present worker", () => {
+  const { today, tomorrow } = scene();
+  const items = ["P-one", "P-two", "P-later"].map((id) => ({
+    id, name: "Instalación de focos", front_id: "F01", foreman_id: "A05", start: tomorrow, end: tomorrow,
+  }));
+  const commitments = items.map((item, index) => ({
+    id: `K-${item.id}`, item_id: item.id, people: 1, date: tomorrow, start_time: index === 2 ? "09:00" : "08:00",
+  }));
+  const workers = [{ id: "T01", name: "Jorge Muñoz", foreman_id: "A05", days: { [tomorrow]: "P" } }];
+  const cards = reviewTomorrow({
+    items, constraints: [], workers, updates: [], commitments, fronts: [], actors: [], today, tomorrow,
+  });
+  assert.deepEqual(cards.map(({ item_id, status, reasons }) => [item_id, status, reasons.map(({ type }) => type)]), [
+    ["P-two", "en_riesgo", ["cuadrilla_incompleta"]], ["P-one", "listo", []], ["P-later", "listo", []],
+  ]);
+});
+
 test("M11 text alone detects the unfinished predecessor only on the local report day", () => {
   const input = scene();
   const update = input.updates.find((row) => row.message_id === "M11");
@@ -63,7 +100,7 @@ test("M11 text alone detects the unfinished predecessor only on the local report
   assert.equal(card.reasons[0].type, "frente_no_listo");
   assert.deepEqual(card.reasons[0].refs, ["M11", "P06"]);
   assert.equal(card.face_evidence.ref, "M11");
-  assert.match(card.title, /compromiso en riesgo/i);
+  assert.match(card.reasons[0].text, /compromiso en riesgo/i);
   assert.match(card.face_evidence.text, /compromiso en riesgo/);
   assert.doesNotMatch(JSON.stringify(card), /\bfallas?\b/i);
 
