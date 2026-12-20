@@ -84,14 +84,16 @@ export function clashes(self, openPrs) {
   const found = [];
   for (const other of openPrs) {
     if (other.number >= self.number || below.has(other.number)) continue;
-    if (!bases.has(stackBottom(other, byHead).baseRefName)) continue;
     if (stackBelow(other, byHead).has(self.number)) continue;
+    // An older PR on a base no open PR heads may list main's later changes as its own files
+    // (GitHub diffs against the stale base): report the overlap as a warning, not a failure.
+    const stale = !bases.has(stackBottom(other, byHead).baseRefName);
     const shared = new Set();
     for (const b of pathsOf(other)) for (const a of mine) {
       const hit = overlap(a, b);
       if (hit) shared.add(hit);
     }
-    if (shared.size) found.push({ ...other, shared: [...shared].sort() });
+    if (shared.size) found.push({ ...other, shared: [...shared].sort(), stale });
   }
   return found;
 }
@@ -110,7 +112,14 @@ function main([selfFile, openFile]) {
   for (const line of missing) {
     console.log(`::error title=Plantilla del PR::Falta la línea ${line} en el cuerpo del PR #${self.number}, o tiene el texto de ejemplo de .github/pull_request_template.md.${line === 'Hilo:' ? ' Pon el link al hilo (https://discord.com/channels/<servidor>/<hilo>), no el de un mensaje; "sin hilo" no sirve.' : ''}`);
   }
-  const found = clashes(self, openPrs);
+  const all = clashes(self, openPrs);
+  const byHead = headsOf(self, openPrs);
+  for (const pr of all.filter((p) => p.stale)) {
+    const bottom = stackBottom(pr, byHead);
+    const repo = process.env.GITHUB_REPOSITORY || '<repo>';
+    console.log(`::warning title=Posible choque con base huérfana::El PR #${pr.number} «${pr.title}» comparte archivos con este PR (${pr.shared.join(', ')}), pero su pila termina en ${bottom.baseRefName}, que no es la rama de un PR abierto: GitHub puede contar cambios de main como suyos. Si esa base ya se mergeó, cambia la base del PR #${bottom.number} a main (gh api -X PATCH repos/${repo}/pulls/${bottom.number} -f base=main) y vuelve a correr este check.`);
+  }
+  const found = all.filter((p) => !p.stale);
   if (!found.length) {
     console.log('Sin choques con PRs abiertos anteriores.');
     return missing.length ? 1 : 0;

@@ -46,9 +46,10 @@ test('a chain of three stacked PRs does not clash, and a PR outside it still doe
   assert.deepEqual(numbers(clashes(c, [a, b, outside])), [29]);
 });
 
-test('an older PR on a base that no open PR heads does not hold files against a PR into main', () => {
+test('an older PR on a base that no open PR heads is reported as stale, not as a clash', () => {
   const stale = pr(44, { files: ['docs/agents/discord-swarm.md'], base: 'rama-mergeada' });
-  assert.deepEqual(clashes(pr(81, { files: ['docs/agents/discord-swarm.md'] }), [stale]), []);
+  const found = clashes(pr(81, { files: ['docs/agents/discord-swarm.md'] }), [stale]);
+  assert.deepEqual(found.map((p) => [p.number, p.stale]), [[44, true]]);
 });
 
 test('a PR on a base that no open PR heads still clashes with an older PR into main', () => {
@@ -133,4 +134,12 @@ test('the CLI still checks when called through a symlink', () => {
     [pr(19, { files: ['tools/discord-mcp/inbox.mjs'] })], link);
   assert.equal(status, 1);
   assert.match(stdout, /Choque de archivos/);
+});
+
+test('the CLI warns, without failing, about an overlap with an older PR on an orphan base', () => {
+  const stale = pr(44, { files: ['docs/agents/discord-swarm.md'], base: 'rama-mergeada' });
+  const { status, stdout } = runCli(pr(81, { body: filled, files: ['docs/agents/discord-swarm.md'] }), [stale]);
+  assert.equal(status, 0);
+  assert.match(stdout, /::warning title=Posible choque con base huérfana::El PR #44 .*docs\/agents\/discord-swarm\.md.*rama-mergeada.*pulls\/44 -f base=main/);
+  assert.doesNotMatch(stdout, /::error/);
 });
