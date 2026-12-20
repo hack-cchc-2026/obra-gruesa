@@ -7,6 +7,7 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanDecisions } from "../lib/aceptar.mjs";
+import { reviewedRisks } from "../lib/manana.mjs";
 import { planningComments } from "../lib/recomendar.mjs";
 
 // The slack forecast and the day's plan live with the page (web/holguras.js, web/plan-dia.js) so Programa and
@@ -55,7 +56,7 @@ const sameDecisions = (a = {}, b = {}) => {
 };
 // The cards made only from the other sources, as the page builds them from the orchestrator's revisiones
 // (app.js cardFromRevision): no change of the walkthrough behind them.
-const reportCards = (revisiones = []) => revisiones.filter((r) => !r.change_id).map((r) => ({ id: r.id, item_id: r.item_id ?? null, to: r.cambio?.a ?? null }));
+const reportCards = (revisiones = []) => revisiones.filter((r) => !r.change_id).map((r) => ({ id: r.id, item_id: r.item_id ?? null, to: r.cambio?.a ?? null, avance_pct: r.avance_pct }));
 
 /**
  * reporteDiario({ obra, state, fuentes, vigentes, decisiones, observaciones }) → the report's data.
@@ -108,7 +109,7 @@ export function reporteDiario({ obra, state = {}, fuentes = {}, vigentes = {}, d
   const partidas = (f?.rows ?? []).filter((r) => r.update).map((r) => ({
     id: r.item.id, nombre: r.item.name, frente: front(r.item.front_id)?.name ?? null,
     responsable: actor(r.item.responsible_id)?.name ?? null,
-    planificado: r.planned, visto: r.actual, informado: r.item.reported_progress ?? null,
+    planificado: r.planned, visto: r.actual, informado: r.update.rejected ? null : r.update.reported_progress ?? r.item.reported_progress ?? null,
     estado: r.update.rejected ? "Rechazado hoy" : r.update.por_revisar ? "Por revisar" : MARK[r.update.mark] ?? "Sin sello",
     por_fuentes: Boolean(r.update.report_id),
   }));
@@ -131,7 +132,8 @@ export function reporteDiario({ obra, state = {}, fuentes = {}, vigentes = {}, d
       .map((p) => ({ partida: item(p.item_id)?.name ?? "Partida", texto: `${CASO[p.caso] ?? ""}${p.meta ? ` Meta: ${sentence(p.meta)}` : ""}`.trim() })),
   ];
 
-  const avisos = (state.manana ?? [])
+  const avisos = (reviewedRisks({ obra, changes: state.changes ?? [], plan: state.plan_update, risks: state.manana, decisions: decided,
+    observaciones: observaciones.filter((o) => o.agente === "whatsapp" && !o.simulado) }) ?? [])
     .filter((a) => a.status !== "listo")
     .map((a) => ({
       partida: item(a.item_id)?.name ?? "Partida", estado: MANANA[a.status] ?? a.status,

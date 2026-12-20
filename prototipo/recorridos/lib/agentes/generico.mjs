@@ -2,6 +2,7 @@
 // of section 2. The model reads the file with the ficha's instructions; code builds the observations.
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FuenteInvalida } from "../fuentes.mjs";
@@ -84,8 +85,18 @@ async function leerEntrada(entrada) {
   const ext = path.extname(archivo).toLowerCase();
   const contenido = entrada.contenido != null ? Buffer.from(entrada.contenido) : entrada.archivo ? await fs.readFile(entrada.archivo) : null;
   if (!contenido?.length) throw new FuenteInvalida(`El archivo ${archivo} llegó vacío.`);
-  if (!TEXTO.has(ext) && !entrada.archivo) throw new Error(`generico: ${archivo} needs entrada.archivo, a path on disk`);
   return { archivo, ext, contenido, texto: TEXTO.has(ext) ? contenido.toString("utf8").slice(0, MAX_TEXTO) : null };
+}
+
+async function withAttachment(ext, contenido, read) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "recorridos-fuente-"));
+  try {
+    const file = path.join(dir, `adjunto${ext}`);
+    await fs.writeFile(file, contenido);
+    return await read(file);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 }
 
 /** agenteDesdeFicha(ficha) → { agente, procesar }, the same interface as a module of lib/agentes/. */
@@ -121,9 +132,10 @@ export function agenteDesdeFicha(ficha) {
     paso(`Recibí ${archivo}.`);
 
     const prompt = `Qué busca este agente (${ficha.nombre}):\n${ficha.instrucciones}\n\n${contextoObra(ctx.obra)}\n\nArchivo: ${archivo}\n${texto != null ? `Contenido:\n${texto}` : "El archivo va adjunto."}`;
-    const images = texto != null ? [] : [entrada.archivo];
     paso(`Leo ${archivo} con el modelo.`);
-    const answer = await ctx.ask({ system: SYSTEM, prompt, images, schema: SCHEMA, cacheKey: `agente-${ficha.tipo}-${hashKey(SYSTEM, prompt, huella)}` });
+    const read = (file) => ctx.ask({ system: SYSTEM, prompt, images: file ? [file] : [], schema: SCHEMA, cacheKey: `agente-${ficha.tipo}-${hashKey(SYSTEM, prompt, huella)}` });
+    const answer = texto != null || entrada.archivo ? await read(texto != null ? null : entrada.archivo)
+      : await withAttachment(ext, contenido, read);
 
     const evidencia = IMAGEN.has(ext) ? "foto" : ext === ".csv" ? "fila" : "documento";
     const { observaciones, descartadas } = armarObservaciones(answer.observaciones ?? [], { ficha, fuente, clave, obra: ctx.obra, evidencia });

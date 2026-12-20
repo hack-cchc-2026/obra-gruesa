@@ -2,8 +2,9 @@
 
 El recorrido en video no es la única fuente. Esta pestaña junta lo que llega de la obra durante el
 día: el WhatsApp del equipo, fotos sueltas, órdenes de compra, planos, la carta Gantt y la
-planificación del día. Todo menos el video es **simulado** y la pantalla lo rotula así. Nada aquí
-llama a un modelo.
+planificación del día. Los archivos de ejemplo se rotulan como simulados. El video subido y el
+texto ingresado o importado desde WhatsApp son fuentes reales de la revisión. El chat de demo no
+está conectado a Meta: no recibe ni envía mensajes de la aplicación WhatsApp.
 
 Archivos:
 
@@ -17,7 +18,8 @@ Archivos:
 | Ruta | Qué hace |
 |---|---|
 | `GET /api/fuentes` | Devuelve el payload completo. |
-| `POST /api/fuentes` | Agrega una fuente simulada. Acepta JSON `{ tipo, nombre, formato? }` o el archivo en el cuerpo con `?nombre=…&tipo=…`. Sin `tipo`, lo deduce del nombre. Responde el payload completo. |
+| `POST /api/fuentes` | Agrega una fuente. Acepta JSON `{ tipo, nombre, formato? }` o el archivo en el cuerpo con `?nombre=…&tipo=…`. Sin `tipo`, lo deduce del nombre. |
+| `POST /api/fuentes/whatsapp` | Recibe `{ texto, actor_id?, item_id? }` y publica el mensaje en Fuentes y la revisión. |
 | `POST /api/fuentes/ejemplo` | Carga el set de ejemplo completo (todos los tipos salvo el video). Cargarlo dos veces no duplica nada. |
 | `DELETE /api/fuentes` | Vacía las fuentes. |
 | `GET /api/fuentes/media/<archivo>.svg` | Sirve las fotos simuladas del set. |
@@ -28,15 +30,16 @@ Archivos:
   agrega como fuente `video` (`id: video-<recorrido>`, `simulado: false`). El video no trae
   evidencias: sus cambios siguen viniendo del flujo del recorrido.
 - `POST /api/reiniciar` también vacía las fuentes. Las fuentes viven en memoria: el servidor no
-  guarda estado entre reinicios, salvo `data/estado.json` al aceptar el programa.
+  restaura el estado entre reinicios. Los videos subidos se guardan en `data/subidas/`. Al aceptar
+  el programa, se guardan también las fuentes, revisiones, decisiones y riesgos en `data/estado.json`.
 - Un tipo desconocido, un video por esta ruta o un archivo vacío responden 400 con `mensaje`.
 
-### Qué hace cada subida (lectura simulada)
+### Qué hace cada subida
 
 | Tipo | Se detecta por | Resultado |
 |---|---|---|
 | `video` | `.mp4`, `.mov`, `.m4v`, `.webm` | No pasa por `/api/fuentes`: la pestaña llama `onVideo(file)`. |
-| `whatsapp` | `.txt`, `.zip`, `.opus`, `.ogg`, `.m4a` | Carga los mensajes del chat de ejemplo con sus evidencias. |
+| `whatsapp` | `.txt` UTF-8 | Lee el contenido de un chat exportado sin archivos o un texto simple. Las observaciones se asocian a partidas por ID o nombre exacto. |
 | `planificacion` | nombre con "planific" | Carga la planificación de ejemplo y fija `planificacion`. |
 | `gantt` | `.xlsx`, `.xls`, `.csv`, `.mpp` | Fuente con el resumen de ejemplo, sin evidencias. |
 | `orden_compra` | `.pdf` | Fuente con el resumen de ejemplo, sin evidencias. |

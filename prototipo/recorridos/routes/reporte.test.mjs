@@ -27,6 +27,20 @@ const vigentes = {
 };
 const state = { plan_update, manana, changes: [], aceptado: null };
 
+test("rejecting the first-floor access reading clears its reported percentage and crew alert", () => {
+  const draft = reporteDiario({ obra, state });
+  const rejected = reporteDiario({ obra, state, decisiones: { C08: "rechazado" } });
+  const cleaning = obra.items.find((i) => i.id === "P05").name;
+  assert.match(draft.avisos.find((a) => a.partida === cleaning).motivo, /acceso del 1er piso/);
+  assert.equal(draft.partidas.find((p) => p.id === "P14").informado, 100);
+  const remaining = rejected.avisos.find((a) => a.partida === cleaning);
+  assert.equal(remaining.estado, "Depende de otra partida");
+  assert.doesNotMatch(remaining.motivo, /acceso del 1er piso/);
+  assert.equal(remaining.para, null);
+  const row = rejected.partidas.find((p) => p.id === "P14");
+  assert.deepEqual([row.estado, row.visto, row.informado], ["Rechazado hoy", null, null]);
+});
+
 test("the page's decisions arrive as id:decision pairs and anything else is dropped", () => {
   assert.deepEqual(parseDecisiones("C01:aceptado,C05:rechazado,fuentes-P06:por_revisar"), { C01: "aceptado", C05: "rechazado", "fuentes-P06": "por_revisar" });
   assert.deepEqual(parseDecisiones("C01:borrado,<x>:aceptado,C02"), {});

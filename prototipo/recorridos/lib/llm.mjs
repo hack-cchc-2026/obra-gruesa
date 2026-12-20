@@ -58,6 +58,20 @@ export async function ask({ system, prompt, images = [], schema, cacheKey }) {
   return result.answer;
 }
 
+export function apiUserMessage(prompt, images) {
+  const content = [
+    ...images.map((path) => {
+      const media_type = mediaType(path);
+      return {
+        type: media_type === "application/pdf" ? "document" : "image",
+        source: { type: "base64", media_type, data: readFileSync(path).toString("base64") },
+      };
+    }),
+    { type: "text", text: prompt },
+  ];
+  return { role: "user", content };
+}
+
 async function askApi({ system, prompt, images, schema }) {
   let Anthropic;
   try {
@@ -66,18 +80,11 @@ async function askApi({ system, prompt, images, schema }) {
     throw new LlmUnavailable(`ANTHROPIC_API_KEY está definida pero falta el paquete @anthropic-ai/sdk (${err.code || err.message})`);
   }
   const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 2 });
-  const content = [
-    ...images.map((path) => ({
-      type: "image",
-      source: { type: "base64", media_type: mediaType(path), data: readFileSync(path).toString("base64") },
-    })),
-    { type: "text", text: prompt },
-  ];
   const response = await client.beta.messages.create({
     model: API_MODEL,
     max_tokens: 4000,
     system,
-    messages: [{ role: "user", content }],
+    messages: [apiUserMessage(prompt, images)],
     output_config: { effort: "medium", format: { type: "json_schema", schema } },
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
@@ -139,7 +146,7 @@ function parseJsonText(text) {
 
 function mediaType(path) {
   const ext = extname(path).toLowerCase();
-  return { ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" }[ext] || "image/jpeg";
+  return { ".pdf": "application/pdf", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif" }[ext] || "image/jpeg";
 }
 
 function run(cmd, args, { input, cwd, timeout }) {

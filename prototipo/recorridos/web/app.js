@@ -129,6 +129,7 @@ function reviewCards(changes, planItems, evidencias = [], evidenceSignal) {
       id: `fuentes-${id}`, kind: "partida", source: "fuentes", item_id: id, front_id: item(id)?.front_id,
       verdict: { terminado: "avance", avance: "avance", problema: "retroceso", sin_avance: "sin_cambio" }[signal],
       to: { terminado: "terminado", avance: "en_curso" }[signal] ?? null, before: null, after: null,
+      ...(signal === "avance" && top.avance_pct != null && { avance_pct: top.avance_pct }),
     };
   });
   return [...list, ...extra];
@@ -196,6 +197,7 @@ const cardFromRevision = (r) => ({
   id: r.id, kind: r.constraint_id ? "restriccion" : "partida", source: "fuentes", item_id: r.item_id ?? null,
   constraint_id: r.constraint_id ?? null, front_id: r.front_id ?? item(r.item_id)?.front_id ?? null,
   verdict: r.cambio?.a ? "avance" : "sin_cambio", to: r.cambio?.a ?? null, before: null, after: null,
+  avance_pct: r.avance_pct,
 });
 function reviewList() {
   const local = reviewCards(S.changes, S.plan_update?.items, evidencias(), R?.evidenceSignal);
@@ -738,8 +740,19 @@ function uploadFile(file) {
   xhr.open("POST", `/api/recorridos?nombre=${encodeURIComponent(file.name)}`);
   xhr.upload.onprogress = (e) => { if (e.lengthComputable) { const p = Math.round((100 * e.loaded) / e.total); setLoad("busy", { bar: p, msg: "Subiendo el video", small: `${p} %` }); } };
   xhr.upload.onload = () => setLoad("busy cutting", { bar: 0, msg: "Cortando en cuadros con ffmpeg", small: "" });
-  xhr.onload = () => { if (xhr.status >= 300) failure(JSON.parse(xhr.responseText).mensaje); };
-  xhr.onerror = () => failure("No se pudo subir el video. Revisa que el servidor siga corriendo.");
+  xhr.onload = () => {
+    if (xhr.status < 300) return;
+    let msg = "No se pudo subir el video.";
+    try { msg = JSON.parse(xhr.responseText).mensaje || msg; } catch (error) { console.warn(error.message); }
+    S.loading = false;
+    renderRevisiones(false);
+    failure(msg);
+  };
+  xhr.onerror = () => {
+    S.loading = false;
+    renderRevisiones(false);
+    failure("No se pudo subir el video. Revisa que el servidor siga corriendo.");
+  };
   xhr.send(file);
 }
 async function useExample() {
@@ -759,9 +772,8 @@ function failure(msg, kind = "") {
 
 const toast = (msg) => failure(msg, "info");
 
-function addTodayFrame(f, animate) {
-  const i = S.frames.length - 1;
-  $("#mosaic").insertAdjacentHTML("beforeend", `<div class="m-tile ${animate ? "drop-in" : ""}" data-i="${i}"><img src="${frameUrl(S.run.id, f.file)}" alt=""></div>`);
+function addTodayFrame(f, i, animate) {
+  $("#mosaic").insertAdjacentHTML("beforeend", `<div class="m-tile read ${animate ? "drop-in" : ""}" data-i="${i}"><img src="${frameUrl(S.run.id, f.file)}" alt=""></div>`);
 }
 function scanShow(frameT, obs) {
   const img = $("#scan-img");
@@ -780,43 +792,34 @@ function obsLabel(o) {
   if (o.kind === "fuera_de_programa") return `Fuera de programa · ${observationText(o.observed)}`;
   return `${front(o.front_id).name} · ${observationText(o.observed)}`;
 }
-let scanTimer = null;
 function startBatchScan() {
-  clearInterval(scanTimer);
   if (S.front_states || S.readIdx >= S.frames.length) return;
   const batch = S.frames.slice(S.readIdx, S.readIdx + 8);
   const totalBatches = Math.ceil(S.frames.length / 8);
   $("#scanner").className = "scanner reading";
   $("#scan-state").textContent = `Leyendo ${mmss(batch[0].t)} a ${mmss(batch.at(-1).t)}`;
   $("#scan-batch").textContent = `Lote ${S.batches + 1} de ${totalBatches}`;
-  $$(".m-tile.reading").forEach((t) => t.classList.remove("reading"));
-  batch.forEach((_, k) => $(`.m-tile[data-i="${S.readIdx + k}"]`)?.classList.add("reading"));
-  let k = 0;
-  const tick = () => { scanShow(batch[k % batch.length].t); k++; };
-  tick();
-  scanTimer = setInterval(tick, 190);
 }
-function onLote({ frames, observaciones }, live) {
-  clearInterval(scanTimer);
+function onLote({ frames, observaciones, cuadros = [] }, live) {
   S.batches++;
+  const publicTimes = new Set(cuadros.filter((f) => f.private === false).map((f) => f.t));
   for (const t of frames) {
+    if (!publicTimes.has(t)) continue;
     const i = S.frames.findIndex((f) => f.t === t);
-    const tile = $(`.m-tile[data-i="${i}"]`);
-    tile?.classList.remove("reading");
-    tile?.classList.add("read");
+    if (i !== -1) addTodayFrame(S.frames[i], i, live);
   }
   S.readIdx = Math.max(S.readIdx, S.frames.findIndex((f) => f.t === frames.at(-1)) + 1);
   for (const o of observaciones) {
     S.obs.push(o);
     const i = S.frames.findIndex((f) => f.t === o.frame_t);
     $(`.m-tile[data-i="${i}"]`)?.classList.add("hit");
-    addObs(o, live);
+    addObs(o, live, publicTimes.has(o.frame_t));
     S.frontHits.add(o.front_id);
   }
   updatePlanReadings();
   updateReadCounts();
   setLoad("busy reading", { bar: S.frames.length ? (100 * S.readIdx) / S.frames.length : 0, msg: "Leyendo cada cuadro", small: `${S.readIdx} de ${S.frames.length}` });
-  const best = observaciones.filter((o) => o.box && !BEDROOM_FRONTS.has(o.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
+  const best = observaciones.filter((o) => publicTimes.has(o.frame_t) && o.box && !BEDROOM_FRONTS.has(o.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
   if (best && live) {
     $("#scanner").className = "scanner";
     $("#scan-state").textContent = `${front(best.front_id).name}: ${STATE_LABEL[best.state].toLowerCase()}`;
@@ -825,9 +828,9 @@ function onLote({ frames, observaciones }, live) {
   } else if (live) startBatchScan();
   renderTabbar();
 }
-function addObs(o, live) {
+function addObs(o, live, publicFrame) {
   const feed = $("#feed");
-  const shot = BEDROOM_FRONTS.has(o.front_id) || !o.box
+  const shot = !publicFrame || BEDROOM_FRONTS.has(o.front_id) || !o.box
     ? `<div class="shot nofoto" style="width:40px;height:72px;border-radius:6px">${icon(BEDROOM_FRONTS.has(o.front_id) ? "bed" : "eyeoff", 18)}</div>`
     : shotHtml({ walkthrough_id: S.run.id, frame: fileForT(o.frame_t), box: o.box }, 40, 72, { anim: false, frontId: o.front_id, color: o.state === "en_curso" ? VERDICT.sin_cambio.color : VERDICT.avance.color });
   const what = o.kind === "restriccion" ? constraint(o.constraint_id)?.description : o.kind === "partida" ? item(o.item_id).name : o.kind === "fuera_de_programa" ? "Fuera de programa" : front(o.front_id).name;
@@ -842,8 +845,6 @@ function updateReadCounts() {
   $("#obs-count").textContent = S.obs.length ? `${S.obs.length} observaciones` : "";
 }
 function onListo() {
-  clearInterval(scanTimer);
-  $$(".m-tile").forEach((t) => { t.classList.remove("reading"); t.classList.add("read"); });
   S.readIdx = S.frames.length;
   S.frontHits = new Set(S.front_states.filter((s) => s.state !== "no_visto").map((s) => s.front_id));
   const best = S.front_states.filter((s) => s.box && s.frame && !BEDROOM_FRONTS.has(s.front_id)).sort((a, b) => b.confidence - a.confidence)[0];
@@ -909,6 +910,7 @@ function sourcesOf(c) {
     change: c, evidence: cardEvidence(c), sources: S.fuentes, obra: S.obra,
     itemId: c.item_id || constraint(c.constraint_id)?.item_id || programItemOf(c)?.id,
     frame: c.after?.frame && frameUrl(c.after.walkthrough_id, c.after.frame),
+    video: S.fuentes.fuentes.find((f) => f.id === "video-" + S.run?.id)?.media,
     time: mmss(c.after?.frame_t || 0), observed: observationText(c.observed_after)
   });
 }
@@ -952,7 +954,7 @@ function renderReviewCard(animate) {
   wipe.classList.toggle("no-frames", !hasFrames);
   wipe.classList.toggle("source-only", !hasFrames);
   wipe.style.setProperty("--mc", v.color);
-  const before = changeLabel(c, "before"), after = changeLabel(c, "after");
+  const before = hasFrames && changeLabel(c, "before"), after = hasFrames && changeLabel(c, "after");
   $("#wipe-before").innerHTML = hasFrames ? shotHtml(c.before, W, H, { color: "#d9d3c3", label: before.label, anim: animate, frontId: c.front_id }) : "";
   $("#wipe-after").innerHTML = hasFrames
     ? shotHtml(c.after, W, H, { color: v.color, label: after.label, sub: after.sub, anim: animate, frontId: c.front_id, align: "right" })
@@ -1238,7 +1240,7 @@ function renderGanttMain(animate) {
       } else if (pi && !pi.rejected && !pi.por_revisar) {
         h += `<div class="g-seen dashed" style="width:100%"></div>`;
       }
-      const rep = pi?.reported_progress ?? it.reported_progress;
+      const rep = pi?.rejected ? null : pi?.reported_progress ?? it.reported_progress;
       if (pi && rep !== null && rep !== undefined) {
         const rx = clamp(fullX0 + (rep / 100) * (fullX1 - fullX0) - x0 - 4, 1, x1 - x0 - 6);
         h += `<span class="g-rep" style="left:${rx}px" title="Informado ${rep} %"></span>`;
@@ -1253,7 +1255,7 @@ function renderGanttMain(animate) {
         stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
         after = Math.max(sx + 26, x1 + 8);
       }
-      const rep = pi.reported_progress ?? it.reported_progress;
+      const rep = pi.rejected ? null : pi.reported_progress ?? it.reported_progress;
       let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
@@ -1336,16 +1338,21 @@ function showStampPop(btn) {
 // Internal ids such as (P03) or (R07) are dropped from texts a person reads.
 const cleanText = (t) => String(t || "").replace(/\s*\((?:[PRKMCA]\d{2}(?:,\s*)?)+\)/g, "").trim();
 const AVISO_ORDER = { en_riesgo: 0, confirmar: 1, depende: 2 };
-const avisos = () => (S.manana || []).filter((m) => m.status in AVISO_ORDER).sort((a, b) => AVISO_ORDER[a.status] - AVISO_ORDER[b.status]);
+let reviewedRisks;
+const tomorrowCards = () => S.plan_update && S.manana
+  ? reviewedRisks({ obra: S.obra, changes: S.changes ?? [], plan: S.plan_update, risks: S.manana, decisions: S.decisions,
+    observaciones: evidencias().filter((e) => e.tipo === "whatsapp" && e.simulado === false) })
+  : S.manana ?? [];
 function headline(m) {
   if (!m.reasons.length) return item(m.item_id).name;
+  if (m.reasons[0].type === "bloqueo_informado") return m.reasons[0].text;
   if (m.reasons[0].type === "doble_asignacion") {
     const other = m.reasons[0].refs.map((id) => item(id)?.name).filter(Boolean);
     return `La cuadrilla también tiene a cargo ${other.join(" y ")}.`;
   }
   return cleanText(m.reasons[0].text.split(":")[0]);
 }
-const followTarget = (m) => (m.follow.length ? m : S.manana.find((x) => x.id === m.blocked_by && x.follow.length));
+const followTarget = (m, cards) => (m.follow.length ? m : cards.find((x) => x.id === m.blocked_by && x.follow.length));
 const msgFor = (mananaId, toId) => S.seguimiento.find((s) => s.manana_id === mananaId && s.to_id === toId);
 function renderSide() {
   const el = $("#side");
@@ -1457,13 +1464,14 @@ async function attendanceAction(crew, worker, photo) {
 }
 
 function renderTomorrow() {
-  const av = avisos().map((m) => {
+  const cards = tomorrowCards();
+  const av = cards.filter((m) => m.status in AVISO_ORDER).sort((a, b) => AVISO_ORDER[a.status] - AVISO_ORDER[b.status]).map((m) => {
     const st = STATUS[m.status];
-    const target = followTarget(m);
+    const target = followTarget(m, cards);
     const sent = target ? target.follow.filter((f) => msgFor(target.id, f.to_id)) : [];
     const allSent = target && sent.length >= target.follow.length;
     const replied = allSent && sent.every((f) => msgFor(target.id, f.to_id).reply);
-    const blocker = m.status === "depende" && S.manana.find((x) => x.id === m.blocked_by);
+    const blocker = m.status === "depende" && cards.find((x) => x.id === m.blocked_by);
     const sub = blocker ? `Depende de ${item(blocker.item_id).name.toLowerCase()}` : headline(m);
     const recipient = target && actor(target.follow[0].to_id);
     const team = recipient?.specialty || recipient?.role.split(" (")[0];
@@ -1472,7 +1480,7 @@ function renderTomorrow() {
       : `<button class="aviso-btn" data-wa="${target.id}">${icon("whatsapp", 20)}<span>Seguir<small>${esc(team)}</small></span></button>`;
     return `<div class="aviso" style="--kc:${st.kc};--kc-ink:${st.ink}"><div class="av-main"><span class="av-st"><i></i>${st.label}</span><b>${esc(item(m.item_id).name)}</b><small>${esc(sub)}</small></div>${btn}</div>`;
   });
-  $("#v-manana").innerHTML = tomorrowView(S.obra, programPlan(), S.decisions, S.manana, {
+  $("#v-manana").innerHTML = tomorrowView(S.obra, programPlan(), S.decisions, cards, {
     esc, dayLabel, icon, changes: S.changes, confirmed: Boolean(S.aceptado),
   }) + attendanceSection() +
     `<section class="sl avisos"><h3>${icon("whatsapp", 18)}Avisos para hoy<b>${av.length}</b></h3>
@@ -1493,14 +1501,14 @@ function closePhone() {
   $("#sheet").hidden = true;
 }
 function followCard(id) {
-  const m = S.manana.find((x) => x.id === id);
+  const m = tomorrowCards().find((x) => x.id === id);
   if (!m?.follow.length) return;
   const next = m.follow.findIndex((f) => !msgFor(m.id, f.to_id));
   openPhone(m.id, next < 0 ? 0 : next);
 }
 function renderPhone(anim = true) {
   const el = $("#phone");
-  const m = S.manana.find((x) => x.id === S.phone.mananaId);
+  const m = tomorrowCards().find((x) => x.id === S.phone.mananaId);
   const f = m.follow[S.phone.idx];
   const who = actor(f.to_id);
   const msg = msgFor(m.id, f.to_id);
@@ -1527,10 +1535,10 @@ function renderPhone(anim = true) {
   });
 }
 async function sendPhone() {
-  const m = S.manana.find((x) => x.id === S.phone.mananaId);
+  const m = tomorrowCards().find((x) => x.id === S.phone.mananaId);
   const f = m.follow[S.phone.idx];
   $("#ph-send").disabled = true;
-  const r = await fetch("/api/seguir", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ manana_id: m.id, to_id: f.to_id }) });
+  const r = await fetch("/api/seguir", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ manana_id: m.id, to_id: f.to_id, decisiones: S.decisions }) });
   const body = await r.json();
   if (!r.ok) return failure(body.mensaje);
   body.mensaje.text = $("#ph-input")?.value || body.mensaje.text;
@@ -1546,7 +1554,7 @@ async function sendPhone() {
   if (S.tab === "manana") renderTomorrow();
 }
 async function simulateReply() {
-  const m = S.manana.find((x) => x.id === S.phone.mananaId);
+  const m = tomorrowCards().find((x) => x.id === S.phone.mananaId);
   const msg = msgFor(m.id, m.follow[S.phone.idx].to_id);
   $("#ph-reply").disabled = true;
   $("#ph-wait")?.remove();
@@ -1597,6 +1605,7 @@ function renderSummary() {
     <div class="panel-h"><b>Cambios del día</b><span>${plural(list.length, "cambio", "cambios")}</span></div>
     <div class="dc-list">${rows}</div>
     ${planningLeftoversHtml()}
+    <button class="btn ghost" data-tab="manana">Ver acciones de mañana</button>
     ${S.aceptado
       ? `<div class="acc-done">${icon("check", 26)}<div>Programa actualizado<small>Aceptado por ${esc(actor(S.aceptado.accepted_by).name)} (OT) a las ${clockOf(S.aceptado.accepted_at)}</small></div></div>`
       : `<button class="btn primary big" id="accept-btn" ${S.accepting ? "disabled" : ""}>${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra y lo que queda por revisar mantiene su estado anterior. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
@@ -1642,12 +1651,11 @@ async function acceptPlan() {
     const button = $("#accept-btn");
     if (button) button.disabled = false;
   }
-  showTab("programa");
+  showTab("manana");
 }
 
 /* ---------- Events ---------- */
 function resetRun() {
-  clearInterval(scanTimer);
   $("#mode-cache").hidden = true;
   Object.assign(S, { run: null, frames: [], total: 0, extracted: false, readIdx: 0, batches: 0, obs: [], frontHits: new Set(), front_states: null, changes: null, plan_update: null, manana: null, seguimiento: [], aceptado: null, carriedReports: [], decisions: {}, reviewIdx: 0, deciding: false });
   plan.showModel = true;
@@ -1753,6 +1761,7 @@ function afterOrq() {
   renderTabbar();
   if (S.tab === "agentes") renderAgentes();
   if (S.tab === "revisiones" && !S.deciding) renderRevisiones(false);
+  if (S.tab === "resumen") renderSummary();
 }
 function pushLog(event, data) {
   // An event can reach both the snapshot of /api/agentes/registro and the live stream.
@@ -1803,13 +1812,11 @@ const HANDLERS = {
   "frames.extraido": (d, live) => {
     S.frames.push({ t: d.t, file: d.file });
     S.total = d.total || S.total;
-    addTodayFrame(d, live);
     const n = S.frames.length;
     const done = S.total && n >= S.total;
     if (live) {
       $("#scanner").className = "scanner cutting";
       $("#scan-state").textContent = done ? `${n} cuadros listos` : "Cortando en cuadros";
-      scanShow(d.t);
     }
     setLoad(done ? "busy done" : "busy cutting", { bar: S.total ? (100 * n) / S.total : 50, msg: done ? `${icon("check", 22)}${n} cuadros listos` : `Cuadro ${n} de ${S.total || "…"}`, small: done ? `${mmss(d.t + 2)} de video` : mmss(d.t) });
     if (done) {
@@ -1823,9 +1830,10 @@ const HANDLERS = {
     S.extracted = true;
     onLote(d, live);
   },
-  "lectura.listo": (d) => {
+  "lectura.listo": (d, live) => {
     S.front_states = d.front_states;
     onListo();
+    if (live && d.aviso) toast(d.aviso);
     renderTabbar();
   },
   "comparacion.listo": (d) => {
@@ -1876,7 +1884,7 @@ function connect() {
 async function init() {
   $$("[data-icon]").forEach((el) => (el.innerHTML = icon(el.dataset.icon, Number(el.dataset.size) || 18)));
   const st = await (await fetch("/api/estado")).json();
-  [{ tomorrowView }, schedule, panel, ag, planDia] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js"), import("./plan-dia.js")]);
+  [{ tomorrowView }, schedule, panel, ag, planDia, { reviewedRisks }] = await Promise.all([import("./manana.js"), import("./holguras.js"), import("./fuentes-panel.js"), import("./agentes.js"), import("./plan-dia.js"), import("./manana-risks.js")]);
   S.obra = st.obra;
   loadAttendance();
   S.prev = st.recorridos.find((r) => r.id === "r1");

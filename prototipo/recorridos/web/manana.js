@@ -1,8 +1,10 @@
 // The server also flags commitments outside the window. Keep those in notices only.
 export function tomorrowPlan(obra, plan, decisions, risks, { changes = [], confirmed = false } = {}) {
   const accepted = (id) => decisions[id] === "aceptado" || (confirmed && !decisions[id]);
+  const rejected = new Set();
   const updates = new Map();
   for (const row of plan?.items || []) {
+    if (row.rejected) rejected.add(row.id);
     if (row.rejected || row.por_revisar) continue;
     if (row.report_id) {
       if (accepted(row.report_id)) updates.set(row.id, row.seen_state);
@@ -35,7 +37,7 @@ export function tomorrowPlan(obra, plan, decisions, risks, { changes = [], confi
       const state = updates.get(id);
       const missing = card?.reasons.some((r) => r.type === "sin_evidencia" && r.refs.includes(id));
       if (state === "terminado") continue;
-      if (!state && !missing && previous?.reported_progress === 100) continue;
+      if (!state && !missing && !rejected.has(id) && previous?.reported_progress === 100) continue;
       const late = previous?.end <= obra.today && (state === "en_curso" ||
         state === "sin_empezar" || (!state && previous.reported_progress != null && previous.reported_progress < 100));
       blockers.push(`${late ? "Predecesora atrasada" : "Falta confirmar el término de la predecesora"} · ${previous?.name || "Partida sin identificar"}`);
@@ -46,6 +48,7 @@ export function tomorrowPlan(obra, plan, decisions, risks, { changes = [], confi
     }
     const coordination = new Set();
     for (const reason of card?.reasons || []) {
+      if (reason.type === "bloqueo_informado") blockers.push(reason.text);
       if (reason.type === "acceso_bloqueado") coordination.add("coordinar el acceso");
       if (reason.type === "doble_asignacion") coordination.add("confirmar la cuadrilla");
       if (reason.type === "adelantado_baja_confianza") coordination.add("confirmar el avance");

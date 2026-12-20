@@ -6,9 +6,10 @@ const received = new Intl.DateTimeFormat("es-CL", {
 });
 const dateLabel = iso => new Date(iso).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function cardSources({ change, evidence, sources, obra, itemId, frame, time, observed }) {
+export function cardSources({ change, evidence, sources, obra, itemId, frame, video, time, observed }) {
   const list = [];
-  if (frame) list.push({ tipo: "video", titulo: `Video · cuadro ${time}`, media: frame, texto: observed });
+  if (video) list.push({ tipo: "video", formato: "video", titulo: "Video del recorrido", media: video, poster: frame, texto: frame ? observed : null, context: !frame });
+  else if (frame) list.push({ tipo: "video", titulo: `Cuadro del recorrido · ${time}`, media: frame, texto: observed });
   const item = obra.items.find(i => i.id === itemId);
   const front = obra.fronts.find(f => f.id === change.front_id);
   for (const f of sources.fuentes) {
@@ -55,6 +56,9 @@ export function sourceContent(f, { obra, esc }) {
   if (f.formato === "audio") {
     body += f.media ? `<audio controls preload="none" src="${esc(f.media)}"></audio>` : "<p>Audio sin archivo adjunto</p>";
     if (f.transcripcion) body += `<b>Transcripción · ${esc(f.duracion_s)} s</b><p>${esc(f.transcripcion)}</p>`;
+  } else if (f.formato === "video" && f.media) {
+    const poster = f.poster ? ' poster="' + esc(f.poster) + '"' : "";
+    body += '<video controls playsinline preload="metadata" src="' + esc(f.media) + '"' + poster + '></video>';
   } else if (f.media) {
     body += `<img src="${esc(f.media)}" alt="${esc(nombreFuente(f.titulo))}">`;
   }

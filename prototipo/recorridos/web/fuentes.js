@@ -156,7 +156,29 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
         <h1>Fuentes de información</h1>
         <p>Lo que llega de la obra: el video del recorrido, fotos, documentos y los mensajes del equipo. El agente cruza todo para recomendar qué avances aceptar.</p>
       </div>
+      <span class="fz-sim">Chat de la obra · sin conexión a Meta</span>
     </header>
+
+    <section class="fz-card" aria-labelledby="fz-wsp-title">
+      <h2 id="fz-wsp-title">Mensaje de terreno</h2>
+      <form data-wsp>
+        <div class="fz-row">
+          <label class="fz-field">Quién escribe <select name="actor_id" required></select></label>
+          <label class="fz-field">Partida <select name="item_id" required></select></label>
+        </div>
+        <label class="fz-field">Mensaje <textarea name="texto" rows="2" required placeholder="Ej.: Quedó al 60 %; faltan placas."></textarea></label>
+        <button class="fz-btn primary" type="submit">Enviar al chat de la obra</button>
+      </form>
+    </section>
+
+    <details class="fz-card">
+      <summary><b>Contraste Clorinda · Antes y después</b></summary>
+      ${[["escalera", "Escalera"], ["hall", "Hall"], ["pasarela", "Pasarela"], ["patio", "Patio"]].map(([id, name]) => `
+        <figure class="fz-contrast">
+          <figcaption>${name}</figcaption>
+          ${[["r1", "Antes"], ["r2", "Después"]].map(([round, label]) => `<div><b>${label}</b><img loading="lazy" src="/api/recorridos/contraste/${round}-${id}.jpg" alt="${name} · ${label}"></div>`).join("")}
+        </figure>`).join("")}
+    </details>
 
     <div class="fz-menu" role="group" aria-label="Fuentes">
       <button type="button" class="fz-big" data-open="agregar" aria-controls="fz-p-agregar">${ICONO.agregar}<span><b>Agregar archivos</b><small>Video, fotos, documentos o un tipo nuevo</small></span></button>
@@ -167,7 +189,7 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
 
     <section class="fz-card" id="fz-p-agregar" data-panel="agregar" aria-label="Agregar archivos">
       <div class="fz-drop" data-drop>
-        <p><b>Arrastra aquí un archivo</b><span>Video (.mp4, .mov), foto (.jpg, .png), planificación, orden de compra o plano (.pdf), carta Gantt (.xlsx, .csv) o el chat exportado de WhatsApp (.txt, .zip)</span></p>
+        <p><b>Arrastra aquí un archivo</b><span>Video (.mp4, .mov), foto (.jpg, .png), planificación, orden de compra o plano (.pdf), carta Gantt (.xlsx, .csv) o el chat de WhatsApp exportado sin archivos (.txt)</span></p>
         <div class="fz-row">
           <label class="fz-field">Tipo de fuente
             <select data-tipo>
@@ -238,10 +260,12 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
     const evs = data.evidencias.filter((e) => ids.has(e.fuente_id));
     const who = persona(f.autor_id);
     const plan = f.tipo === "planificacion" && data.planificacion?.fuente_id === f.id ? data.planificacion : null;
-    return `${f.media && f.formato !== "audio" ? `<img class="fz-thumb" src="${esc(f.media)}" alt="">` : ""}
+    return `${f.media && f.tipo === "video" ? `<video class="fz-thumb" controls playsinline preload="metadata" src="${esc(f.media)}"></video>`
+      : f.media && f.formato !== "audio" ? `<img class="fz-thumb" src="${esc(f.media)}" alt="">` : ""}
       <p><b>${esc(nombreFuente(f.titulo))}</b>${who ? ` · ${esc(who.name)}` : ""}</p>
       ${f.resumen ? `<p>${esc(textoFuente(f.resumen))}</p>` : ""}
       ${mensajes.length ? `<p>${mensajes.length} ${mensajes.length === 1 ? "mensaje" : "mensajes"} del chat.</p>` : ""}
+      ${f.simulado === false && mensajes.length ? `<ul class="fz-evs">${mensajes.map((m) => `<li><b>${esc(m.titulo)}</b><p>${esc(m.texto)}</p></li>`).join("")}</ul>` : ""}
       ${plan ? `<ol class="fz-plan">${plan.items.map((p) => `<li><b>${esc(item(p.item_id)?.name ?? "Partida sin nombre")}</b><span>${esc(p.meta)}</span></li>`).join("")}</ol>` : ""}
       ${evs.length ? `<ul class="fz-evs" aria-label="Lo que dice sobre el avance">${evs.map(evidenceHtml).join("")}</ul>` : ""}`;
   }
@@ -494,10 +518,22 @@ export function mountFuentes(rootEl, { onVideo, onVideoEjemplo, onCambio } = {})
   open("agregar");
   renderList();
   renderContacts();
+  const composer = $("[data-wsp]");
+  composer.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const fields = Object.fromEntries(new FormData(composer));
+    action(composer.querySelector("button"), async () => {
+      apply(await call("/api/fuentes/whatsapp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(fields) }));
+      composer.elements.texto.value = "";
+    }, "Mensaje recibido. Ya forma parte de las fuentes de la revisión.");
+  });
   (async () => {
     try {
       const estado = await call("/api/estado");
       obra = estado.obra;
+      for (const [field, rows] of [["actor_id", obra.actors], ["item_id", obra.items]]) {
+        composer.elements[field].replaceChildren(new Option("Seleccionar", ""), ...rows.map((row) => new Option(row.name, row.id)));
+      }
       apply(await call("/api/fuentes"));
       await cargarCreados();
     } catch (e) {
