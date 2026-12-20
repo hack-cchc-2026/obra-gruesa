@@ -230,9 +230,17 @@ const GANTT_SETUP = `
 test("both Gantt views show the affected rows' Mañana follow-ups without changing the accepted plan", () => {
   const { context, elements, run } = pageContext();
   runInContext(`${GANTT_SETUP}
-    S.mana${"na"} = [
-      { id: "M1", item_id: "I1", status: "en_riesgo", reasons: [{ text: "Falta foto del frente" }], follow: [{ to_id: "A1" }] },
-      { id: "M2", item_id: "I2", status: "depende", blocked_by: "M1", follow: [] },
+    future.blocks_access = true;
+    const foco = { ...future, id: "I3", name: "Focos", blocks_access: false };
+    const aseo = { ...future, id: "I4", name: "Aseo", start: "2027-01-02", end: "2027-01-02" };
+    for (const task of [foco, aseo]) {
+      S.obra.items.push(task);
+      byId.items[task.id] = task;
+    }
+    S.manana = [
+      { id: "M1", item_id: "I1", status: "en_riesgo", reasons: [{ text: "Falta foto del frente" }, { type: "acceso_bloqueado", refs: ["I2", "I3", "I4"] }], follow: [{ to_id: "A1" }] },
+      { id: "M2", item_id: "I2", status: "depende", blocked_by: "M1", follow: [], reasons: [] },
+      { id: "M3", item_id: "I3", status: "confirmar", blocked_by: "M1", follow: [{ to_id: "A1" }], reasons: [] },
     ];
     restoreAcceptance({
       aceptado: { accepted_by: "A1", accepted_at: "2026-12-19T16:00:00Z" },
@@ -247,10 +255,18 @@ test("both Gantt views show the affected rows' Mañana follow-ups without changi
   runInContext('S.seguimiento = [{ manana_id: "M1", to_id: "A1", reply: null }]; renderGantt();', context);
   assert.match(gantt(), /Pintura<\/b>.*g-followup.*En espera.*Falta foto del frente/);
   assert.match(gantt(), /Moldaje<\/b>.*g-followup.*En espera.*Depende de pintura/);
+  assert.match(gantt(), /Moldaje<\/b>.*?class="g-bar[^"]*".*?<\/div><div class="g-notes">.*?Depende de pintura/);
   assert.match(gantt(), /data-ref="item:I2"/);
-  runInContext('S.seguimiento[0].reply = { simulated: true }; S.ganttView = "detalle"; renderGantt();', context);
+  runInContext('S.seguimiento[0].reply = { simulated: true }; renderGantt();', context);
+  for (const name of ["Focos", "Aseo"]) {
+    assert.match(gantt(), new RegExp(`${name}</b>(?:(?!class="g-row ).)*?g-followup answered.*?Con respuesta.*?Depende de pintura`));
+  }
+  runInContext('S.ganttView = "detalle"; renderGantt();', context);
   assert.match(gantt(), /Pintura<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Falta foto del frente/);
   assert.match(gantt(), /Moldaje<\/strong>\s*<small>.*\s*.*g-followup answered.*Con respuesta.*Depende de pintura/);
+  for (const name of ["Focos", "Aseo"]) {
+    assert.match(gantt(), new RegExp(`${name}</strong>(?:(?!class="schedule-row ).)*?g-followup answered.*?Con respuesta.*?Depende de pintura`, "s"));
+  }
   assert.deepEqual(run("programPlan()"), acceptedPlan);
 });
 
@@ -598,6 +614,7 @@ test("only a changed decision reopens acceptance and the next save uses the orig
   assert.deepEqual(posts[0].decisiones, { C2: "aceptado" });
   assert.deepEqual(posts[0].plan_aceptado, run("S.plan_update"));
   assert.equal(run('tabStatus("resumen").s'), "done");
+  assert.equal(run("S.tab"), "manana");
 });
 
 test("an acceptance response cannot mark a newer decision as saved", async () => {

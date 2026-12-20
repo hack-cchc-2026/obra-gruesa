@@ -66,7 +66,7 @@ const VERDICT = {
 const MARK = {
   cumplido: { glyph: "✓", word: "cumplido", color: "var(--green)" },
   no_cumplido: { glyph: "✗", word: "no cumplido", color: "var(--red)" },
-  sin_evidencia: { glyph: "?", word: "sin evidencia", color: "var(--ink-3)" },
+  sin_evidencia: { glyph: "?", word: "sin evidencia", color: "var(--ink)" },
   adelantado: { glyph: icon("arrowUp", 20), word: "adelantado", color: "var(--blue)" },
   en_plazo: { glyph: "●", word: "en plazo", color: "var(--green)" },
   fuera_de_programa: { glyph: "★", word: "fuera de programa", color: "var(--hazard)" },
@@ -1155,7 +1155,7 @@ const GROUP_LABEL = { por_revisar: "Por revisar", no_cumplido: "No cumplido", fu
 // Rows of the main view: the four groups of the day first, then the partidas still ahead in the lookahead.
 function ganttLayout() {
   const byStart = (a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
-  const ahead = (shown) => S.obra.items.filter((it) => !shown.has(it.id) && (followupFor(it.id) || (it.end >= G_START && it.start <= G_END))).sort(byStart);
+  const ahead = (shown) => S.obra.items.filter((it) => !shown.has(it.id) && (followupsFor(it.id).length || (it.end >= G_START && it.start <= G_END))).sort(byStart);
   const pu = programPlan();
   if (!pu) return { groups: null, rows: ahead(new Set()).map((it) => ({ it })) };
   const { groups } = schedule.forecast(S.obra, pu);
@@ -1187,23 +1187,17 @@ function renderGanttMain(animate) {
   const { groups, rows } = ganttLayout();
   renderMainKpis(groups);
   const n = diffDays(G_START, G_END) + 1;
-  const W = el.clientWidth, H = el.clientHeight;
+  const scroller = el.parentElement;
+  const W = el.clientWidth;
   const LW = Math.min(W < 1100 ? (innerWidth < 640 ? 190 : 290) : 400, Math.floor(W / 2));
   const pu = programPlan();
   const dw = (W - LW) / n;
-  const GH = 34;
-  // Partidas still ahead sit under a plain divider: the day groups are only the four of iteration 3.
-  const headH = (r) => (r.group === "proximas" ? 12 : GH);
-  const headsH = rows.filter((r) => r.group).reduce((a, r) => a + headH(r), 0), lines = rows.filter((r) => !r.group).length;
-  const followupHeight = 34;
-  const extraHeight = rows.filter((r) => r.it && followupFor(r.it.id)).length * followupHeight;
-  el.style.minHeight = `${56 + lines * 44 + headsH + extraHeight}px`;
-  const baseHeight = Math.max(44, Math.min(48, Math.floor((H - 54 - headsH - extraHeight) / Math.max(lines, 1))));
   const today = S.obra.today, tomorrow = S.obra.tomorrow;
   const ti = diffDays(G_START, today);
   const xOf = (iso) => LW + diffDays(G_START, iso) * dw;
   const todayX = LW + (ti + 0.5) * dw;
   el.style.setProperty("--lw", `${LW}px`);
+  el.style.setProperty("--notes-width", `${Math.min(W, Math.max(0, (scroller?.clientWidth ?? W) - 2))}px`);
 
   let h = `<div class="g-head"><div class="g-corner"><b>Partida</b><span><i class="lg-seen"></i>visto</span><span><i class="lg-rep"></i>informado</span></div>`;
   for (let i = 0; i < n; i++) {
@@ -1218,24 +1212,25 @@ function renderGanttMain(animate) {
   }
   h += `<div class="g-today" style="left:${todayX}px"></div>`;
 
-  const stamps = [];
-  let top = 0;
+  let stampIndex = 0;
+  const stampHtml = (x, mark, ref) => {
+    const m = MARK[mark];
+    return `<button class="stamp ${mark} ${animate ? "fall" : ""}" data-ref="${ref}" data-mark="${mark}" style="left:${x}px;--sc:${m.color};animation-delay:${animate ? 300 + stampIndex++ * 140 : 0}ms" aria-label="${m.word}">${m.glyph}</button>`;
+  };
+  const notesHtml = (tail, followup = "") => tail || followup
+    ? `<div class="g-notes">${tail ? `<div class="stamp-tail ${animate ? "fall" : ""}">${tail}</div>` : ""}${followup}</div>`
+    : "";
   for (const row of rows) {
-    const followup = row.it ? followupHtml(row.it.id) : "";
-    const rh = baseHeight + (followup ? followupHeight : 0);
     if (row.group) {
       h += row.group === "proximas"
-        ? `<div class="g-group proximas" style="top:${top}px;height:12px" aria-hidden="true"></div>`
-        : `<div class="g-group ${row.group}" style="top:${top}px;height:${GH}px"><b>${GROUP_LABEL[row.group]}</b><span>${row.n}</span></div>`;
-      top += headH(row);
+        ? '<div class="g-group proximas" aria-hidden="true"></div>'
+        : `<div class="g-group ${row.group}"><b>${GROUP_LABEL[row.group]}</b><span>${row.n}</span></div>`;
       continue;
     }
     if (row.unplanned) {
       const u = row.unplanned;
-      h += `<div class="g-row star" style="top:${top}px;height:${rh}px"><div class="g-lab"><b>★ Piso nuevo en el ${esc(front(u.front_id).name.replace("Hall", "hall"))}</b><span>Fuera de programa · ¿quién lo hizo? ¿es adicional?</span></div></div>`;
-      stamps.push({ x: todayX, y: top + rh / 2, mark: "fuera_de_programa", ref: `change:${u.change_id}` });
-      h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${todayX + 26}px;top:${top + rh / 2}px"><span class="sw-word" style="color:var(--hazard)">fuera de programa</span><span class="disc star">${esc(observationText(u.observed))}</span></div>`;
-      top += rh;
+      h += `<div class="g-row star"><div class="g-row-main"><div class="g-lab"><b>★ Piso nuevo en el ${esc(front(u.front_id).name.replace("Hall", "hall"))}</b><span>Fuera de programa · ¿quién lo hizo? ¿es adicional?</span></div>${stampHtml(todayX, "fuera_de_programa", `change:${u.change_id}`)}</div>`;
+      h += notesHtml(`<span class="sw-word" style="color:var(--hazard)">fuera de programa</span><span class="disc star">${esc(observationText(u.observed))}</span>`) + "</div>";
       continue;
     }
     const it = row.it;
@@ -1246,9 +1241,9 @@ function renderGanttMain(animate) {
     const libs = (pu?.constraints || []).filter((c) => constraint(c.id)?.item_id === it.id);
     const rejTitle = pi?.rejected ? ` title="Rechazado por la OT: la lectura de hoy no cuenta en el programa"` : "";
     const unstamped = !pi || MARK[pi.mark] ? "" : pi.rejected ? '<i class="g-unstamped rej">rechazado por la OT</i>' : pi.por_revisar ? '<i class="g-unstamped rev">por revisar</i>' : '<i class="g-unstamped">(sin sello)</i>';
-    h += `<div class="g-row ${dev ? "dev" : ""} ${pi?.rejected ? "rej" : ""} ${pi?.por_revisar ? "rev" : ""}" style="top:${top}px;height:${rh}px"${rejTitle}><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id)?.name || "")} · ${esc(actor(it.responsible_id)?.name || "")}</span>${unstamped}${followup}</div></div>`;
+    h += `<div class="g-row ${dev ? "dev" : ""} ${pi?.rejected ? "rej" : ""} ${pi?.por_revisar ? "rev" : ""}"${rejTitle}><div class="g-row-main"><div class="g-lab"><b title="${esc(it.name)}">${esc(it.name)}</b><span>${esc(front(it.front_id)?.name || "")} · ${esc(actor(it.responsible_id)?.name || "")}</span>${unstamped}</div>`;
     if (x1 > x0) {
-      h += `<div class="g-bar ${fullX0 < LW ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px;top:${top + rh / 2 - 11}px"${rejTitle}>`;
+      h += `<div class="g-bar ${fullX0 < LW ? "clipped" : ""}" style="left:${x0}px;width:${x1 - x0 - 4}px"${rejTitle}>`;
       if (pi && !pi.rejected && !pi.por_revisar && pi.seen_progress !== null) {
         const sx = fullX0 + (pi.seen_progress / 100) * (fullX1 - fullX0) - x0;
         const w = Math.max(0, Math.min(sx, x1 - x0 - 4));
@@ -1263,35 +1258,27 @@ function renderGanttMain(animate) {
       }
       h += `</div>`;
     }
-    let after = x1 + 6;
+    let tail = "";
     if (pi) {
       const m = MARK[pi.mark];
       if (m) {
         const sx = ti >= diffDays(G_START, it.start) && ti <= diffDays(G_START, it.end) ? todayX : clamp(todayX, x0 + 20, x1 - 20);
-        stamps.push({ x: sx, y: top + rh / 2, mark: pi.mark, ref: `item:${it.id}` });
-        after = Math.max(sx + 26, x1 + 8);
+        h += stampHtml(sx, pi.mark, `item:${it.id}`);
       }
       const rep = pi.reported_progress ?? it.reported_progress;
-      let tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
+      tail = m ? `<span class="sw-word" style="color:${m.color}">${m.word}</span>` : "";
       if (pi.discrepancy === "sobre_informado") tail += `<span class="disc over">informado ${pi.reported_progress} % · visto ${STATE_LABEL[pi.seen_state].toLowerCase()}</span>`;
       else if (pi.discrepancy === "sub_informado") tail += `<span class="disc under">${icon("arrowDown", 13).replace("ico-svg", "ico-svg up")}se ve más de lo informado (${pi.reported_progress} %)</span>`;
       else if (!pi.rejected && !pi.por_revisar && pi.seen_state === "no_visto" && rep) tail += `<span class="disc none">informado ${rep} % · sin cuadro que lo respalde</span>`;
       if (pi.report_id) tail += `<span class="disc src">${icon("check", 13)}según ${esc(reportOf(it.id)?.from || "otra fuente")}, aceptado por la OT</span>`;
-      if (tail) h += `<div class="stamp-tail ${animate ? "fall" : ""}" style="left:${after}px;top:${top + rh / 2}px">${tail}</div>`;
     }
     if (libs.length) {
-      const lx = pi ? after + 260 : x1 + 10;
-      h += `<div class="g-lib" style="left:${Math.min(lx, x1 + 10)}px;top:${top + rh / 2}px">${icon("check", 14)}${libs.map((c) => esc(constraint(c.id).description)).join(" · ")} <em>liberada hoy</em></div>`;
+      tail += `<div class="g-lib">${icon("check", 14)}<span>${libs.map((c) => esc(constraint(c.id).description)).join(" · ")} · <em>liberada hoy</em></span></div>`;
     }
-    top += rh;
+    h += "</div>" + notesHtml(tail, followupHtml(it.id)) + "</div>";
   }
-  stamps.forEach((s, i) => {
-    const m = MARK[s.mark];
-    h += `<button class="stamp ${s.mark} ${animate ? "fall" : ""}" data-ref="${s.ref}" data-mark="${s.mark}" style="left:${s.x}px;top:${s.y}px;--sc:${m.color};animation-delay:${animate ? 300 + i * 140 : 0}ms" aria-label="${m.word}">${m.glyph}</button>`;
-  });
   h += `</div>`;
   el.innerHTML = h;
-  const scroller = el.parentElement;
   if (scroller && scroller.scrollWidth > scroller.clientWidth) scroller.scrollLeft = Math.max(0, todayX - LW - 40);
   if (animate) {
     $$(".stamp-tail.fall", el).forEach((t, i) => (t.style.animationDelay = `${500 + i * 140}ms`));
@@ -1365,20 +1352,26 @@ function headline(m) {
 }
 const followTarget = (m) => (m.follow.length ? m : S.manana.find((x) => x.id === m.blocked_by && x.follow.length));
 const msgFor = (mananaId, toId) => S.seguimiento.find((s) => s.manana_id === mananaId && s.to_id === toId);
-function followupFor(itemId) {
-  const risk = S.manana?.find((m) => m.item_id === itemId);
-  if (!risk) return null;
-  const target = followTarget(risk);
-  const messages = target?.follow.map((f) => msgFor(target.id, f.to_id)).filter(Boolean);
-  if (!messages?.length) return null;
-  const responded = messages.length === target.follow.length && messages.every((m) => m.reply);
-  const reason = risk === target ? headline(risk) : `Depende de ${item(target.item_id).name.toLowerCase()}`;
-  return { status: responded ? "Con respuesta" : "En espera", reason, responded };
+function followupsFor(itemId) {
+  const risks = S.manana ?? [];
+  const risk = risks.find((m) => m.item_id === itemId);
+  return risks.flatMap((target) => {
+    const own = target === risk;
+    const blocked = target.id === risk?.blocked_by || item(target.item_id).blocks_access && (!risk || target.blocked_by !== risk.id) && target.reasons.some((reason) =>
+      reason.type === "acceso_bloqueado" && reason.refs.includes(itemId));
+    if (!own && !blocked) return [];
+    const messages = target.follow.map((f) => msgFor(target.id, f.to_id)).filter(Boolean);
+    if (!messages.length) return [];
+    const responded = messages.length === target.follow.length && messages.every((m) => m.reply);
+    const first = target.reasons[0];
+    const reason = !own ? `Depende de ${item(target.item_id).name.toLowerCase()}`
+      : first && first.type !== "doble_asignacion" ? cleanText(first.text) : headline(target);
+    return [{ status: responded ? "Con respuesta" : "En espera", reason, responded }];
+  });
 }
 function followupHtml(itemId) {
-  const followup = followupFor(itemId);
-  if (!followup) return "";
-  return `<div class="g-followup ${followup.responded ? "answered" : ""}"><strong>Hoy · ${followup.status} (simulado)</strong><span title="${esc(followup.reason)}">${esc(followup.reason)}</span></div>`;
+  return followupsFor(itemId).map((followup) =>
+    `<div class="g-followup ${followup.responded ? "answered" : ""}"><strong>Hoy · ${followup.status} (simulado)</strong><span>${esc(followup.reason)}</span></div>`).join("");
 }
 function renderSide() {
   const el = $("#side");
@@ -1539,7 +1532,7 @@ function renderSummary() {
     ${planningLeftoversHtml()}
     ${S.aceptado
       ? `<div class="acc-done">${icon("check", 26)}<div>Programa actualizado<small>Aceptado por ${esc(actor(S.aceptado.accepted_by).name)} (OT) a las ${clockOf(S.aceptado.accepted_at)}</small></div></div>`
-      : `<button class="btn primary big" id="accept-btn" ${S.accepting ? "disabled" : ""}>${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra y lo que queda por revisar mantiene su estado anterior. Lo que no revisaste entra como lo leyó el agente. Nada se guarda antes de que la OT acepte.</div>`}`;
+      : `<button class="btn primary big" id="accept-btn" ${S.accepting ? "disabled" : ""}>${icon("check", 22)}Aceptar actualización del programa</button><div class="acc-note">Lo rechazado no entra y lo que queda por revisar mantiene su estado anterior. Lo que no revisaste entra como lo leyó el agente. El programa no se actualiza hasta que la OT acepte.</div>`}`;
 }
 // The day's decisions on one frente, for the plan detail once the review is ready.
 function frontDecisionLines(id) {
@@ -1583,7 +1576,7 @@ async function acceptPlan() {
     const button = $("#accept-btn");
     if (button) button.disabled = false;
   }
-  showTab("programa");
+  showTab("manana");
 }
 
 /* ---------- Events ---------- */
