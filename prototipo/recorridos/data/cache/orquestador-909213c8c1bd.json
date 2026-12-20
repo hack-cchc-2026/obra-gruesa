@@ -1,0 +1,193 @@
+{
+  "key": "orquestador-909213c8c1bd",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 19965,
+    "cost_usd": 0.050105199999999996,
+    "created_at": "2026-12-20T07:13:42.430Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "C02",
+        "item_id": "P02",
+        "titulo": "Madera para peldaños en obra",
+        "cambio": {
+          "de": "pendiente",
+          "a": "cumplida"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "El video muestra una pila de tablas junto al portón, pero con confianza baja y sin nada que confirme que es la madera de los peldaños. Conviene verificarlo en terreno o con la orden de compra.",
+          "observacion_ids": [
+            "obs-video-r2-C02"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_informacion",
+            "texto": "La partida de revestimiento con madera nueva parte el 22 de diciembre y no hay otra fuente que confirme que la madera está lista."
+          }
+        ]
+      },
+      {
+        "id": "C03",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El video muestra los peldaños sin el revestimiento antiguo y la superficie gris a la vista, lo que coincide con el 100% informado.",
+          "observacion_ids": [
+            "obs-video-r2-C03"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida vence hoy y queda cumplida según lo planificado."
+          }
+        ]
+      },
+      {
+        "id": "C05",
+        "item_id": "P02",
+        "titulo": "Frente despejado: revestimiento antiguo retirado",
+        "cambio": {
+          "de": "pendiente",
+          "a": "cumplida"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El video muestra el revestimiento antiguo ya retirado de los peldaños, así que el frente queda despejado para empezar la madera nueva.",
+          "observacion_ids": [
+            "obs-video-r2-C05"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Se libera esta condición para el inicio de la partida el 22 de diciembre."
+          }
+        ]
+      },
+      {
+        "id": "C06",
+        "item_id": null,
+        "titulo": "Trabajo fuera de programa en Hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "El video muestra un piso de madera clara nuevo en el hall, pero no hay ninguna partida planificada para eso y la confianza es media. Hay que confirmar qué trabajo es y quién lo ordenó.",
+          "observacion_ids": [
+            "obs-video-r2-C06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "Este trabajo no está en la planificación del día."
+          }
+        ]
+      },
+      {
+        "id": "C09",
+        "item_id": "P11",
+        "titulo": "Retiro protección y limpieza pasarela",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El video muestra el piso de vidrio de la pasarela limpio y sin protección, con buena confianza. La partida estaba planificada para el 23, así que va adelantada.",
+          "observacion_ids": [
+            "obs-video-r2-C09"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Va adelantada respecto de la fecha planificada del 23 de diciembre."
+          }
+        ]
+      },
+      {
+        "id": "C10",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "El video muestra tres focos en el cielo del hall y dice terminado, pero se informa solo 30% y la confianza es media. No se sabe si son todos los focos ni si están conectados.",
+          "observacion_ids": [
+            "obs-video-r2-C10"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida empieza hoy y el video la muestra adelantada frente al 30% informado."
+          }
+        ]
+      },
+      {
+        "id": "C11",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "sin_empezar",
+          "a": "terminado"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "El video muestra una sola puerta pintada, pero la partida incluye varias puertas y se informa 30%. No alcanza para dar la partida por terminada.",
+          "observacion_ids": [
+            "obs-video-r2-C11"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida empieza hoy y hay algo de avance visible, pero no se ve que esté completa."
+          }
+        ]
+      },
+      {
+        "id": "C01",
+        "item_id": "P14",
+        "titulo": "Retiro de protección y limpieza acceso 1er piso",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Se informa 100%, pero el video muestra el piso del acceso aún cubierto con cartón y un bulto envuelto en plástico. Las fuentes se contradicen y no hay una foto que lo aclare.",
+          "observacion_ids": [
+            "obs-video-r2-C01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_avance",
+            "texto": "La partida vence hoy y en el video no se ve avance, por lo que no está cumplida."
+          }
+        ]
+      }
+    ],
+    "cruces": [],
+    "conclusiones": [
+      "La escalera quedó sin revestimiento antiguo, lo que libera el inicio de la madera nueva el 22.",
+      "La pasarela va adelantada y el hall 2º piso muestra varios trabajos que conviene confirmar en terreno.",
+      "El acceso del 1er piso sigue con protección pese al 100% informado, y la madera de los peldaños no está confirmada."
+    ]
+  }
+}

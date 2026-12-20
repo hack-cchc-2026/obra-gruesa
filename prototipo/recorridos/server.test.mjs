@@ -106,7 +106,7 @@ test("estado keeps the accepted plan separate until a reset or a new run", { tim
   const server = path.join(dir, "server.mjs");
   await copyFile(new URL("./server.mjs", import.meta.url), server);
   await mkdir(path.join(dir, "data"));
-  for (const entry of ["lib", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
+  for (const entry of ["lib", "routes", "data/obra.json", "data/cache", "data/fixtures", "data/recorridos"]) {
     await cp(new URL(entry, import.meta.url), path.join(dir, entry), { recursive: true });
   }
   const base = await startServer(t, server);
@@ -209,4 +209,35 @@ test("a model that becomes unreadable leaves the server and schematic fallback a
     return;
   }
   assert.fail("The server exited before it started listening");
+});
+
+test("the example's deliveries reach the orchestrator and its routes answer from the cache", { timeout: 30000 }, async (t) => {
+  const base = await startServer(t);
+  const get = (p) => fetch(base + p).then((res) => res.json());
+  const events = sseEvents((await fetch(base + "/api/eventos")).body);
+  t.after(() => events.close());
+  assert.equal((await fetch(base + "/api/fuentes/ejemplo", { method: "POST" })).status, 200);
+  assert.equal((await fetch(base + "/api/recorridos/ejemplo", { method: "POST" })).status, 202);
+  await events.next("revisiones.actualizadas");
+  let vigentes;
+  do {
+    await new Promise((r) => setTimeout(r, 100));
+    vigentes = await get("/api/revisiones");
+  } while (vigentes.pendientes > 0 || (await get("/api/estado")).en_proceso);
+
+  assert.equal(vigentes.revisiones.length, 11);
+  assert.deepEqual([...new Set(vigentes.revisiones.map((r) => r.razonamiento))], ["cache"]);
+  for (const r of vigentes.revisiones) {
+    assert.ok(r.recomendacion.motivo && r.recomendacion.observacion_ids.length > 0, r.id);
+  }
+
+  const { agentes } = await get("/api/agentes");
+  const by = Object.fromEntries(agentes.map((a) => [a.tipo, a]));
+  assert.equal(by.video.estado, "listo");
+  assert.equal(by.whatsapp.estado, "listo");
+  assert.ok(by.whatsapp.historial.length > 0 && by.whatsapp.historial.length <= 5);
+  const { registro } = await get("/api/agentes/registro");
+  assert.ok(registro.some((e) => e.event === "orquestador.paso"));
+  assert.ok(registro.some((e) => e.event === "agente.paso" && e.data.tipo === "video"));
+  assert.ok((await get("/api/fuentes")).evidencias.length > 0);
 });

@@ -1,0 +1,165 @@
+{
+  "key": "orquestador-c513e446ad5b",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 12009,
+    "cost_usd": 0.0376167,
+    "created_at": "2026-12-20T07:12:38.177Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "fuentes-P01",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": "100",
+          "a": "100"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Luis mandó una foto por WhatsApp que muestra la escalera sin el revestimiento viejo, y el avance ya figuraba en 100%. No hay nada que lo contradiga.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida termina hoy según el plan y queda cerrada, lista para la madera nueva."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P04",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "30",
+          "a": "100"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Jorge dice por WhatsApp que los focos están instalados y probados, pero solo con texto, sin foto, y con confianza media. Conviene una foto o una visita antes de pasar de 30% a 100%.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p04"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida empezó hoy y termina mañana. Se informa más avance de lo planificado, pero sin respaldo visual."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P03",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "30",
+          "a": "50"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Marcela avisó por audio que las puertas del hall llevan solo la primera mano y que la segunda se da mañana temprano. Es un avance modesto, coherente con el plan y sin contradicciones.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p03"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida empezó hoy y tiene plazo hasta mañana. La segunda mano queda para mañana temprano."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P11",
+        "item_id": "P11",
+        "titulo": "Retiro protección y limpieza pasarela",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Sofía informó con foto que se trizó un vidrio del piso de la pasarela y que la cerraron con cinta. La oficina técnica debe revisar el daño antes de que se retire la protección el 23.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p11"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "La partida está planificada para el 23 y hoy no corresponde trabajarla. El vidrio trizado puede obligar a postergarla."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P06",
+        "item_id": "P06",
+        "titulo": "Canalización eléctrica oficina 7",
+        "cambio": {
+          "de": "90",
+          "a": "100"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Jorge mandó una foto por WhatsApp con la canalización terminada y las cajas a la vista para el protocolo. Va con el 90% que ya había y con el plazo, que vence hoy.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "La partida termina hoy según el plan y queda cerrada."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P05",
+        "item_id": "P05",
+        "titulo": "Aseo final dormitorio 2",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Sofía dice por WhatsApp que el dormitorio 2 va casi listo, pero es un mensaje vago, sin foto ni porcentaje y con confianza baja. No alcanza para cambiar el avance.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p05"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "La partida está planificada para mañana y hoy no corresponde. No hay información confiable de avance."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P09",
+        "item_id": "P09",
+        "titulo": "Guardapolvos dormitorio 1",
+        "cambio": null,
+        "recomendacion": {
+          "opcion": "rechazar",
+          "motivo": "El audio de Luis es casi ininteligible y la confianza es muy baja. No dice nada claro sobre los guardapolvos, y la partida recién parte el 29.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p09"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "fuera_de_plan",
+            "texto": "La partida está planificada para el 29 y 30 de diciembre, y hoy no corresponde trabajarla."
+          }
+        ]
+      }
+    ],
+    "cruces": [],
+    "conclusiones": [
+      "Hoy hay dos cierres con foto: la escalera y la canalización de la oficina 7.",
+      "El vidrio trizado en la pasarela es el problema a mirar, porque puede afectar la limpieza del 23.",
+      "Los focos del hall, el aseo del dormitorio 2 y los guardapolvos tienen información débil y necesitan respaldo."
+    ]
+  }
+}

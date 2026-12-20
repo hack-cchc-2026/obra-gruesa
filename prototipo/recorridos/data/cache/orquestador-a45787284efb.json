@@ -1,0 +1,117 @@
+{
+  "key": "orquestador-a45787284efb",
+  "meta": {
+    "path": "cli",
+    "model": "claude-sonnet-5-5",
+    "ms": 8494,
+    "cost_usd": 0.024210000000000002,
+    "created_at": "2026-12-20T07:12:50.667Z"
+  },
+  "answer": {
+    "revisiones": [
+      {
+        "id": "fuentes-P01",
+        "item_id": "P01",
+        "titulo": "Retiro revestimiento escalera",
+        "cambio": {
+          "de": null,
+          "a": "100%"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "El WhatsApp de Luis y la foto de obra coinciden en que la escalera está sin el revestimiento viejo. Ambos traen foto y la partida termina hoy.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p01",
+            "obs-foto-ev-foto-p01"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Cumple la meta del día: retiro terminado y escalera lista para la madera nueva."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P04",
+        "item_id": "P04",
+        "titulo": "Focos empotrados hall 2º piso",
+        "cambio": {
+          "de": "30%",
+          "a": "100%"
+        },
+        "recomendacion": {
+          "opcion": "por_revisar",
+          "motivo": "Solo hay un mensaje de texto de Jorge, sin foto, y el avance pasa de 30% a 100%. Conviene una foto de los focos prendidos antes de aceptar.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p04"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Jorge dice que la meta del día (instalar y probar los focos) está cumplida, pero sin respaldo de foto."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P03",
+        "item_id": "P03",
+        "titulo": "Pintura puertas hall 2º piso",
+        "cambio": {
+          "de": "30%",
+          "a": "50%"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Marcela informa en un audio que solo hay primera mano y que la segunda queda para mañana. El 50% es coherente con eso y no declara más de lo hecho.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p03"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "sin_avance",
+            "texto": "No se cumple la meta del día: la segunda mano no se alcanzó y pasa a mañana, último día de la partida."
+          }
+        ]
+      },
+      {
+        "id": "fuentes-P06",
+        "item_id": "P06",
+        "titulo": "Canalización eléctrica oficina 7",
+        "cambio": {
+          "de": "90%",
+          "a": "100%"
+        },
+        "recomendacion": {
+          "opcion": "aceptar",
+          "motivo": "Jorge informa la canalización terminada con foto de las cajas a la vista, y la partida vence hoy. Es una sola fuente, pero con foto y confianza razonable.",
+          "observacion_ids": [
+            "obs-whatsapp-ev-wsp-p06"
+          ]
+        },
+        "comentarios": [
+          {
+            "caso": "con_avance",
+            "texto": "Cumple la meta de cerrar la canalización en la fecha de término."
+          }
+        ]
+      }
+    ],
+    "cruces": [
+      {
+        "texto": "El WhatsApp de Luis y la foto de obra coinciden en que la escalera quedó sin revestimiento antiguo.",
+        "observacion_ids": [
+          "obs-whatsapp-ev-wsp-p01",
+          "obs-foto-ev-foto-p01"
+        ]
+      }
+    ],
+    "conclusiones": [
+      "Se puede cerrar el retiro del revestimiento de la escalera y la canalización de la oficina 7.",
+      "La pintura de las puertas del hall se atrasa: la segunda mano queda para mañana.",
+      "Los focos del hall necesitan foto antes de darlos por terminados."
+    ]
+  }
+}
